@@ -1,0 +1,41 @@
+{
+  "removed": [
+    "bad",
+    "bathroom",
+    "doctor",
+    "eat",
+    "family",
+    "food",
+    "friend",
+    "happy",
+    "help",
+    "in",
+    "like",
+    "name",
+    "no",
+    "pain",
+    "stop",
+    "thank you",
+    "want",
+    "what",
+    "when",
+    "me",
+    "drink",
+    "love",
+    "need",
+    "sorry",
+    "water",
+    "yes"
+  ],
+  "renames": {},
+  "my_data_only": [
+    "how",
+    "i",
+    "hello",
+    "at",
+    "home",
+    "where",
+    "good",
+    "sad"
+  ]
+}

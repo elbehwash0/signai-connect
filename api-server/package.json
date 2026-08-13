@@ -1,0 +1,15 @@
+{
+  "name": "signai-api-server",
+  "version": "1.0.0",
+  "description": "Lightweight Node.js bridge between SignAI frontend and the Python ML script",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "clear-cache": "node clear-cache.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.0"
+  }
+}

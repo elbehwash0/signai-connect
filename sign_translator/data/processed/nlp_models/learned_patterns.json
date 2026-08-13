@@ -1,0 +1,18 @@
+{
+  "bigrams": {
+    "i": {
+      "want": 4,
+      "am": 2
+    },
+    "want": {
+      "water": 2,
+      "food": 2
+    },
+    "water": {
+      "please": 2
+    },
+    "am": {
+      "sorry": 2
+    }
+  }
+}

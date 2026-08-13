@@ -1,0 +1,87 @@
+# ══════════════════════════════════════
+# SignAI Connect — .gitignore
+# ══════════════════════════════════════
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.eggs/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Build artifacts
+frontend/dist/
+
+# Generated cache (regenerated at runtime)
+public/animations/
+
+# Large data files (downloaded via setup script)
+sign_translator/data/raw/
+sign_translator/data/processed/landmarks/
+sign_translator/data/processed/my_data/
+sign_translator/data/processed/sfix_data/
+
+# Keep these data files (small, needed for model):
+# sign_translator/data/processed/X_data.npy
+# sign_translator/data/processed/X_data_original.npy
+# sign_translator/data/processed/y_labels.npy
+# sign_translator/data/wlasl_class_list.txt
+# sign_translator/config/vocabulary.json
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+
+# Gemini agent files
+.gemini/
+.agents/
+
+# Loose binaries and temp files
+python311.exe
+*.exe
+temp.txt
+diff.txt
+test_tree_frames/
+
+# Stale duplicate directory (to be deleted)
+signai-connect/
+
+# Database
+*.sqlite3
+db.sqlite3
+
+# User uploaded media
+backend/media/
+
+# Presentation (too large for git)
+*.pptx
+
+# Nested git repos
+sign_translator/.git/
+
+# Frontend temp
+frontend/src/pages/replace.cjs
+
+sign_translator/structure.txt
