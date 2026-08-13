@@ -35,7 +35,9 @@ app.use(cors({ origin: '*' }));
 app.use(express.json());
 
 // ── Resolve paths ──
-const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
+const candidate1 = path.resolve(__dirname, '..');
+const candidate2 = path.resolve(__dirname, '..', '..');
+const PROJECT_ROOT = fs.existsSync(path.join(candidate1, 'sign_translator')) ? candidate1 : candidate2;
 const SIGN_TRANSLATOR_DIR = path.join(PROJECT_ROOT, 'sign_translator');
 const PUBLIC_DIR = path.join(PROJECT_ROOT, 'public');
 const ANIMATIONS_DIR = path.join(PUBLIC_DIR, 'animations');
@@ -374,19 +376,35 @@ app.post('/api/text-to-sign', async (req, res) => {
 });
 
 function processAnimatorQueue() {
-    if (isAnimating || animatorQueue.length === 0 || !animatorDaemon) return;
+    if (isAnimating || animatorQueue.length === 0 || !animatorDaemon || !animatorDaemon.stdin || !animatorDaemon.stdin.writable) return;
     isAnimating = true;
     const task = animatorQueue[0]; // peek
-    animatorDaemon.stdin.write(JSON.stringify(task.request) + '\n');
+    try {
+        animatorDaemon.stdin.write(JSON.stringify(task.request) + '\n');
+    } catch (err) {
+        addLog('API', `Failed to write to animator daemon: ${err.message}`);
+        isAnimating = false;
+    }
 }
 
 function startAnimatorDaemon() {
     if (animatorDaemon) return;
     addLog('API', 'Starting SignAnimator Daemon...');
-    animatorDaemon = spawn(PYTHON_BIN, [SIGN_ANIMATOR_SCRIPT, '--daemon'], {
-        cwd: SIGN_TRANSLATOR_DIR,
-        env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
-    });
+    try {
+        animatorDaemon = spawn(PYTHON_BIN, [SIGN_ANIMATOR_SCRIPT, '--daemon'], {
+            cwd: SIGN_TRANSLATOR_DIR,
+            env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
+        });
+    } catch (err) {
+        addLog('ERROR', `Failed to spawn SignAnimator Daemon: ${err.message}`);
+        return;
+    }
+
+    if (animatorDaemon.stdin) {
+        animatorDaemon.stdin.on('error', (err) => {
+            addLog('API', `SignAnimator stdin error: ${err.message}`);
+        });
+    }
 
     let buffer = '';
     animatorDaemon.stdout.on('data', (data) => {
@@ -424,7 +442,7 @@ function startAnimatorDaemon() {
                                     } catch (e) {
                                         addLog('API', 'Failed to save landmarks.json');
                                     }
-                                    task.res.json(msg);
+                                    task.res.json(msg); // includes word_mappings from daemon
                                 } else {
                                     let manifestWords = [];
                                     let manifestArabicWords = [];
@@ -452,6 +470,7 @@ function startAnimatorDaemon() {
                                         frameHeight: manifestData.frameHeight,
                                         spriteCols: manifestData.spriteCols,
                                         spriteUrl: fs.existsSync(path.join(task.request.output_frames_dir, 'sprite.jpg')) ? `/animations/${task.sessionId}/sprite.jpg` : undefined,
+                                        word_mappings: msg.word_mappings || [],
                                     };
                                     
                                     // Resolve dedup promise
@@ -461,7 +480,7 @@ function startAnimatorDaemon() {
                                     task.res.json(result);
                                 }
                             } else {
-                                task.res.status(500).json({ status: 'error', message: msg.message });
+                                task.res.status(500).json({ status: 'error', message: msg.message, word_mappings: msg.word_mappings || [] });
                             }
                             
                             processAnimatorQueue(); // Do next task
@@ -500,7 +519,7 @@ print(",".join(words))
     `.trim();
 
     const child = spawn(PYTHON_BIN, ['-c', pyCode], {
-        cwd: SIGN_TRANSLATOR_DIR,
+        cwd: PROJECT_ROOT,
         env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
     });
 
@@ -730,4 +749,12 @@ process.on('SIGTERM', () => {
         translatorProcess.kill('SIGTERM');
     }
     process.exit(0);
+});
+
+process.on('uncaughtException', (err) => {
+    console.error('[UNCAUGHT EXCEPTION]', err);
+});
+
+process.on('unhandledRejection', (reason) => {
+    console.error('[UNHANDLED REJECTION]', reason);
 });

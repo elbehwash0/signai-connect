@@ -36,6 +36,177 @@ logger = setup_logger("SignAnimator")
 
 VIDEO_EXTENSIONS = {".mp4", ".mkv", ".webm", ".avi", ".mov"}
 
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# SMART WORD RESOLUTION (for mapping natural English to ASL vocabulary)
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# Words that ASL drops (function words, articles, linking verbs)
+ASL_STOP_WORDS = {
+    # Articles
+    "a", "an", "the",
+    # Linking verbs / auxiliaries
+    "am", "is", "are", "was", "were", "be", "been", "being",
+    "do", "does", "did", "has", "have", "had",
+    "will", "would", "shall", "should", "could", "might", "may",
+    # Prepositions (ASL often drops these)
+    "of", "in", "at", "on", "by", "for", "with", "from",
+    "into", "onto", "upon", "about", "through",
+    # Pronouns that aren't signed separately
+    "it", "its", "itself",
+    "this", "that", "these", "those",
+    # Conjunctions
+    "and", "but", "or", "so", "yet", "nor",
+    # Others
+    "just", "very", "really", "too", "also", "then", "than",
+    "not",  # ASL uses head shake, not a separate sign usually
+}
+
+# Map common words/slang to vocabulary words
+SYNONYM_MAP = {
+    # Greetings
+    "hi": "hello", "hey": "hello", "yo": "hello", "sup": "hello",
+    "bye": "goodbye", "cya": "goodbye", "later": "goodbye",
+    # Common verbs
+    "look": "see", "watch": "see", "stare": "see",
+    "talk": "say", "speak": "say", "tell": "say",
+    "grab": "take", "hold": "take", "catch": "take",
+    "begin": "start", "start": "begin",
+    "purchase": "buy", "bought": "buy",
+    "enjoy": "like", "prefer": "like",
+    "adore": "love",
+    "dislike": "hate",
+    "create": "make", "build": "make",
+    "move": "go", "leave": "go", "depart": "go",
+    "arrive": "come", "return": "come",
+    "study": "learn", "educate": "teach",
+    "respond": "answer", "reply": "answer",
+    "pick": "choose", "select": "choose",
+    "shut": "close", "open": "open",
+    "fix": "repair",
+    "argue": "fight", "battle": "fight",
+    # Common nouns
+    "mom": "mother", "mommy": "mother", "mama": "mother",
+    "dad": "father", "daddy": "father", "papa": "father",
+    "kid": "child", "kids": "children",
+    "guy": "man", "dude": "man", "boy": "man",
+    "girl": "woman", "lady": "woman",
+    "house": "home",
+    "job": "work",
+    "car": "drive",
+    "phone": "telephone",
+    "pic": "picture", "photo": "picture", "image": "picture",
+    "movie": "film",
+    "cash": "money",
+    "ill": "sick", "unwell": "sick",
+    "mad": "angry", "furious": "angry", "upset": "angry",
+    "glad": "happy", "joyful": "happy", "excited": "happy",
+    "scared": "afraid", "frightened": "afraid",
+    "fast": "quick", "rapid": "quick",
+    "huge": "big", "large": "big", "giant": "big",
+    "tiny": "small", "little": "small",
+    "pretty": "beautiful", "gorgeous": "beautiful",
+    "ugly": "bad",
+    "smart": "clever",
+    "dumb": "stupid",
+    "correct": "right", "wrong": "right",
+    # Informal
+    "ok": "yes", "okay": "yes", "sure": "yes", "yep": "yes", "yeah": "yes", "yea": "yes",
+    "nah": "no", "nope": "no",
+    "gonna": "go",  # after contraction expansion
+    "wanna": "want",
+    "gotta": "need",
+    "hru": "how you",
+    "idk": "i know",
+    "thx": "thank",
+    "pls": "please", "plz": "please",
+    # Time
+    "today": "now",
+    "evening": "night",
+    "morning": "day",
+}
+
+# Suffixes to strip for lemmatization (order matters - longest first)
+LEMMA_SUFFIXES = [
+    ("ying", "y"),    # playing → play... wait, playing → play
+    ("ting", "t"),     # getting → get (only if double consonant)
+    ("ning", "n"),     # running → run
+    ("ming", "m"),     # swimming → swim
+    ("ping", "p"),     # shopping → shop
+    ("bing", "b"),     # grabbing → grab
+    ("ding", "d"),     # adding → add
+    ("ging", "g"),     # hugging → hug
+    ("king", ""),      # special: king is a word, don't strip
+    ("ving", "ve"),    # giving → give, having → have
+    ("ling", "le"),    # handling → handle
+    ("ring", ""),      # special: ring is a word
+    ("sing", ""),      # special: sing is a word
+    ("zing", "ze"),    # freezing → freeze
+    ("ting", "te"),    # skating → skate
+    ("cing", "ce"),    # dancing → dance
+    ("ied", "y"),      # tried → try, cried → cry
+    ("ing", ""),       # eating → eat, going → go
+    ("ment", ""),      # development → develop... skip, too aggressive
+    ("ness", ""),      # happiness → happi... skip
+    ("able", ""),      # comfortable → comfort
+    ("tion", ""),      # action → act... skip
+    ("ies", "y"),      # babies → baby, tries → try
+    ("ves", "fe"),     # wives → wife, knives → knife
+    ("ses", "s"),      # buses → bus
+    ("zes", "z"),      # freezes → freez... skip
+    ("ches", "ch"),    # watches → watch
+    ("shes", "sh"),    # dishes → dish
+    ("xes", "x"),      # boxes → box
+    ("ed", ""),        # played → play, walked → walk
+    ("er", ""),        # bigger → big, player → play
+    ("ly", ""),        # quickly → quick
+    ("es", ""),        # goes → go
+    ("s", ""),         # dogs → dog, plays → play
+]
+
+def resolve_word(word, vocabulary_set):
+    """
+    Try to map a natural English word to the closest word in the ASL vocabulary.
+    Returns (resolved_word, mapping_type) or (None, 'stop') or (None, 'unknown').
+    """
+    word = word.lower().strip()
+    
+    # 1. Exact match
+    if word in vocabulary_set:
+        return word, "exact"
+    
+    # 2. Skip ASL stop words
+    if word in ASL_STOP_WORDS:
+        return None, "stop"
+    
+    # 3. Synonym map
+    if word in SYNONYM_MAP:
+        mapped = SYNONYM_MAP[word]
+        # Handle multi-word mappings
+        parts = mapped.split()
+        for part in parts:
+            if part in vocabulary_set:
+                return part, f"synonym:{word}→{part}"
+        # If synonym itself isn't in vocab, try its first word
+        if parts[0] in vocabulary_set:
+            return parts[0], f"synonym:{word}→{parts[0]}"
+    
+    # 4. Lemmatization - strip suffixes
+    for suffix, replacement in LEMMA_SUFFIXES:
+        if word.endswith(suffix) and len(word) > len(suffix) + 1:
+            stem = word[:-len(suffix)] + replacement
+            if stem in vocabulary_set:
+                return stem, f"lemma:{word}→{stem}"
+    
+    # 5. Fuzzy match - find closest word using difflib
+    from difflib import get_close_matches
+    matches = get_close_matches(word, vocabulary_set, n=1, cutoff=0.75)
+    if matches:
+        return matches[0], f"fuzzy:{word}→{matches[0]}"
+    
+    # 6. Nothing found
+    return None, "unknown"
+
+
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # SKELETON TOPOLOGY
@@ -1618,7 +1789,26 @@ class SignAnimator:
         valid_words = []
         valid_arabic_words = []
         valid_landmarks = []
+        self._word_mappings = []  # Track how each word was resolved
+        
+        # Build vocabulary set — only words that can actually render
+        vocab_set = set(self._load_fixed_words())
+        landmarks_dir = PROCESSED_DIR / "landmarks"
+        if landmarks_dir.exists():
+            for d in landmarks_dir.iterdir():
+                if d.is_dir() and any(d.glob("*.npy")):
+                    vocab_set.add(d.name)
+        for w, vids in self.word_to_videos.items():
+            for v in vids:
+                p = v.get("path")
+                if p and p.exists():
+                    vocab_set.add(w)
+                elif "aslbricks" in v.get("url", ""):
+                    vocab_set.add(w)
+                break
+        
         for i, word in enumerate(english_words):
+            # First try exact match
             landmarks = self.get_landmarks_for_word(word, force_my_data=force_my_data)
             if landmarks is not None:
                 valid_words.append(word)
@@ -1627,8 +1817,32 @@ class SignAnimator:
                 else:
                     valid_arabic_words.append(word)
                 valid_landmarks.append(landmarks)
+                self._word_mappings.append({"original": word, "resolved": word, "type": "exact"})
             else:
-                logger.warning(f"Skipping: {word} (no data)")
+                # Smart resolution
+                resolved, mapping_type = resolve_word(word, vocab_set)
+                if resolved is None:
+                    if mapping_type == "stop":
+                        logger.info(f"ASL skip: '{word}' (function word)")
+                        self._word_mappings.append({"original": word, "resolved": None, "type": "stop"})
+                    else:
+                        logger.info(f"No match: '{word}'")
+                        self._word_mappings.append({"original": word, "resolved": None, "type": "unknown"})
+                else:
+                    # Try to get landmarks for the resolved word
+                    resolved_landmarks = self.get_landmarks_for_word(resolved, force_my_data=force_my_data)
+                    if resolved_landmarks is not None:
+                        logger.info(f"Resolved: '{word}' → '{resolved}' ({mapping_type})")
+                        valid_words.append(resolved)
+                        if arabic_words and i < len(arabic_words):
+                            valid_arabic_words.append(arabic_words[i])
+                        else:
+                            valid_arabic_words.append(resolved)
+                        valid_landmarks.append(resolved_landmarks)
+                        self._word_mappings.append({"original": word, "resolved": resolved, "type": mapping_type})
+                    else:
+                        logger.info(f"No data for resolved: '{word}' → '{resolved}'")
+                        self._word_mappings.append({"original": word, "resolved": resolved, "type": "no_data"})
 
         if not valid_words:
             return
@@ -1651,6 +1865,18 @@ class SignAnimator:
 
         # ── Collect rendered frames in memory for sprite sheet ──
         rendered_frames = []
+        
+        # ── Thread pool for async frame I/O ──
+        from concurrent.futures import ThreadPoolExecutor
+        io_pool = ThreadPoolExecutor(max_workers=4)
+        io_futures = []
+        
+        def _encode_and_write(frame_data, path_str):
+            """Encode frame as JPEG and write to disk (runs in thread)."""
+            ok, buf = cv2.imencode('.jpg', frame_data, [cv2.IMWRITE_JPEG_QUALITY, 85])
+            if ok:
+                with open(path_str, 'wb') as f:
+                    f.write(buf.tobytes())
 
         for word_idx, (word, landmarks) in enumerate(zip(valid_words, valid_landmarks)):
 
@@ -2098,6 +2324,23 @@ if __name__ == "__main__":
         animator = SignAnimator()
         processor = ArabicProcessor()
         
+        # ── Build renderable vocab set ONCE at startup ──
+        renderable_vocab = set(animator._load_fixed_words())
+        _landmarks_dir = PROCESSED_DIR / "landmarks"
+        if _landmarks_dir.exists():
+            for _d in _landmarks_dir.iterdir():
+                if _d.is_dir() and any(_d.glob("*.npy")):
+                    renderable_vocab.add(_d.name)
+        for _w, _vids in animator.word_to_videos.items():
+            for _v in _vids:
+                _p = _v.get("path")
+                if _p and _p.exists():
+                    renderable_vocab.add(_w)
+                elif "aslbricks" in _v.get("url", ""):
+                    renderable_vocab.add(_w)
+                break
+        logger.info(f"Renderable vocabulary: {len(renderable_vocab)} words")
+        
         while True:
             try:
                 raw_line = sys.stdin.buffer.readline()
@@ -2132,6 +2375,33 @@ if __name__ == "__main__":
                     arabic_words = words
                 
                 if english_words:
+                    # ── Smart word resolution (using pre-built vocab) ──
+                    vocab_set = renderable_vocab
+                    
+                    resolved_words = []
+                    resolved_arabic = []
+                    word_mappings = []
+                    
+                    for idx, word in enumerate(english_words):
+                        resolved, mapping_type = resolve_word(word, vocab_set)
+                        if resolved is not None:
+                            resolved_words.append(resolved)
+                            if arabic_words and idx < len(arabic_words):
+                                resolved_arabic.append(arabic_words[idx])
+                            else:
+                                resolved_arabic.append(resolved)
+                            word_mappings.append({"original": word, "resolved": resolved, "type": mapping_type})
+                        else:
+                            word_mappings.append({"original": word, "resolved": None, "type": mapping_type})
+                    
+                    if not resolved_words:
+                        print(json.dumps({"status": "error", "message": "No signable words found", "word_mappings": word_mappings}))
+                        sys.stdout.flush()
+                        continue
+                    
+                    english_words = resolved_words
+                    arabic_words = resolved_arabic
+                    
                     if req.get("mode") == "landmarks":
                         all_structured_frames = []
                         prev_raw_frames = None
@@ -2169,7 +2439,8 @@ if __name__ == "__main__":
                             "fps": animator.fps,
                             "words": english_words,
                             "arabic_words": arabic_words,
-                            "frames": all_structured_frames
+                            "frames": all_structured_frames,
+                            "word_mappings": word_mappings
                         }))
                         sys.stdout.flush()
                     else:
@@ -2183,9 +2454,10 @@ if __name__ == "__main__":
                                 frames_saved = man.get("totalFrames", 0)
                                 manifest_fps = man.get("fps", 30)
                         
-                        print(json.dumps({"status": "ok", "totalFrames": frames_saved, "fps": manifest_fps}))
+                        print(json.dumps({"status": "ok", "totalFrames": frames_saved, "fps": manifest_fps, "word_mappings": word_mappings}))
+                        sys.stdout.flush()
                 else:
-                    print(json.dumps({"status": "error", "message": "No valid words found in dataset"}))
+                    print(json.dumps({"status": "error", "message": "No words provided"}))
             except Exception as e:
                 import traceback
                 print(json.dumps({"status": "error", "message": str(e), "traceback": traceback.format_exc()}))
