@@ -17,7 +17,7 @@
  * Run:  node tools/check-daemon.js
  */
 
-import { spawn } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -182,7 +182,16 @@ function checkBoundaries(label, payload) {
     } finally {
         fs.rmSync(OUT_DIR, { recursive: true, force: true });
         daemon.stdin.end();
-        daemon.kill();
+        // stdin EOF ends the daemon loop cleanly, but if it is mid-render the
+        // process outlives us — and on Windows kill() (SIGTERM) is a no-op for
+        // Python, so it would linger holding the output dir. taskkill /T is not.
+        if (daemon.pid && daemon.exitCode === null) {
+            if (process.platform === 'win32') {
+                spawnSync('taskkill', ['/PID', String(daemon.pid), '/T', '/F'], { stdio: 'ignore' });
+            } else {
+                daemon.kill('SIGKILL');
+            }
+        }
         console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`);
         process.exit(failures ? 1 : 0);
     }

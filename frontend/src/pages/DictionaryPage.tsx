@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { drawSkeleton, drawStage, fitBox, labelAtFrame, loadImage, type WordBoundary } from '../lib/skeleton';
+import {
+    drawSkeleton, drawStage, fitBox, idlePose, labelAtFrame, loadImage,
+    createTrails, resetTrails, type WordBoundary,
+} from '../lib/skeleton';
 import { requestSign, fetchDictionaryWords, absoluteSignUrl, type SignResponse } from '../lib/signApi';
 
 type Tier = 'ready' | 'fetch' | 'unavailable';
@@ -32,126 +35,15 @@ const TIER_CLASS: Record<Tier, string> = {
  */
 const PAGE_SIZE = 200;
 
+// ─── Idle resting pose ────────────────────────────────────────────────────────
+// Built as landmarks and drawn by the shared renderer, so the figure at rest is
+// the same mannequin that performs the signs. This page used to hand-draw its own
+// stick figure from fractions of the canvas height — with different proportions
+// from the other page and from the avatar — which is why the canvas visibly
+// changed style the moment playback started.
 function drawIdlePose(ctx: CanvasRenderingContext2D, w: number, h: number, t: number) {
     drawStage(ctx, w, h);
-
-    const spotGrad = ctx.createRadialGradient(w/2, h*0.38, 0, w/2, h*0.38, w*0.32);
-    spotGrad.addColorStop(0, 'rgba(30,45,60,0.4)');
-    spotGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = spotGrad;
-    ctx.fillRect(0, 0, w, h);
-
-    const cx = w / 2;
-    const breathe = Math.sin(t * 0.002) * 2;
-    const sway = Math.sin(t * 0.0015) * 1.5;
-
-    const line2 = (x1: number, y1: number, x2: number, y2: number, color: string, lw: number) => {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = lw;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-    };
-    const dot2 = (x: number, y: number, r: number, color: string) => {
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.fill();
-    };
-
-    const headY   = h * 0.14 + breathe;
-    const neckY   = h * 0.20 + breathe;
-    const shouldY = h * 0.26 + breathe;
-    const hipY    = h * 0.52 + breathe;
-    const kneeY   = h * 0.70;
-    const footY   = h * 0.86;
-    
-    const lSh = cx - h * 0.16;
-    const rSh = cx + h * 0.16;
-    const lHip = cx - h * 0.08;
-    const rHip = cx + h * 0.08;
-    const lEl = cx - h * 0.24 + sway;
-    const rEl = cx + h * 0.24 - sway;
-    const elY = h * 0.40 + breathe;
-    const lWr = cx - h * 0.26 + sway;
-    const rWr = cx + h * 0.26 - sway;
-    const wrY = h * 0.53 + breathe;
-
-    const limbColor = 'rgb(155,170,180)';
-    const limbLower = 'rgb(130,145,155)';
-    const jointColor = 'rgb(185,195,200)';
-    const torsoEdge = 'rgba(75,90,100,0.15)';
-
-    ctx.save();
-    ctx.fillStyle = torsoEdge;
-    ctx.beginPath();
-    ctx.moveTo(lSh, shouldY); ctx.lineTo(rSh, shouldY);
-    ctx.lineTo(rHip, hipY); ctx.lineTo(lHip, hipY);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    line2(cx, neckY, cx, hipY, 'rgba(75,90,100,0.6)', 1.5);
-    line2(cx, headY + 12, cx, neckY, limbColor, 1.5);
-    line2(lSh, shouldY, rSh, shouldY, limbColor, 2);
-    line2(lSh, shouldY, lEl, elY, limbColor, 2);
-    line2(rSh, shouldY, rEl, elY, limbColor, 2);
-    line2(lEl, elY, lWr, wrY, limbLower, 1.5);
-    line2(rEl, elY, rWr, wrY, limbLower, 1.5);
-    line2(lHip, hipY, rHip, hipY, limbColor, 2);
-    line2(lHip, hipY, lHip - 4, kneeY, limbColor, 2);
-    line2(rHip, hipY, rHip + 4, kneeY, limbColor, 2);
-    line2(lHip - 4, kneeY, lHip - 2, footY, limbLower, 1.5);
-    line2(rHip + 4, kneeY, rHip + 2, footY, limbLower, 1.5);
-
-    ctx.save();
-    ctx.shadowColor = 'rgba(170,180,185,0.3)';
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    ctx.ellipse(cx, headY, 14, 18, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgb(170,180,185)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgb(125,135,140)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.strokeStyle = 'rgba(145,155,160,0.3)';
-    ctx.lineWidth = 0.5;
-    ctx.beginPath(); ctx.moveTo(cx - 10, headY); ctx.lineTo(cx + 10, headY); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx, headY - 14); ctx.lineTo(cx, headY + 14); ctx.stroke();
-
-    const joints: [number, number][] = [
-        [lSh, shouldY], [rSh, shouldY],
-        [lEl, elY], [rEl, elY],
-        [lHip, hipY], [rHip, hipY],
-        [lHip-4, kneeY], [rHip+4, kneeY],
-    ];
-    joints.forEach(([jx, jy]) => {
-        dot2(jx, jy, 3.5, jointColor);
-    });
-
-    ctx.save();
-    ctx.shadowColor = 'rgba(77,166,255,0.5)';
-    ctx.shadowBlur = 10;
-    dot2(lWr, wrY, 4, 'rgb(77,166,255)');
-    ctx.restore();
-    ctx.save();
-    ctx.shadowColor = 'rgba(255,179,102,0.5)';
-    ctx.shadowBlur = 10;
-    dot2(rWr, wrY, 4, 'rgb(255,179,102)');
-    ctx.restore();
-
-    const particleCount = 15;
-    for (let i = 0; i < particleCount; i++) {
-        const px = (Math.sin(t * 0.0003 * (i + 1) + i * 2.1) * 0.5 + 0.5) * w;
-        const py = (Math.cos(t * 0.0002 * (i + 1) + i * 1.7) * 0.5 + 0.5) * h;
-        const alpha = (Math.sin(t * 0.003 + i) * 0.5 + 0.5) * 0.15 + 0.05;
-        const size = 1 + Math.sin(t * 0.002 + i * 0.5) * 0.5;
-        dot2(px, py, size, `rgba(180,190,200,${alpha})`);
-    }
+    drawSkeleton(ctx, w, h, idlePose(t), { time: t / 1000 });
 }
 
 export default function DictionaryPage() {
@@ -356,6 +248,9 @@ export default function DictionaryPage() {
         setIsPlaying(true);
         let frameIdx = 0;
         let lastTime = performance.now();
+        // Wrist-trail history for the avatar's hands; cleared when the clip loops
+        // so the trail does not streak from the last frame back to the first.
+        const trails = createTrails();
 
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -391,7 +286,7 @@ export default function DictionaryPage() {
                     );
                 } else if (state.frames && state.frames[frameIdx]) {
                     drawStage(ctx, cw, ch);
-                    drawSkeleton(ctx, cw, ch, state.frames[frameIdx]);
+                    drawSkeleton(ctx, cw, ch, state.frames[frameIdx], { trails });
                 } else if (state.images && state.images[frameIdx]?.complete) {
                     const img = state.images[frameIdx];
                     if (img.naturalWidth) {
@@ -406,6 +301,7 @@ export default function DictionaryPage() {
                 if (frameIdx >= totalFrames) {
                     if ((window as any).dictionaryIsLooping) {
                         frameIdx = 0;
+                        resetTrails(trails);
                     } else {
                         playStateRef.current.playing = false;
                         setIsPlaying(false);

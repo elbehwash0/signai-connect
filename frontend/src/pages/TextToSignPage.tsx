@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import UserAvatar from '../components/UserAvatar';
 import api from '../api';
 import {
-    drawSkeleton, drawStage, fitBox, labelAtFrame, loadImage,
+    drawSkeleton, drawStage, fitBox, idlePose, labelAtFrame, loadImage,
+    createTrails, resetTrails,
     type LandmarkSet, type WordBoundary, type WordMapping,
 } from '../lib/skeleton';
 import { requestSign, fetchAvailableWords, absoluteSignUrl, type SignResponse } from '../lib/signApi';
@@ -20,153 +21,15 @@ const AVATARS = [
 // Skeleton topology and drawSkeleton now live in ../lib/skeleton so this page and
 // the dictionary render identically.
 
-// ─── Draw an idle resting pose (matching sign_animator_v2 style) ──────────────
+// ─── Idle resting pose ────────────────────────────────────────────────────────
+// Built as landmarks and drawn by the shared renderer, so the figure at rest is
+// the same mannequin that performs the signs. This page used to hand-draw its own
+// stick figure from fractions of the canvas height — with different proportions
+// from the other page and from the avatar — which is why the canvas visibly
+// changed style the moment playback started.
 function drawIdlePose(ctx: CanvasRenderingContext2D, w: number, h: number, t: number) {
     drawStage(ctx, w, h);
-
-    // Radial spotlight behind avatar
-    const spotGrad = ctx.createRadialGradient(w/2, h*0.38, 0, w/2, h*0.38, w*0.32);
-    spotGrad.addColorStop(0, 'rgba(30,45,60,0.4)');
-    spotGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = spotGrad;
-    ctx.fillRect(0, 0, w, h);
-
-    const cx = w / 2;
-    const breathe = Math.sin(t * 0.002) * 2;
-    const sway = Math.sin(t * 0.0015) * 1.5;
-
-    // Helpers — thin, clean lines matching v2
-    const line2 = (x1: number, y1: number, x2: number, y2: number, color: string, lw: number) => {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = lw;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-    };
-    const dot2 = (x: number, y: number, r: number, color: string) => {
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.fill();
-    };
-
-    // --- Proportions (matching sign_animator_v2 performing geometry exactly) ---
-    const headY   = h * 0.22 + breathe;
-    const neckY   = h * 0.30 + breathe;
-    const shouldY = h * 0.31 + breathe;
-    const hipY    = h * 0.55 + breathe;
-    const kneeY   = h * 0.73;
-    const footY   = h * 0.88;
-    
-    // Narrow shoulders and hips
-    const lSh = cx - h * 0.08;
-    const rSh = cx + h * 0.08;
-    const lHip = cx - h * 0.06;
-    const rHip = cx + h * 0.06;
-    
-    // Arms go mostly straight down with a slight natural bend
-    const lEl = cx - h * 0.09 + sway * 0.5;
-    const rEl = cx + h * 0.09 - sway * 0.5;
-    const elY = h * 0.44 + breathe;
-    const lWr = cx - h * 0.10 + sway;
-    const rWr = cx + h * 0.10 - sway;
-    const wrY = h * 0.58 + breathe;
-
-    // Ground Shadow (matching MediaPipe ground shadow)
-    ctx.save();
-    ctx.fillStyle = 'rgba(40, 45, 55, 0.6)';
-    ctx.beginPath();
-    ctx.ellipse(cx, footY + 4, h * 0.14, h * 0.02, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(30, 35, 45, 0.8)';
-    ctx.beginPath();
-    ctx.ellipse(cx, footY + 4, h * 0.09, h * 0.015, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // v2 colors
-    const limbColor = 'rgb(165,175,185)';
-    const limbLower = 'rgb(155,165,175)';
-    const jointColor = 'rgb(210,215,220)';
-    const torsoFill = 'rgba(65,75,85,0.7)';
-    const torsoEdge = 'rgba(90,100,110,0.5)';
-
-    // Torso fill (distinct inverted trapezoid)
-    ctx.save();
-    ctx.fillStyle = torsoFill;
-    ctx.strokeStyle = torsoEdge;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(lSh, shouldY); ctx.lineTo(rSh, shouldY);
-    ctx.lineTo(rHip, hipY); ctx.lineTo(lHip, hipY);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    // Spine (neck -> hip)
-    line2(cx, neckY, cx, hipY, 'rgba(90,100,110,0.4)', 1.5);
-    // Neck
-    line2(cx, headY + 12, cx, neckY, limbColor, 1.5);
-    // Shoulders
-    line2(lSh, shouldY, rSh, shouldY, limbColor, 2);
-    // Upper arms
-    line2(lSh, shouldY, lEl, elY, limbColor, 2);
-    line2(rSh, shouldY, rEl, elY, limbColor, 2);
-    // Lower arms
-    line2(lEl, elY, lWr, wrY, limbLower, 1.5);
-    line2(rEl, elY, rWr, wrY, limbLower, 1.5);
-    // Hips
-    line2(lHip, hipY, rHip, hipY, limbColor, 2);
-    // Upper legs
-    line2(lHip, hipY, lHip - 2, kneeY, limbColor, 2);
-    line2(rHip, hipY, rHip + 2, kneeY, limbColor, 2);
-    // Lower legs
-    line2(lHip - 2, kneeY, lHip - 1, footY, limbLower, 1.5);
-    line2(rHip + 2, kneeY, rHip + 1, footY, limbLower, 1.5);
-
-    // Head (v2 mannequin style)
-    ctx.save();
-    ctx.shadowColor = 'rgba(195,205,215,0.2)';
-    ctx.shadowBlur = 10;
-    ctx.beginPath();
-    ctx.ellipse(cx, headY, 12, 16, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgb(185,195,205)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgb(145,155,165)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.restore();
-
-    // Cross-hair on head
-    ctx.strokeStyle = 'rgba(100,110,120,0.4)';
-    ctx.lineWidth = 0.5;
-    ctx.beginPath(); ctx.moveTo(cx - 8, headY); ctx.lineTo(cx + 8, headY); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx, headY - 12); ctx.lineTo(cx, headY + 12); ctx.stroke();
-
-    // Joints (small clean dots, standard v2 colors)
-    const joints: [number, number][] = [
-        [lSh, shouldY], [rSh, shouldY],
-        [lEl, elY], [rEl, elY],
-        [lWr, wrY], [rWr, wrY],
-        [lHip, hipY], [rHip, hipY],
-        [lHip-2, kneeY], [rHip+2, kneeY],
-    ];
-    joints.forEach(([jx, jy]) => {
-        dot2(jx, jy, 2.5, jointColor);
-    });
-
-    // Ambient particles (v2 style)
-    const particleCount = 15;
-    for (let i = 0; i < particleCount; i++) {
-        const px = (Math.sin(t * 0.0003 * (i + 1) + i * 2.1) * 0.5 + 0.5) * w;
-        const py = (Math.cos(t * 0.0002 * (i + 1) + i * 1.7) * 0.5 + 0.5) * h;
-        const alpha = (Math.sin(t * 0.003 + i) * 0.5 + 0.5) * 0.15 + 0.05;
-        const size = 1 + Math.sin(t * 0.002 + i * 0.5) * 0.5;
-        dot2(px, py, size, `rgba(180,190,200,${alpha})`);
-    }
+    drawSkeleton(ctx, w, h, idlePose(t), { time: t / 1000 });
 }
 
 // ─── Playback ──────────────────────────────────────────────────────────────────
@@ -183,11 +46,19 @@ async function buildDrawer(data: SignResponse): Promise<FrameDrawer | null> {
     // Landmarks — the fast path. Raw joint positions, drawn client-side.
     if (data.frames && data.frames.length > 0) {
         const frames = data.frames;
+        // Wrist trails need history, so they live with the drawer rather than
+        // being rebuilt per frame. A non-sequential index means the playhead
+        // jumped (loop restart or scrub), where a trail from the old position
+        // would draw a streak across the canvas.
+        const trails = createTrails();
+        let prev = -1;
         return (ctx, cw, ch, i) => {
             const lm = frames[i];
             if (!lm) return;
+            if (i !== prev + 1) resetTrails(trails);
+            prev = i;
             drawStage(ctx, cw, ch);
-            drawSkeleton(ctx, cw, ch, lm);
+            drawSkeleton(ctx, cw, ch, lm, { trails });
         };
     }
 

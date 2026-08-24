@@ -13,13 +13,29 @@
  * Run:  node tools/check-endpoints.js
  */
 
-import { spawn } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
+import net from 'net';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const API_DIR = path.dirname(HERE);
-const BASE = 'http://localhost:3001';
+
+// Bind our own port rather than the default 3001: a dev server is usually
+// already running on it, and the harness needs the instance it controls (so it
+// can read the daemon-ready line off stdout and tear the tree down after).
+function freePort() {
+    return new Promise((resolve, reject) => {
+        const srv = net.createServer();
+        srv.on('error', reject);
+        srv.listen(0, '127.0.0.1', () => {
+            const { port } = srv.address();
+            srv.close(() => resolve(port));
+        });
+    });
+}
+const PORT = process.env.CHECK_PORT || await freePort();
+const BASE = `http://localhost:${PORT}`;
 
 let failures = 0;
 function check(name, ok, detail) {
@@ -29,9 +45,22 @@ function check(name, ok, detail) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// On Windows, child.kill() sends SIGTERM, which node does not implement — the
+// server survives and so does the Python daemon it spawned, leaving port 3001
+// held by an orphan until the next reboot. taskkill /T walks the whole tree.
+// spawnSync, because process.exit() follows immediately.
+function killTree(child) {
+    if (!child.pid || child.exitCode !== null) return;
+    if (process.platform === 'win32') {
+        spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    } else {
+        try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
+    }
+}
+
 const server = spawn(process.execPath, ['server.js'], {
     cwd: API_DIR,
-    env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+    env: { ...process.env, PYTHONIOENCODING: 'utf-8', PORT: String(PORT) },
 });
 let serverLog = '';
 server.stdout.on('data', d => { serverLog += d.toString(); });
@@ -212,7 +241,7 @@ function checkBoundaries(label, body) {
         console.log(`[FAIL] harness error — ${e.message}`);
         failures++;
     } finally {
-        server.kill();
+        killTree(server);
         console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`);
         if (failures) {
             console.log('\n─── server log tail ───');

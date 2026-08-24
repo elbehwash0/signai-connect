@@ -28,7 +28,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = 3001;
+// Honour PORT so a check harness can start its own instance alongside a dev
+// server already holding 3001. Unset in normal use, so the default stands.
+const PORT = Number(process.env.PORT) || 3001;
 
 // ── Middleware ──
 app.use(cors({ origin: '*' }));
