@@ -41,6 +41,13 @@ const PROJECT_ROOT = fs.existsSync(path.join(candidate1, 'sign_translator')) ? c
 const SIGN_TRANSLATOR_DIR = path.join(PROJECT_ROOT, 'sign_translator');
 const PUBLIC_DIR = path.join(PROJECT_ROOT, 'public');
 const ANIMATIONS_DIR = path.join(PUBLIC_DIR, 'animations');
+
+// Bumped whenever the animator's output changes, to retire cached animations
+// built by an older version. See the sessionId hash in /api/text-to-sign.
+//   2 — per-word clip selection now prefers the instance with the best hand
+//       tracking, and hand-tracking dropouts up to 6 frames are interpolated,
+//       so cached frames from before that change still show the flicker.
+const ANIMATION_CACHE_VERSION = 2;
 const PYTHON_SCRIPT = path.join(SIGN_TRANSLATOR_DIR, 'sign_to_arabic', 'realtime_recognizer.py');
 const SIGN_ANIMATOR_SCRIPT = path.join(SIGN_TRANSLATOR_DIR, 'arabic_to_sign', 'sign_animator_v2.py');
 const PYTHON_VENV = path.join(SIGN_TRANSLATOR_DIR, 'venv', 'Scripts', 'python.exe');
@@ -291,7 +298,15 @@ app.post('/api/text-to-sign', async (req, res) => {
     // mode-blind key let a landmarks caller receive a sprite response (or wait on
     // a promise that would settle with the wrong thing).
     const sentenceKey = `${isLandmarksMode ? 'landmarks' : 'sprite'}:${normalizeArabic(sentenceTrimmed)}`;
-    const sessionHash = crypto.createHash('md5').update(normalizeArabic(sentenceTrimmed)).digest('hex');
+    // The cache version is part of the hash so that changing how animations are
+    // built invalidates what is already on disk. Without it, a machine that had
+    // requested a sentence before an animator change kept being served the old
+    // frames forever — the fix would be invisible to exactly the people who had
+    // used the feature most. Bump this when the animator's output changes.
+    const sessionHash = crypto
+        .createHash('md5')
+        .update(`v${ANIMATION_CACHE_VERSION}:${normalizeArabic(sentenceTrimmed)}`)
+        .digest('hex');
     const sessionId = `anim_${sessionHash}`;
 
     // ── Request deduplication ──

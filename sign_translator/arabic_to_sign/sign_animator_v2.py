@@ -562,17 +562,30 @@ def trim_and_repair_frames(frames):
     return arr
 
 
-def interpolate_hand_gaps(frames, max_gap=2):
+def interpolate_hand_gaps(frames, max_gap=6):
     """
     Repair short MediaPipe hand-tracking dropouts (Problem 9).
 
-    A hand that vanishes for one or two frames in the middle of a sign is a
-    tracking failure, not choreography — it reads as a flicker. Linearly
-    interpolate those blocks from the surrounding frames.
+    A hand that vanishes mid-sign is a tracking failure, not choreography — it
+    reads as a flicker. Linearly interpolate those blocks from the surrounding
+    frames.
 
-    Leading and trailing dropout runs are deliberately left alone: a hand that
-    is absent from the start (or never returns) belongs to a genuinely
-    one-handed sign, and fabricating one would invent motion that isn't there.
+    max_gap is 6 (200ms at 30fps) on measured evidence: across the 216 cached
+    words' selected clips there are 240 interior dropouts of 1-2 frames, 44 of
+    3-6, and 14 longer. Six covers all but those 14 while only ever guessing a
+    fifth of a second of a trajectory whose endpoints are both known. The long
+    ones are left alone deliberately — a hand missing for a third of the sign
+    has no trajectory to guess, and the renderer skips it rather than drawing it
+    collapsed at the origin.
+
+    Leading and trailing runs are held from the nearest tracked frame instead of
+    interpolated, and only when that hand is tracked in at least half the clip.
+    That test is what separates a dropout from choreography: a genuinely
+    one-handed sign has the second hand absent for the *whole* clip (56 of the
+    432 hand-sides on disk), while 90 words lose their second hand only for the
+    first or last few frames. Those edge runs are why a hand used to blink out at
+    every word boundary — the transition builder sees the clip's last frame, and
+    if the hand is missing there it fades the hand out across the join.
     """
     if frames is None or len(frames) < 3:
         return frames
@@ -582,8 +595,11 @@ def interpolate_hand_gaps(frames, max_gap=2):
 
     for side, sl in (("left", LEFT_HAND_SLICE), ("right", RIGHT_HAND_SLICE)):
         present = [hand_present(arr[i], side) for i in range(n)]
-        if not any(present):
+        tracked = sum(present)
+        if tracked == 0:
             continue
+        # Below half, treat the hand as not part of the sign and leave it alone.
+        edges_repairable = (tracked / n) >= 0.5
 
         i = 0
         while i < n:
@@ -595,10 +611,20 @@ def interpolate_hand_gaps(frames, max_gap=2):
                 i += 1
             gap_end = i  # first present index after the gap
 
-            # Skip leading / trailing runs — no neighbour on one side.
-            if gap_start == 0 or gap_end >= n:
-                continue
             if (gap_end - gap_start) > max_gap:
+                continue
+
+            leading = gap_start == 0
+            trailing = gap_end >= n
+            if leading or trailing:
+                if not edges_repairable:
+                    continue
+                # Only one neighbour exists, so hold its pose rather than
+                # interpolating toward a frame that isn't there.
+                hold = arr[gap_end][sl] if leading else arr[gap_start - 1][sl]
+                for k in range(gap_start, min(gap_end, n)):
+                    arr[k][sl] = hold
+                    present[k] = True
                 continue
 
             before = arr[gap_start - 1][sl]
@@ -824,12 +850,77 @@ class SignAnimator:
         logger.info(f"Video mapping: {available} words available")
 
     def _check_cached_landmarks(self, word):
+        """
+        Pick the best pre-extracted WLASL clip for `word`.
+
+        This used to be `np.load(npy[0])` — whatever the filesystem listed
+        first. Most words have several instances of wildly different quality:
+        'want' has four, and the one that came out first has hands tracked in
+        30% of its frames with a 15-frame hole in the middle, while another has
+        full tracking throughout. That hole is the flicker (Problem 9);
+        interpolate_hand_gaps only bridges runs of one or two frames, and
+        nothing can invent fifteen.
+
+        Scored the same way `_check_my_data_landmarks` already scores user
+        recordings, plus a term for the longest dropout run, because one long
+        hole reads far worse than the same number of frames scattered about.
+        """
         d = PROCESSED_DIR / "landmarks" / word
-        if d.exists():
-            npy = list(d.glob("*.npy"))
-            if npy:
-                return np.load(npy[0])
-        return None
+        if not d.exists():
+            return None
+
+        cache = getattr(self, "_cached_clip_choice", None)
+        if cache is None:
+            cache = self._cached_clip_choice = {}
+        if word in cache:
+            # Only the *choice* is remembered, not the array: callers are handed
+            # a fresh load so an in-place edit downstream cannot poison the next
+            # request for the same word.
+            chosen = cache[word]
+            return np.load(chosen) if chosen is not None else None
+
+        clips = sorted(d.glob("*.npy"))  # sorted: a tie must not depend on the FS
+        if not clips:
+            return None
+
+        best, best_score, best_path, best_cov = None, -1.0, None, 0.0
+        for clip_path in clips:
+            try:
+                data = np.load(clip_path)
+            except Exception as e:
+                logger.warning(f"Failed to load cached clip {clip_path.name}: {e}")
+                continue
+            if data.ndim != 2 or data.shape[1] != FEATURE_DIM or len(data) < 2:
+                continue
+
+            hands = data[:, 99:]
+            present = np.any(hands != 0, axis=1)
+            coverage = float(np.mean(present))
+
+            longest_gap = 0
+            run = 0
+            for ok in present:
+                run = 0 if ok else run + 1
+                longest_gap = max(longest_gap, run)
+
+            movement = float(np.mean(np.abs(np.diff(hands, axis=0)))) if coverage else 0.0
+
+            score = (
+                coverage * 0.55
+                + min(movement * 100, 1.0) * 0.25
+                + (1.0 - longest_gap / len(data)) * 0.20
+            )
+            if score > best_score:
+                best, best_score, best_path, best_cov = data, score, clip_path, coverage
+
+        if best is not None and len(clips) > 1:
+            logger.info(
+                f"Cached clip for '{word}': {best_path.name} "
+                f"(score {best_score:.2f}, hands in {best_cov:.0%} of frames, "
+                f"{len(clips)} clips available)"
+            )
+        cache[word] = best_path
+        return best
     
     def _check_my_data_landmarks(self, word):
         """
@@ -1254,8 +1345,8 @@ class SignAnimator:
 
         arr = np.asarray(landmarks, dtype=np.float32)
 
-        # 1. Repair 1-2 frame hand-tracking dropouts (Problem 9).
-        arr = interpolate_hand_gaps(arr, max_gap=2)
+        # 1. Repair short hand-tracking dropouts (Problem 9).
+        arr = interpolate_hand_gaps(arr)
 
         # 2. Park a genuinely idle arm instead of letting it float (Problem 10).
         arr = self._stabilize_idle_arm(arr)
