@@ -23,6 +23,13 @@ const TIER_LABEL: Record<Tier, string> = {
     unavailable: 'No sign yet',
 };
 
+/**
+ * How long a first play of a `fetch` word takes: the server downloads the clip
+ * from its source host and runs pose extraction over it. Measured at 2-3 s per
+ * word; the number is only used to set the user's expectation while waiting.
+ */
+const FETCH_HINT_SECONDS = 3;
+
 const TIER_CLASS: Record<Tier, string> = {
     ready: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
     fetch: 'bg-sky-500/10 text-sky-400 border-sky-500/20',
@@ -53,12 +60,21 @@ export default function DictionaryPage() {
     const [counts, setCounts] = useState<Partial<Record<Tier, number>>>({});
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
-    const [tierFilter, setTierFilter] = useState<'all' | Tier>('ready');
+    // Show everything by default. When only 220 of 2001 words had a local clip,
+    // defaulting to "Instant" was the only way to keep the list useful; now every
+    // word in the vocabulary plays, so hiding 1781 of them behind a filter is the
+    // thing that makes them look broken.
+    const [tierFilter, setTierFilter] = useState<'all' | Tier>('all');
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
     const [selectedEntry, setSelectedEntry] = useState<DictEntry | null>(null);
 
     // Animation state
     const [animState, setAnimState] = useState<'idle' | 'generating' | 'animating' | 'notfound'>('idle');
+    // The entry currently being generated, so the overlay can say whether it is
+    // replaying a local clip or downloading one — a 3 s wait with no explanation
+    // reads as a hang.
+    const [pending, setPending] = useState<DictEntry | null>(null);
+    const [failure, setFailure] = useState<{ tier: Tier; source?: string | null } | null>(null);
     const [isPlaying, setIsPlaying] = useState(false);
     const [speed, setSpeed] = useState(1.0);
     const [isLooping, setIsLooping] = useState(false);
@@ -71,6 +87,10 @@ export default function DictionaryPage() {
 
     // Playback state ref
     const playStateRef = useRef<any>(null);
+    // Which request the UI is currently interested in. A `fetch` word takes a few
+    // seconds, so clicking down the list reliably leaves earlier requests in
+    // flight; without this the slower one lands last and plays the wrong word.
+    const reqIdRef = useRef(0);
 
     // ── Load the dictionary, joined against the words that can actually render ──
     useEffect(() => {
@@ -168,11 +188,14 @@ export default function DictionaryPage() {
         return () => cancelAnimationFrame(raf);
     }, [animState]);
 
-    const animateWord = async (text: string) => {
-        const query = (text || '').trim();
+    const animateWord = async (entry: DictEntry) => {
+        const query = (entry.word || entry.english || '').trim();
         if (!query) return;
 
+        const reqId = ++reqIdRef.current;
         setAnimState('generating');
+        setPending(entry);
+        setFailure(null);
         setIsPlaying(false);
         setAnimBoundaries([]);
         setAnimFrame(0);
@@ -184,17 +207,24 @@ export default function DictionaryPage() {
             // Landmarks mode: joints over the wire, drawn here. Sprite mode had
             // Python render 800x600 OpenCV frames into a JPEG grid first, which is
             // several seconds of work for a picture this canvas already draws.
-            data = await requestSign(query, { mode: 'landmarks' });
+            //
+            // literal: a dictionary lookup is one word the user picked from a list,
+            // so it is signed as itself. The sentence translator reads the same
+            // tokens in context — dropping "a" as an article, expanding "u" to
+            // "you" — which is the wrong answer to "show me this entry".
+            data = await requestSign(query, { mode: 'landmarks', literal: true });
         } catch (err: any) {
-            if (err?.payload) {
-                setAnimState('notfound');
-                setTimeout(() => setAnimState('idle'), 2500);
-            } else {
-                console.error('Error fetching animation:', err);
-                setAnimState('idle');
-            }
+            if (reqId !== reqIdRef.current) return;
+            if (!err?.payload) console.error('Error fetching animation:', err);
+            setFailure({ tier: entry.tier, source: entry.source });
+            setAnimState('notfound');
+            setPending(null);
             return;
         }
+        // A word the user has already navigated away from. Its clip is cached
+        // server-side now, so the work was not wasted — but it must not play.
+        if (reqId !== reqIdRef.current) return;
+        setPending(null);
 
         setAnimBoundaries(data.word_boundaries || []);
 
@@ -230,11 +260,13 @@ export default function DictionaryPage() {
                 playing: true,
             };
         } else {
+            setFailure({ tier: entry.tier, source: entry.source });
             setAnimState('notfound');
-            setTimeout(() => setAnimState('idle'), 2500);
             return;
         }
 
+        // Sprite and per-frame paths await image loads above, so re-check.
+        if (reqId !== reqIdRef.current) return;
         setAnimState('animating');
         setIsPlaying(true);
         startPlaybackLoop();
@@ -325,7 +357,7 @@ export default function DictionaryPage() {
         if (!selectedEntry) return;
 
         if (!playStateRef.current && !isPlaying) {
-            animateWord(selectedEntry.word || selectedEntry.english);
+            animateWord(selectedEntry);
             return;
         }
 
@@ -338,7 +370,7 @@ export default function DictionaryPage() {
                 setAnimState('animating');
                 startPlaybackLoop();
             } else {
-                animateWord(selectedEntry.word || selectedEntry.english);
+                animateWord(selectedEntry);
             }
         }
     };
@@ -348,7 +380,7 @@ export default function DictionaryPage() {
         if (playStateRef.current) {
             playStateRef.current.playing = false;
         }
-        animateWord(selectedEntry.word || selectedEntry.english);
+        animateWord(selectedEntry);
     };
 
     const selectEntry = (entry: DictEntry) => {
@@ -356,13 +388,20 @@ export default function DictionaryPage() {
         if (playStateRef.current) playStateRef.current.playing = false;
         playStateRef.current = null;
         setAnimState('idle');
+        setFailure(null);
         setIsPlaying(false);
-        // A word with no clip anywhere would just spin and fail; say so instead.
+        // Every tier is attempted, including `fetch`: the server downloads that
+        // clip from its source host on first play and caches it, so refusing to
+        // try is the bug, not the safeguard. Only an entry that joined to no gloss
+        // at all has nothing to attempt.
         if (entry.tier === 'unavailable') {
+            reqIdRef.current++;      // discard anything still in flight
+            setPending(null);
+            setFailure({ tier: entry.tier, source: entry.source });
             setAnimState('notfound');
             return;
         }
-        animateWord(entry.word || entry.english);
+        animateWord(entry);
     };
 
     const visible = filteredData.slice(0, visibleCount);
@@ -413,13 +452,16 @@ export default function DictionaryPage() {
 
                     {/* Availability filter. The counts are the honest ones from the
                         server: how many words can actually be signed, not how many
-                        rows the dictionary file happens to have. */}
+                        rows the dictionary file happens to have. "No sign" is hidden
+                        when nothing falls in it, which is now the normal case. */}
                     <div className="flex gap-1.5 mb-3 flex-wrap">
                         {([
+                            ['all', `All${entries.length ? ` (${entries.length})` : ''}`],
                             ['ready', `Instant${counts.ready ? ` (${counts.ready})` : ''}`],
                             ['fetch', `Downloads${counts.fetch ? ` (${counts.fetch})` : ''}`],
-                            ['unavailable', `No sign${counts.unavailable ? ` (${counts.unavailable})` : ''}`],
-                            ['all', 'All'],
+                            ...(counts.unavailable
+                                ? [['unavailable', `No sign (${counts.unavailable})`]]
+                                : []),
                         ] as [typeof tierFilter, string][]).map(([value, label]) => (
                             <button
                                 key={value}
@@ -454,9 +496,16 @@ export default function DictionaryPage() {
                                             <span className="font-bold block truncate" dir="auto">{entry.word || entry.english}</span>
                                             <span className="text-xs opacity-80 block truncate">{entry.english}</span>
                                         </div>
-                                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${TIER_CLASS[entry.tier]}`}>
-                                            {TIER_LABEL[entry.tier]}
-                                        </span>
+                                        {pending && pending.word === entry.word && pending.english === entry.english ? (
+                                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap bg-sky-500/10 text-sky-400 border-sky-500/20 inline-flex items-center gap-1">
+                                                <span className="material-symbols-outlined animate-spin text-[12px] leading-none">progress_activity</span>
+                                                {entry.tier === 'fetch' ? 'Fetching' : 'Loading'}
+                                            </span>
+                                        ) : (
+                                            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${TIER_CLASS[entry.tier]}`}>
+                                                {TIER_LABEL[entry.tier]}
+                                            </span>
+                                        )}
                                     </button>
                                 ))}
                                 {filteredData.length > visible.length && (
@@ -485,16 +534,47 @@ export default function DictionaryPage() {
                         {animState === 'generating' && (
                             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40 backdrop-blur-sm z-30">
                                 <span className="material-symbols-outlined animate-spin text-4xl text-transparent bg-clip-text bg-gradient-to-br from-[#6C5CE7] to-[#00CEC9] mb-3">progress_activity</span>
-                                <span className="text-white font-semibold">Generating 3D Animation...</span>
+                                {pending?.tier === 'fetch' ? (
+                                    <>
+                                        <span className="text-white font-semibold">
+                                            Downloading this sign{pending.source ? ` from ${pending.source}` : ''}…
+                                        </span>
+                                        <span className="text-[#8888A0] text-xs mt-1">
+                                            About {FETCH_HINT_SECONDS} seconds the first time. It is cached
+                                            afterwards and plays instantly.
+                                        </span>
+                                    </>
+                                ) : (
+                                    <span className="text-white font-semibold">Building the animation…</span>
+                                )}
                             </div>
                         )}
                         {animState === 'notfound' && (
-                            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 backdrop-blur-sm z-30">
-                                <span className="material-symbols-outlined text-4xl text-amber-500 mb-3">info</span>
-                                <span className="text-white font-semibold">No sign recorded for this word yet.</span>
-                                <span className="text-[#8888A0] text-xs mt-1">
-                                    Filter to “Instant” to see the words that play right now.
+                            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 backdrop-blur-sm z-30 px-8 text-center">
+                                <span className="material-symbols-outlined text-4xl text-amber-500 mb-3">
+                                    {failure?.tier === 'fetch' ? 'cloud_off' : 'info'}
                                 </span>
+                                {failure?.tier === 'fetch' ? (
+                                    <>
+                                        <span className="text-white font-semibold">
+                                            Could not download this sign right now.
+                                        </span>
+                                        <span className="text-[#8888A0] text-xs mt-1">
+                                            {failure.source
+                                                ? `${failure.source} did not answer.`
+                                                : 'The source host did not answer.'}{' '}
+                                            Press replay to try again.
+                                        </span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className="text-white font-semibold">No sign recorded for this word yet.</span>
+                                        <span className="text-[#8888A0] text-xs mt-1">
+                                            This entry is not in the sign vocabulary, so there is no clip to
+                                            download.
+                                        </span>
+                                    </>
+                                )}
                             </div>
                         )}
 

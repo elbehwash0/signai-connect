@@ -20,6 +20,10 @@ frontend/dist/
 
 # Generated cache (regenerated at runtime)
 public/animations/
+# Which URL served each fetched clip, plus a negative cache. Per-machine state
+# that rebuilds itself on demand — committing it would hand the next clone a
+# stale record of what a *different* network could reach.
+sign_translator/data/processed/fetch_state.json
 
 # Large data files (downloaded via setup script)
 sign_translator/data/raw/

@@ -31,6 +31,7 @@ from config.settings import (
 )
 from data.preprocessing.pose_extractor import PoseExtractor
 from utils.helpers import setup_logger
+from arabic_to_sign import video_fetcher
 
 logger = setup_logger("SignAnimator")
 
@@ -41,6 +42,11 @@ VIDEO_EXTENSIONS = {".mp4", ".mkv", ".webm", ".avi", ".mov"}
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 # Words that ASL drops (function words, articles, linking verbs)
+#
+# "not" used to be in here, on the grounds that ASL negates with a head shake.
+# The avatar has no head shake, so dropping it turned "i dont like" into "i
+# like" — an inversion of meaning, which is worse than one extra sign. NOT is a
+# real WLASL gloss and is now signed.
 ASL_STOP_WORDS = {
     # Articles
     "a", "an", "the",
@@ -49,7 +55,7 @@ ASL_STOP_WORDS = {
     "do", "does", "did", "has", "have", "had",
     "will", "would", "shall", "should", "could", "might", "may",
     # Prepositions (ASL often drops these)
-    "of", "in", "at", "on", "by", "for", "with", "from",
+    "of", "in", "at", "on", "by", "for", "with", "from", "to",
     "into", "onto", "upon", "about", "through",
     # Pronouns that aren't signed separately
     "it", "its", "itself",
@@ -58,7 +64,73 @@ ASL_STOP_WORDS = {
     "and", "but", "or", "so", "yet", "nor",
     # Others
     "just", "very", "really", "too", "also", "then", "than",
-    "not",  # ASL uses head shake, not a separate sign usually
+}
+
+# Chat and SMS shorthand that stands for exactly ONE word.
+#
+# These must be applied before the exact-match test, not after. Every single
+# letter is in the vocabulary as its fingerspelled sign, so "how r u" matched
+# "r" and "u" exactly and the avatar spelled R and U at someone asking how they
+# are. The same ordering bug made the article "a" sign a fingerspelled A.
+#
+# A target here does not have to be renderable itself — it is fed back through
+# the rest of the cascade, so "r" → "are" correctly ends up dropped as a stop
+# word rather than fingerspelled.
+ABBREVIATIONS = {
+    # Pronouns and question words
+    "u": "you", "ya": "you", "yah": "you",
+    "ur": "your", "urs": "your",
+    "r": "are", "y": "why", "k": "ok", "kk": "ok",
+    "n": "and", "w": "with", "abt": "about",
+    # Time
+    "tmrw": "tomorrow", "tmr": "tomorrow", "tmw": "tomorrow", "2morrow": "tomorrow",
+    "mrng": "morning", "morn": "morning", "eve": "evening",
+    "yest": "yesterday", "2day": "today", "2nite": "tonight", "yr": "year",
+    "b4": "before",
+    # Because / conjunctions
+    "bcz": "because", "bcoz": "because", "bc": "because",
+    "cuz": "because", "coz": "because", "cos": "because",
+    # Common words
+    "gd": "good", "gr8": "great", "str8": "straight",
+    "thx": "thank you", "tnx": "thank you", "ty": "thank you", "thnx": "thank you",
+    "luv": "love", "lyk": "like", "ppl": "people", "msg": "message",
+    "pls": "please", "plz": "please", "plez": "please",
+    "srry": "sorry", "soz": "sorry",
+    "hv": "have", "wud": "would", "wld": "would", "shud": "should", "cud": "could",
+    "rly": "really", "prob": "problem", "fav": "favorite",
+    "bday": "birthday", "info": "information", "min": "minute",
+    "hosp": "hospital", "doc": "doctor", "sch": "school", "uni": "university",
+}
+
+# Contractions written without the apostrophe. The existing CONTRACTIONS table in
+# arabic_processor only matches the apostrophe form, so "don't" expanded and
+# "dont" did not — it fuzzy-matched "down", and "im" matched "aim".
+#
+# Each expands to its two words and lets the normal cascade handle them, which
+# is also correct ASL: "im" → i + am, and "am" is dropped, leaving I. "dont" →
+# do + not, and "do" is dropped, leaving NOT.
+CONTRACTIONS_NO_APOSTROPHE = {
+    "im": ["i", "am"],
+    "ive": ["i", "have"], "id": ["i", "would"], "iam": ["i", "am"],
+    "youre": ["you", "are"], "youve": ["you", "have"], "youll": ["you", "will"],
+    "hes": ["he", "is"], "shes": ["she", "is"],
+    "theyre": ["they", "are"], "theyve": ["they", "have"], "theyll": ["they", "will"],
+    "weve": ["we", "have"], "wed": ["we", "would"], "well": ["we", "will"],
+    "dont": ["do", "not"], "doesnt": ["does", "not"], "didnt": ["did", "not"],
+    "cant": ["can", "not"], "cannot": ["can", "not"], "wont": ["will", "not"],
+    "isnt": ["is", "not"], "arent": ["are", "not"],
+    "wasnt": ["was", "not"], "werent": ["were", "not"],
+    "havent": ["have", "not"], "hasnt": ["has", "not"], "hadnt": ["had", "not"],
+    "wouldnt": ["would", "not"], "shouldnt": ["should", "not"],
+    "couldnt": ["could", "not"], "aint": ["is", "not"],
+    "whats": ["what", "is"], "wheres": ["where", "is"], "whos": ["who", "is"],
+    "hows": ["how", "is"], "thats": ["that", "is"], "theres": ["there", "is"],
+    "whens": ["when", "is"], "whys": ["why", "is"],
+    "lets": ["let"], "yall": ["you", "all"],
+    "dunno": ["do", "not", "know"], "gimme": ["give", "me"], "lemme": ["let", "me"],
+    "cmon": ["come", "on"], "gotcha": ["understand"],
+    # Deliberately absent: "ill". Without an apostrophe it is far more often the
+    # adjective, and SYNONYM_MAP already maps it to "sick".
 }
 
 # Map common words/slang to vocabulary words.
@@ -89,7 +161,7 @@ SYNONYM_MAP = {
     "respond": "answer", "reply": "answer",
     "pick": "choose", "select": "choose",
     "shut": "close",
-    "fix": "repair",
+    "repair": "fix",
     "argue": "fight", "battle": "fight",
     # Common nouns
     "mother": "mom", "mommy": "mom", "mama": "mom", "mum": "mom", "mummy": "mom",
@@ -102,7 +174,7 @@ SYNONYM_MAP = {
     "drive": "car",
     "phone": "telephone",
     "pic": "picture", "photo": "picture", "image": "picture",
-    "movie": "film",
+    "movie": "video",
     "cash": "money",
     "ill": "sick", "unwell": "sick",
     "mad": "angry", "furious": "angry", "upset": "angry",
@@ -123,25 +195,42 @@ SYNONYM_MAP = {
     "wanna": "want",
     "gotta": "need",
     "pls": "please", "plz": "please",
-    # Time
-    "now": "today",
-    "evening": "night",
-    "morning": "day",
+    # NOT time approximations. "now"→today, "evening"→night and "morning"→day
+    # used to live here because those words had no clip; all three are ordinary
+    # WLASL glosses that fetch on demand, so the approximations are gone.
 }
 
 # Shorthand that expands to SEVERAL signs.
 # These cannot live in SYNONYM_MAP: resolve_word returns a single word, so a
 # multi-word value there silently collapses to its first renderable part
 # ("hru" -> "how", dropping "you"). Expansion happens before resolution.
+#
+# The "no clip for X" workarounds that used to be here are gone: KNOW and NIGHT
+# are ordinary WLASL glosses and fetch on demand now, so idk and gn say what
+# they mean instead of approximating.
 MULTIWORD_EXPANSIONS = {
     "hru": ["how", "you"],
     "howru": ["how", "you"],
-    "idk": ["no"],                 # "I don't know" — no clip for "know"
-    "thx": ["thank you"],          # "thank you" is a single vocabulary entry
+    "hbu": ["how", "about", "you"],
+    "wbu": ["what", "about", "you"],
+    "wyd": ["what", "you", "do"],
+    "wru": ["where", "you"],
+    "idk": ["i", "do", "not", "know"],
+    "idc": ["i", "do", "not", "care"],
+    "ily": ["i", "love", "you"],
+    "nvm": ["never", "mind"],
+    "omw": ["on", "way"],
+    "cu": ["see", "you"],
+    "cul": ["see", "you", "later"],
+    "lol": ["laugh"],
+    "jk": ["joke"],
+    "omg": ["surprise"],
     "asap": ["fast"],
     "brb": ["come", "back"],
-    "gm": ["good", "day"],
-    "gn": ["good", "sleep"],       # no clip for "night"
+    "gm": ["good", "morning"],
+    "gn": ["good", "night"],
+    "ge": ["good", "evening"],
+    "gl": ["good", "luck"],
 }
 
 # Suffixes to strip for lemmatization (order matters - longest first).
@@ -181,13 +270,66 @@ LEMMA_SUFFIXES = [
     ("s", ""),         # dogs → dog, plays → play
 ]
 
-def resolve_word(word, vocabulary_set):
+def _fuzzy_match(word, vocabulary_set):
+    """
+    Last-resort approximate match, deliberately hard to satisfy.
+
+    A bare get_close_matches(cutoff=0.75) over this vocabulary is actively
+    harmful: it answered "im"→AIM, "dont"→DOWN, "nice"→NINE, "gd"→GOD,
+    "mrng"→RING and "lot"→PILOT. Every one of those is a confident wrong sign,
+    which is worse for a deaf reader than no sign at all — and the risk grew when
+    the vocabulary went from 383 candidates to 2000.
+
+    Two guards do the work:
+
+      * a length floor, because a 2-3 letter token is close to dozens of words
+        and its real meaning is nearly always shorthand (handled earlier) rather
+        than a typo;
+
+      * either a high similarity, or a prefix relationship. The prefix test is
+        what separates a real inflection from a coincidence: DOG is a prefix of
+        "doggy", so that match is the suffix we failed to strip. NINE is not a
+        prefix of "nice" and DOWN is not a prefix of "dont" — those differ in the
+        middle, which is what an unrelated word looks like.
+    """
+    from difflib import SequenceMatcher, get_close_matches
+
+    if len(word) < 4:
+        return None
+
+    candidates = get_close_matches(word, sorted(vocabulary_set), n=3, cutoff=0.75)
+    if not candidates:
+        return None
+
+    scored = [(SequenceMatcher(None, word, c).ratio(), c) for c in candidates]
+    scored.sort(key=lambda s: (-s[0], s[1]))
+    best_ratio, best = scored[0]
+    runner_up = scored[1][0] if len(scored) > 1 else 0.0
+
+    prefix_related = best.startswith(word) or word.startswith(best)
+    if best_ratio < 0.86 and not prefix_related:
+        return None
+    # An ambiguous near-tie is a coin flip between two different signs. Only the
+    # prefix case is allowed through it, because there the shared stem is the
+    # evidence rather than the score.
+    if not prefix_related and best_ratio - runner_up < 0.05:
+        return None
+    return best
+
+
+def resolve_word(word, vocabulary_set, literal=False):
     """
     Map a natural English word onto the closest word in the ASL vocabulary.
 
     Returns (resolved_word_or_None, status, via) where:
-      status ∈ {"exact", "synonym", "lemma", "fuzzy", "stop", "unknown"}
+      status ∈ {"exact", "abbrev", "synonym", "lemma", "fuzzy", "stop", "unknown"}
       via    is a short human-readable trace ("hi → hello") or None.
+
+    `literal=True` turns off the two context-sensitive layers — shorthand
+    expansion and stop-word dropping — and is what the dictionary uses. Looking
+    up "a" or "u" there means the fingerspelled letter, whereas the same token
+    inside a sentence means an article and the word "you". Without the flag one
+    of the two callers has to be wrong.
 
     The caller needs the status separately from the trace so the UI can colour
     each word by how confident the match was; the old single free-form string
@@ -197,15 +339,29 @@ def resolve_word(word, vocabulary_set):
     if not word:
         return None, "unknown", None
 
-    # 1. Exact match
+    trace = None
+
+    if not literal:
+        # 1. Chat shorthand. Rewrites the token and falls through, so the target
+        #    still gets stop-word and synonym treatment.
+        if word in ABBREVIATIONS:
+            target = ABBREVIATIONS[word]
+            trace = f"{word} → {target}"
+            word = target
+            if word in vocabulary_set:
+                return word, "abbrev", trace
+
+        # 2. Words ASL drops (articles, auxiliaries, most prepositions).
+        #    Ahead of the exact test on purpose: the whole alphabet is in the
+        #    vocabulary, so "a" matched exactly and was fingerspelled.
+        if word in ASL_STOP_WORDS:
+            return None, "stop", trace
+
+    # 3. Exact match
     if word in vocabulary_set:
-        return word, "exact", None
+        return word, "abbrev" if trace else "exact", trace
 
-    # 2. Words ASL drops (articles, auxiliaries, most prepositions)
-    if word in ASL_STOP_WORDS:
-        return None, "stop", None
-
-    # 3. Synonym map
+    # 4. Synonym map
     if word in SYNONYM_MAP:
         target = SYNONYM_MAP[word]
         if target in vocabulary_set:
@@ -213,21 +369,19 @@ def resolve_word(word, vocabulary_set):
         # Target itself isn't renderable; fall through to the remaining
         # strategies rather than returning a word that cannot animate.
 
-    # 4. Lemmatisation — strip inflectional suffixes
+    # 5. Lemmatisation — strip inflectional suffixes
     for suffix, replacement in LEMMA_SUFFIXES:
         if word.endswith(suffix) and len(word) > len(suffix) + 1:
             stem = word[:-len(suffix)] + replacement
             if stem in vocabulary_set:
                 return stem, "lemma", f"{word} → {stem}"
 
-    # 5. Fuzzy match. Sort the candidates so ties resolve identically on every
-    #    run — passing a set here made the winner depend on hash ordering.
-    from difflib import get_close_matches
-    matches = get_close_matches(word, sorted(vocabulary_set), n=1, cutoff=0.75)
-    if matches:
-        return matches[0], "fuzzy", f"{word} → {matches[0]}"
+    # 6. Guarded fuzzy match
+    match = _fuzzy_match(word, vocabulary_set)
+    if match:
+        return match, "fuzzy", f"{word} → {match}"
 
-    return None, "unknown", None
+    return None, "unknown", trace
 
 
 def segment_token(token, vocabulary_set, max_pieces=4):
@@ -285,16 +439,31 @@ def expand_tokens(tokens, vocabulary_set):
     """
     Pre-resolution token pass. Produces (english_token, source_token, via) triples.
 
-    Handles the two cases a 1:1 word map cannot:
-      • shorthand standing for several signs   ("hru"     → how, you)
+    Handles the four cases a 1:1 word map cannot:
+      • multi-word signs                        ("ice cream" is one gloss)
+      • apostrophe-less contractions            ("dont"     → do, not)
+      • shorthand standing for several signs    ("hru"     → how, you)
       • run-together input                     ("hihowru" → hi, how, ru)
 
     Everything else passes straight through untouched.
     """
     out = []
+    tokens = _join_phrases([t for t in tokens if (t or "").strip()], vocabulary_set)
+
     for tok in tokens:
         low = (tok or "").lower().strip()
         if not low:
+            continue
+
+        # A phrase already matched against the vocabulary — do not re-split it.
+        if " " in low:
+            out.append((low, tok, None))
+            continue
+
+        if low in CONTRACTIONS_NO_APOSTROPHE:
+            parts = CONTRACTIONS_NO_APOSTROPHE[low]
+            for p in parts:
+                out.append((p, tok, f"{low} → {' '.join(parts)}"))
             continue
 
         if low in MULTIWORD_EXPANSIONS:
@@ -303,7 +472,8 @@ def expand_tokens(tokens, vocabulary_set):
                 out.append((p, tok, f"{low} → {' '.join(parts)}"))
             continue
 
-        if low in vocabulary_set or low in ASL_STOP_WORDS or low in SYNONYM_MAP:
+        if low in vocabulary_set or low in ASL_STOP_WORDS or \
+                low in SYNONYM_MAP or low in ABBREVIATIONS:
             out.append((low, tok, None))
             continue
 
@@ -318,6 +488,39 @@ def expand_tokens(tokens, vocabulary_set):
             continue
 
         out.append((low, tok, None))
+    return out
+
+
+def _join_phrases(tokens, vocabulary_set, max_len=4):
+    """
+    Fuse adjacent tokens that together name a single sign.
+
+    45 WLASL glosses are phrases — "ice cream", "high school", "new york",
+    "wake up", "fall in love". Resolving word by word signed two unrelated
+    things for each of them: "fall in love" came out as ALL, IN, LOVE. Longest
+    match wins and scanning is left to right, so "thank you very much" takes
+    "thank you" as one sign rather than stopping at "thank".
+    """
+    phrases = {v for v in vocabulary_set if " " in v}
+    if not phrases:
+        return list(tokens)
+    longest = min(max_len, max(len(p.split()) for p in phrases))
+
+    out = []
+    i = 0
+    lowered = [(t or "").lower().strip() for t in tokens]
+    while i < len(tokens):
+        for span in range(longest, 1, -1):
+            if i + span > len(tokens):
+                continue
+            candidate = " ".join(lowered[i:i + span])
+            if candidate in phrases:
+                out.append(candidate)
+                i += span
+                break
+        else:
+            out.append(tokens[i])
+            i += 1
     return out
 
 
@@ -514,6 +717,24 @@ def is_valid_frame(frame):
         or hand_present(frame, "left")
         or hand_present(frame, "right")
     )
+
+
+def is_usable_clip(landmarks, min_hand_coverage=0.2):
+    """
+    Is a freshly extracted clip worth keeping as this word's sign?
+
+    A clip whose hands were never tracked is not a slightly worse sign, it is no
+    sign at all — the avatar stands there moving its arms. That matters only for
+    newly fetched clips, where another instance of the same gloss is usually one
+    candidate away, so it is cheap to reject and try the next one.
+    """
+    if landmarks is None:
+        return False
+    arr = np.asarray(landmarks)
+    if arr.ndim != 2 or arr.shape[1] != FEATURE_DIM or len(arr) < 2:
+        return False
+    hands = arr[:, 99:]
+    return float(np.mean(np.any(hands != 0, axis=1))) >= min_hand_coverage
 
 
 def trim_and_repair_frames(frames):
@@ -1393,53 +1614,17 @@ class SignAnimator:
         if cached is not None:
             return cached, "cached"
 
-        # 4. Extract from a WLASL video (downloading it first if necessary)
-        videos = self.word_to_videos.get(word, [])
-        if videos:
-            vid_info = videos[0]
-            video_path = vid_info.get("path")
-            frame_start = vid_info.get("start", 1)
-            frame_end = vid_info.get("end", -1)
-
-            if video_path is None or not video_path.exists():
-                url = vid_info.get("url")
-                video_id = vid_info.get("video_id", "unknown")
-                if url:
-                    try:
-                        import yt_dlp
-                        logger.info(f"Downloading video for '{word}' from {url}...")
-                        out_path = RAW_VIDEO_DIR / f"{video_id}.mp4"
-                        ydl_opts = {
-                            'format': 'worstvideo[ext=mp4]/worstvideo/worst',
-                            'outtmpl': str(out_path),
-                            'quiet': True,
-                            'no_warnings': True,
-                            'noplaylist': True,
-                            'nocheckcertificate': True,
-                        }
-                        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                            ydl.download([url])
-                        video_path = out_path
-                    except ImportError:
-                        logger.warning(f"yt_dlp not installed — cannot download video for '{word}'")
-                    except Exception as e:
-                        logger.error(f"Failed to download video: {e}")
-
-            if video_path and video_path.exists():
-                try:
-                    logger.info(f"Extracting WLASL video for '{word}'... (this may take a few seconds)")
-                    self.extractor.start()
-                    landmarks = self.extractor.process_video(
-                        video_path, frame_start=frame_start, frame_end=frame_end
-                    )
-                    self.extractor.stop()
-                    if landmarks is not None:
-                        save_dir = PROCESSED_DIR / "landmarks" / word
-                        save_dir.mkdir(parents=True, exist_ok=True)
-                        np.save(save_dir / f"{video_path.stem}.npy", landmarks)
-                        return landmarks, "wlasl"
-                except Exception as e:
-                    logger.error(f"Failed to process video: {e}")
+        # 4. Extract from a WLASL video, fetching it first if necessary.
+        #
+        # This used to try `videos[0]` and nothing else, handing its URL to
+        # yt_dlp. For most words instance 0 is a dead YouTube link — 154 glosses
+        # share the one removed id jPn0FQxkdBc — while a plain .mp4 that fetches
+        # in under a second sits further down the same list. Walking the ranked
+        # list instead is what turns the 1618 "unavailable" words into real
+        # signs; see video_fetcher.rank_instances for the ordering.
+        landmarks = self._fetch_and_extract(word)
+        if landmarks is not None:
+            return landmarks, "wlasl"
 
         # 5. Fall back to user recordings if we haven't already tried them
         if not use_my_data:
@@ -1450,6 +1635,130 @@ class SignAnimator:
 
         logger.warning(f"No data at all for word: {word}")
         return None, None
+
+    def _fetch_and_extract(self, word, max_attempts=6, budget_seconds=25.0):
+        """
+        Get landmarks for `word` from its best available WLASL instance.
+
+        Walks video_fetcher.rank_instances in order — local files, then direct
+        .mp4/.mov links on hosts that answer, then yt_dlp — and stops at the
+        first instance that both fetches and extracts. Returns the landmark
+        array, or None when every candidate is exhausted.
+
+        Two bounds on how long a single click can cost, because the request queue
+        is serial and the HTTP layer gives up at 60 s — a word that spends longer
+        than that stalls every request behind it and then returns to a caller that
+        has already stopped listening:
+
+          * `max_attempts` — a gloss can have 30 instances; the candidates are
+            ranked, so the first few are the ones most likely to work.
+          * `budget_seconds` — no *new* attempt starts once this is spent. A host
+            that accepts a connection and then goes quiet costs 20 s on its own,
+            so counting attempts is not enough by itself.
+
+        `self._fetch_deadline`, set per request by the daemon, bounds the whole
+        sentence the same way: five unfetched words must not each get the full
+        per-word budget.
+        """
+        instances = self.word_to_videos.get(word, [])
+        if not instances:
+            return None
+
+        state = video_fetcher.load_state()
+        if video_fetcher.recently_failed(state, word):
+            logger.info(f"'{word}' failed to fetch recently — not retrying yet")
+            return None
+
+        # A URL that worked before goes first regardless of host ranking.
+        ranked = video_fetcher.rank_instances(instances)
+        known = (state["ok"].get(word) or {}).get("url")
+        if known:
+            ranked.sort(key=lambda c: c[0].get("url") != known)
+
+        deadline = time.time() + budget_seconds
+        request_deadline = getattr(self, "_fetch_deadline", None)
+        if request_deadline is not None:
+            deadline = min(deadline, request_deadline)
+            if time.time() >= request_deadline:
+                # Earlier words in this sentence already spent the request's
+                # budget. Not this word's fault, so nothing is written to the
+                # negative cache — the next click retries it straight away.
+                logger.info(f"'{word}': no fetch budget left in this request")
+                return None
+
+        tried = []
+        gave_up_early = False
+        for inst, how in ranked[:max_attempts]:
+            url = inst.get("url") or ""
+            video_id = str(inst.get("video_id") or "unknown")
+            frame_start = inst.get("start", 1)
+            frame_end = inst.get("end", -1)
+
+            path = inst.get("path")
+            if path is None or not Path(path).exists():
+                if tried and time.time() >= deadline:
+                    # Attempts were made and the clock ran out. Recorded as a
+                    # failure so the next click does not pay the same wait; the
+                    # 6-hour TTL retries it later.
+                    gave_up_early = True
+                    logger.info(
+                        f"'{word}': fetch budget spent after {len(tried)} attempts")
+                    break
+                logger.info(f"Fetching clip for '{word}' via {how}: {url[:80]}")
+                path = video_fetcher.fetch(
+                    url, RAW_VIDEO_DIR / f"{video_id}.mp4", how)
+            if path is None:
+                tried.append(url)
+                continue
+
+            landmarks = self._extract_clip(word, Path(path), video_id,
+                                           frame_start, frame_end)
+            if landmarks is not None:
+                video_fetcher.record_success(state, word, url, video_id)
+                return landmarks
+            tried.append(url)
+
+        reason = (f"budget spent after {len(tried)} of {len(ranked)} candidates"
+                  if gave_up_early
+                  else f"{len(tried)} of {len(ranked)} candidates failed")
+        video_fetcher.record_failure(state, word, tried[:8], reason)
+        logger.warning(f"No usable clip for '{word}': {reason}")
+        return None
+
+    def _extract_clip(self, word, video_path, video_id, frame_start, frame_end):
+        """
+        Run the pose extractor over one clip and cache the result.
+
+        The .npy name carries the frame window, not just the video id. WLASL
+        serves several glosses from one long compilation video distinguished only
+        by frame_start/frame_end; naming the cache file after the video alone is
+        how 160 downloads collapsed into 67 distinct contents and how 'want' and
+        'when' ended up with byte-identical landmarks.
+        """
+        try:
+            logger.info(f"Extracting landmarks for '{word}' from {video_path.name} "
+                        f"[{frame_start}:{frame_end}]")
+            self.extractor.start()
+            try:
+                landmarks = self.extractor.process_video(
+                    video_path, frame_start=frame_start, frame_end=frame_end)
+            finally:
+                self.extractor.stop()
+        except Exception as e:
+            logger.error(f"Failed to process {video_path.name}: {e}")
+            return None
+
+        if landmarks is None or not is_usable_clip(landmarks):
+            logger.info(f"'{word}': {video_path.name} extracted no usable hands")
+            return None
+
+        try:
+            save_dir = PROCESSED_DIR / "landmarks" / word
+            save_dir.mkdir(parents=True, exist_ok=True)
+            np.save(save_dir / f"{video_id}_{frame_start}_{frame_end}.npy", landmarks)
+        except Exception as e:
+            logger.debug(f"could not cache landmarks for '{word}': {e}")
+        return landmarks
 
     def get_landmarks_for_word(self, word, force_my_data=False):
         word = word.lower().strip()
@@ -2237,23 +2546,30 @@ class SignAnimator:
                     mark(child.name, "ready", source)
 
         # WLASL index. Every instance is examined, not just the first: a word
-        # whose instance 0 points at a blocked YouTube URL can still have an
-        # aslbricks instance further down the list. Only checking instance 0 hid
-        # ~130 fetchable words, including common ones like "go" and "sleep".
+        # whose instance 0 points at a blocked YouTube URL can still have a
+        # working clip further down the list. Only checking instance 0 hid ~130
+        # fetchable words, including common ones like "go" and "sleep".
+        #
+        # The test used to be `"aslbricks" in url` — one host, which carries 218
+        # of WLASL's 21083 instances. That single substring is what labelled 1618
+        # words "unavailable" when every one of them has a reachable clip: 1612
+        # from a direct .mp4 or .mov on a host that answers, six via yt_dlp.
+        # video_fetcher decides now, and it knows about all thirteen hosts.
+        # The reported source is the instance that would actually be tried first,
+        # not the first one in the file. Most words list a dead YouTube link at
+        # index 0, so reading the label off instance 0 would tell the UI
+        # "youtube, expect a slow download" for 1425 words that in fact fetch
+        # from a direct .mp4 in well under a second.
         for word, vids in self.word_to_videos.items():
-            local_hit = False
-            fetch_hit = False
-            for v in vids:
-                p = v.get("path")
-                if p and p.exists():
-                    local_hit = True
-                    break
-                if "aslbricks" in (v.get("url") or ""):
-                    fetch_hit = True
-            if local_hit:
+            ranked = video_fetcher.rank_instances(vids)
+            if not ranked:
+                continue
+            inst, _how = ranked[0]
+            p = inst.get("path")
+            if p and Path(p).exists():
                 mark(word, "ready", "local_video")
-            elif fetch_hit:
-                mark(word, "fetch", "aslbricks")
+            else:
+                mark(word, "fetch", video_fetcher.source_label(inst.get("url") or ""))
 
         return tiers
 
@@ -2898,6 +3214,9 @@ if __name__ == "__main__":
                 sentence = req.get("sentence", "")
                 words = req.get("words", [])
                 output_frames_dir = req.get("output_frames_dir")
+                # Dictionary lookups want the token as typed; sentences want the
+                # shorthand and stop-word layers. See resolve_word.
+                literal = bool(req.get("literal", False))
 
                 english_words = []
                 arabic_words = []
@@ -2926,7 +3245,12 @@ if __name__ == "__main__":
 
                 if english_words:
                     # ── Split run-together tokens ("hihowru" → hi / how / ru) ──
-                    triples = expand_tokens(english_words, renderable_vocab)
+                    # A literal lookup is one word the user picked from the
+                    # dictionary; splitting or fusing it would answer a different
+                    # question than the one asked.
+                    triples = ([(w.lower().strip(), w, None) for w in english_words]
+                               if literal
+                               else expand_tokens(english_words, renderable_vocab))
                     expanded_english = []
                     expanded_arabic = []
                     src_index = {}
@@ -2953,7 +3277,8 @@ if __name__ == "__main__":
                     word_mappings = []
 
                     for idx, word in enumerate(expanded_english):
-                        resolved, status, via = resolve_word(word, renderable_vocab)
+                        resolved, status, via = resolve_word(
+                            word, renderable_vocab, literal=literal)
                         src_arabic = expanded_arabic[idx] if idx < len(expanded_arabic) else word
                         word_mappings.append({
                             "input": word,
@@ -2977,12 +3302,23 @@ if __name__ == "__main__":
                         continue
 
                     if req.get("mode") == "landmarks":
-                        # Same timeline builder the sprite path uses, so the two
-                        # modes can never disagree about frame counts or where a
-                        # word starts.
-                        frames, boundaries, skipped = animator.build_timeline(
-                            resolved_words, resolved_arabic
-                        )
+                        # Bound the whole request's downloading. The HTTP layer in
+                        # front of this daemon gives up at 60 s and the queue is
+                        # serial, so a sentence full of unfetched words must not be
+                        # allowed to spend more than a fraction of that. Words that
+                        # run out of budget come back as skipped and fetch on the
+                        # next attempt, which is a far better outcome than the whole
+                        # sentence timing out.
+                        animator._fetch_deadline = time.time() + 40.0
+                        try:
+                            # Same timeline builder the sprite path uses, so the two
+                            # modes can never disagree about frame counts or where a
+                            # word starts.
+                            frames, boundaries, skipped = animator.build_timeline(
+                                resolved_words, resolved_arabic
+                            )
+                        finally:
+                            animator._fetch_deadline = None
                         for s in skipped:
                             for m in word_mappings:
                                 if m.get("english") == s["word"] and m.get("status") != "no_animation":
@@ -3012,12 +3348,16 @@ if __name__ == "__main__":
                         }))
                         sys.stdout.flush()
                     else:
-                        manifest = animator.animate_sentence(
-                            resolved_words,
-                            arabic_words=resolved_arabic,
-                            output_frames_dir=output_frames_dir,
-                            pre_resolved=True,
-                        )
+                        animator._fetch_deadline = time.time() + 40.0
+                        try:
+                            manifest = animator.animate_sentence(
+                                resolved_words,
+                                arabic_words=resolved_arabic,
+                                output_frames_dir=output_frames_dir,
+                                pre_resolved=True,
+                            )
+                        finally:
+                            animator._fetch_deadline = None
                         if not manifest:
                             print(json.dumps({
                                 "status": "error",

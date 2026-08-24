@@ -274,7 +274,7 @@ app.get('/api/status', (req, res) => {
 // Generate sign language skeleton animation frames
 // ═══════════════════════════════════════════════════════
 app.post('/api/text-to-sign', async (req, res) => {
-    const { sentence, mode } = req.body;
+    const { sentence, mode, literal } = req.body;
     if (!sentence || typeof sentence !== 'string') {
         return res.status(400).json({ error: 'Sentence is required' });
     }
@@ -294,12 +294,18 @@ app.post('/api/text-to-sign', async (req, res) => {
     }
 
     const isLandmarksMode = mode === 'landmarks';
+    // Dictionary lookups resolve literally: "a" and "u" there mean the
+    // fingerspelled letters, while the same tokens inside a sentence mean an
+    // article and the word "you". The two produce different animations for the
+    // same text, so the flag belongs in both keys below or one caller gets the
+    // other's cached frames.
+    const isLiteral = literal === true;
 
     // The dedup/cache key has to include the mode. Landmarks and sprite requests
     // for the same sentence produce completely different payload shapes, so a
     // mode-blind key let a landmarks caller receive a sprite response (or wait on
     // a promise that would settle with the wrong thing).
-    const sentenceKey = `${isLandmarksMode ? 'landmarks' : 'sprite'}:${normalizeArabic(sentenceTrimmed)}`;
+    const sentenceKey = `${isLandmarksMode ? 'landmarks' : 'sprite'}:${isLiteral ? 'lit:' : ''}${normalizeArabic(sentenceTrimmed)}`;
     // The cache version is part of the hash so that changing how animations are
     // built invalidates what is already on disk. Without it, a machine that had
     // requested a sentence before an animator change kept being served the old
@@ -307,7 +313,7 @@ app.post('/api/text-to-sign', async (req, res) => {
     // used the feature most. Bump this when the animator's output changes.
     const sessionHash = crypto
         .createHash('md5')
-        .update(`v${ANIMATION_CACHE_VERSION}:${normalizeArabic(sentenceTrimmed)}`)
+        .update(`v${ANIMATION_CACHE_VERSION}:${isLiteral ? 'lit:' : ''}${normalizeArabic(sentenceTrimmed)}`)
         .digest('hex');
     const sessionId = `anim_${sessionHash}`;
 
@@ -402,7 +408,12 @@ app.post('/api/text-to-sign', async (req, res) => {
     inflightRequests.set(sentenceKey, dedupPromise);
 
     animatorQueue.push({
-        request: { sentence: sentenceTrimmed, output_frames_dir: framesDir, mode: isLandmarksMode ? 'landmarks' : undefined },
+        request: {
+            sentence: sentenceTrimmed,
+            output_frames_dir: framesDir,
+            mode: isLandmarksMode ? 'landmarks' : undefined,
+            literal: isLiteral || undefined,
+        },
         res,
         sessionId,
         sentenceKey,

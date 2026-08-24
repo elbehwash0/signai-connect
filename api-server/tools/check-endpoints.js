@@ -151,10 +151,15 @@ function checkBoundaries(label, body) {
             (dict.body.counts.ready || 0) > 100, JSON.stringify(dict.body.counts));
 
         const renderable = await get('/api/dictionary-words?renderable=1');
+        const unavailable = dict.body.counts.unavailable || 0;
+        // The invariant is that the filter excludes the unavailable tier — not that
+        // it shrinks the list. Once every gloss became fetchable the unavailable
+        // tier emptied, so an assertion on a smaller count fails for the right
+        // reason and would push someone to "fix" a filter that works.
         check('renderable=1 drops the unavailable rows',
             renderable.body.words.every(w => w.tier !== 'unavailable') &&
-            renderable.body.total < dict.body.total,
-            `${renderable.body.total} of ${dict.body.total}`);
+            renderable.body.total === dict.body.total - unavailable,
+            `${renderable.body.total} of ${dict.body.total}, ${unavailable} unavailable`);
 
         // WLASL-only vocabulary has no dictionary row; without the extras join the
         // dictionary hides signs that do work.

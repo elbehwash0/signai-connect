@@ -85,15 +85,23 @@ async function getJson<T>(pathname: string, signal?: AbortSignal): Promise<T> {
  * joint positions as JSON and the browser draws them. Sprite mode makes Python
  * render 800x600 OpenCV frames and pack them into a JPEG grid — several times
  * slower for a picture the canvas can draw itself.
+ *
+ * `literal` turns off the sentence-level reading of a token. The dictionary sets
+ * it, because looking up "a" or "u" there means the fingerspelled letter, while
+ * the same tokens inside a sentence mean an article (dropped) and "you".
  */
 export async function requestSign(
     sentence: string,
-    opts: { mode?: 'landmarks' | 'sprite'; signal?: AbortSignal } = {},
+    opts: { mode?: 'landmarks' | 'sprite'; literal?: boolean; signal?: AbortSignal } = {},
 ): Promise<SignResponse> {
     const res = await fetch(`${SIGN_API_BASE}/api/text-to-sign`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sentence, mode: opts.mode ?? 'landmarks' }),
+        body: JSON.stringify({
+            sentence,
+            mode: opts.mode ?? 'landmarks',
+            ...(opts.literal ? { literal: true } : {}),
+        }),
         signal: opts.signal,
     });
 
