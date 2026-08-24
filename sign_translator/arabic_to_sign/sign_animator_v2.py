@@ -621,41 +621,65 @@ def bezier_interpolate_landmarks(seq_a, seq_b, num_steps=15):
         # Body (pose): smooth Bézier using clean control points
         blended = np.clip(cubic_bezier(t, p0_clean, p1_clean, p2, p3), 0.0, 1.0)
 
-        # Hands: controlled appearance/disappearance
-        for start, end, has_src, has_dst in [
-            (99,  162, src_left,  dst_left),
-            (162, 225, src_right, dst_right),
+        # Hands: controlled appearance/disappearance.
+        #
+        # Everything here works on the hand's offsets from the pose wrist, never
+        # on its absolute coordinates. Two bugs came out of doing it absolutely:
+        #
+        #   - the arm follows a cubic Bézier while the hand followed a straight
+        #     line, so the two diverged in the middle of every single word
+        #     transition and the hand visibly came off the wrist;
+        #   - "fading" a hand by multiplying its coordinates by 0.5/0.7/0.85 does
+        #     not change its opacity, it drags it toward (0,0) — the hand flew in
+        #     from the top-left corner of the stage. The renderer has no alpha for
+        #     hands; the only way to hide one is to zero it, and the only graceful
+        #     way to approach that is to collapse it into the wrist, which is what
+        #     _add_hand_fadeout already does at the end of a curated clip.
+        for start, end, has_src, has_dst, side in [
+            (99,  162, src_left,  dst_left,  "left"),
+            (162, 225, src_right, dst_right, "right"),
         ]:
+            dst_wrist = pose_wrist_xy(blended, side)
+
             if not has_src and not has_dst:
                 # Neither has hands
                 blended[start:end] = 0
 
+            elif dst_wrist is None:
+                # No arm to hang the hand off in this blended frame; showing a
+                # hand here is what puts one in the corner on its own.
+                blended[start:end] = 0
+
             elif has_src and not has_dst:
-                # Source has hands → quick fade out in first 25%
-                if t < 0.15:
-                    blended[start:end] = p1[start:end]
-                elif t < 0.20:
-                    blended[start:end] = p1[start:end] * 0.5
-                else:
+                # Source has hands → collapse into the wrist, then off
+                src_wrist = pose_wrist_xy(p1, side)
+                if src_wrist is None or t >= 0.35:
                     blended[start:end] = 0
+                else:
+                    rel = hand_to_wrist_frame(p1[start:end], src_wrist)
+                    blended[start:end] = wrist_frame_to_hand(
+                        rel * (1.0 - t / 0.35), dst_wrist)
 
             elif not has_src and has_dst:
-                # Dest has hands → quick pop in during last 25%
-                if t < 0.75:
+                # Dest has hands → grow out of the wrist over the last third
+                dst_src_wrist = pose_wrist_xy(p2, side)
+                if dst_src_wrist is None or t < 0.65:
                     blended[start:end] = 0
-                elif t < 0.82:
-                    # Jump to 70% — well above normalization threshold
-                    blended[start:end] = p2[start:end] * 0.7
-                elif t < 0.90:
-                    blended[start:end] = p2[start:end] * 0.85
                 else:
-                    blended[start:end] = p2[start:end]
+                    rel = hand_to_wrist_frame(p2[start:end], dst_src_wrist)
+                    blended[start:end] = wrist_frame_to_hand(
+                        rel * ((t - 0.65) / 0.35), dst_wrist)
 
             else:
-                # Both have hands → smooth Bézier (already computed)
-                # But use the ACTUAL hand data, not the cleaned version
-                hand_blend = p1[start:end] * (1.0 - t) + p2[start:end] * t
-                blended[start:end] = hand_blend
+                # Both have hands → blend the shape, anchor it to the blended arm
+                w1 = pose_wrist_xy(p1, side)
+                w2 = pose_wrist_xy(p2, side)
+                if w1 is None or w2 is None:
+                    blended[start:end] = p1[start:end] * (1.0 - t) + p2[start:end] * t
+                else:
+                    rel = (hand_to_wrist_frame(p1[start:end], w1) * (1.0 - t)
+                           + hand_to_wrist_frame(p2[start:end], w2) * t)
+                    blended[start:end] = wrist_frame_to_hand(rel, dst_wrist)
 
         blended = np.clip(blended, 0.0, 1.0)
         frames.append(blended.astype(np.float32))
@@ -697,6 +721,37 @@ def hand_present(frame, side, eps=0.001):
     """True when the given hand block carries real coordinates."""
     sl = LEFT_HAND_SLICE if side == "left" else RIGHT_HAND_SLICE
     return float(np.mean(np.abs(frame[sl]))) > eps
+
+
+def pose_wrist_xy(frame, side):
+    """
+    The pose model's wrist for a side, or None when it did not find the arm.
+
+    MediaPipe Holistic runs two independent networks, so a hand's own wrist
+    (hand landmark 0) and the pose's wrist (landmark 15/16) never agree exactly
+    — measured median disagreement is 7px on the 800px stage, which is invisible.
+    What matters is that the pose wrist is the only thing that says where the
+    *arm* ends, so anything that moves a hand has to move it relative to this.
+    """
+    i = 15 if side == "left" else 16
+    x, y = float(frame[i * 3]), float(frame[i * 3 + 1])
+    return None if abs(x) + abs(y) < 1e-3 else (x, y)
+
+
+def hand_to_wrist_frame(hand_flat, wrist_xy):
+    """A hand's 21 landmarks as offsets from a wrist. z is left alone."""
+    rel = np.asarray(hand_flat, dtype=np.float32).copy()
+    rel[0::3] -= wrist_xy[0]
+    rel[1::3] -= wrist_xy[1]
+    return rel
+
+
+def wrist_frame_to_hand(rel_flat, wrist_xy):
+    """Inverse of hand_to_wrist_frame: place wrist-relative offsets at a wrist."""
+    out = np.asarray(rel_flat, dtype=np.float32).copy()
+    out[0::3] += wrist_xy[0]
+    out[1::3] += wrist_xy[1]
+    return out
 
 
 def is_valid_frame(frame):
@@ -807,12 +862,30 @@ def interpolate_hand_gaps(frames, max_gap=6):
     first or last few frames. Those edge runs are why a hand used to blink out at
     every word boundary — the transition builder sees the clip's last frame, and
     if the hand is missing there it fades the hand out across the join.
+
+    Every repaired hand is placed *relative to the pose wrist of the frame being
+    filled*, because this function writes the hand block and nothing else. Copying
+    a neighbour's absolute coordinates leaves the hand where it was several frames
+    ago while the arm in this frame has moved on — that is what detached hands
+    from arms. Measured over the first 40 ready words: 8.2% of hand-frames ended
+    up further from their wrist than the forearm is long, worst case 648px on an
+    800px stage, and all of it came from this one function.
     """
     if frames is None or len(frames) < 3:
         return frames
 
     arr = np.asarray(frames, dtype=np.float32).copy()
     n = len(arr)
+
+    def anchored(hand_flat, from_frame, to_frame, side):
+        """`hand_flat`, taken from `from_frame`, moved onto `to_frame`'s wrist."""
+        src = pose_wrist_xy(from_frame, side)
+        dst = pose_wrist_xy(to_frame, side)
+        if src is None or dst is None:
+            # No arm to anchor to in one of the two frames; an absolute copy is
+            # the only option left, and there is no limb on screen to detach from.
+            return np.asarray(hand_flat, dtype=np.float32).copy()
+        return wrist_frame_to_hand(hand_to_wrist_frame(hand_flat, src), dst)
 
     for side, sl in (("left", LEFT_HAND_SLICE), ("right", RIGHT_HAND_SLICE)):
         present = [hand_present(arr[i], side) for i in range(n)]
@@ -841,10 +914,13 @@ def interpolate_hand_gaps(frames, max_gap=6):
                 if not edges_repairable:
                     continue
                 # Only one neighbour exists, so hold its pose rather than
-                # interpolating toward a frame that isn't there.
-                hold = arr[gap_end][sl] if leading else arr[gap_start - 1][sl]
+                # interpolating toward a frame that isn't there. "Hold" means the
+                # hand's shape, not its position: the arm keeps moving through
+                # these frames and the hand has to travel with it.
+                src_idx = gap_end if leading else gap_start - 1
+                hold = arr[src_idx][sl]
                 for k in range(gap_start, min(gap_end, n)):
-                    arr[k][sl] = hold
+                    arr[k][sl] = anchored(hold, arr[src_idx], arr[k], side)
                     present[k] = True
                 continue
 
@@ -853,7 +929,15 @@ def interpolate_hand_gaps(frames, max_gap=6):
             span = gap_end - gap_start + 1
             for k in range(gap_start, gap_end):
                 t = (k - gap_start + 1) / span
-                arr[k][sl] = before * (1.0 - t) + after * t
+                # z is blended from the absolute values on purpose: MediaPipe's
+                # hand z is measured from the hand and the pose z from the hips,
+                # so they are not in the same space and cannot be added.
+                blend = before * (1.0 - t) + after * t
+                moved = (anchored(before, arr[gap_start - 1], arr[k], side) * (1.0 - t)
+                         + anchored(after, arr[gap_end], arr[k], side) * t)
+                blend[0::3] = moved[0::3]
+                blend[1::3] = moved[1::3]
+                arr[k][sl] = blend
                 present[k] = True
 
     return arr
