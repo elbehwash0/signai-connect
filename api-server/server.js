@@ -71,6 +71,8 @@ let animatorDaemon = null;
 const animatorQueue = [];
 let isAnimating = false;
 const inflightRequests = new Map(); // sentenceKey -> Promise for deduplication
+const daemonCommandWaiters = [];    // FIFO of callbacks for control-command replies
+let renderableWords = null;         // loaded from renderable-words.json at startup
 
 function addLog(source, message) {
     const entry = {
@@ -282,10 +284,16 @@ app.post('/api/text-to-sign', async (req, res) => {
         return t;
     }
 
-    const sentenceKey = normalizeArabic(sentenceTrimmed);
-    const sessionHash = crypto.createHash('md5').update(sentenceKey).digest('hex');
+    const isLandmarksMode = mode === 'landmarks';
+
+    // The dedup/cache key has to include the mode. Landmarks and sprite requests
+    // for the same sentence produce completely different payload shapes, so a
+    // mode-blind key let a landmarks caller receive a sprite response (or wait on
+    // a promise that would settle with the wrong thing).
+    const sentenceKey = `${isLandmarksMode ? 'landmarks' : 'sprite'}:${normalizeArabic(sentenceTrimmed)}`;
+    const sessionHash = crypto.createHash('md5').update(normalizeArabic(sentenceTrimmed)).digest('hex');
     const sessionId = `anim_${sessionHash}`;
-    
+
     // ── Request deduplication ──
     if (inflightRequests.has(sentenceKey)) {
         addLog('API', `Dedup: waiting for in-flight request for: ${sentenceTrimmed}`);
@@ -293,13 +301,14 @@ app.post('/api/text-to-sign', async (req, res) => {
             const result = await inflightRequests.get(sentenceKey);
             return res.json(result);
         } catch (e) {
-            return res.status(500).json({ status: 'error', message: 'Dedup failed' });
+            return res.status(500).json({
+                status: 'error',
+                message: e && e.message ? e.message : 'Animation failed',
+            });
         }
     }
-    
-    const framesDir = path.join(ANIMATIONS_DIR, sessionId);
 
-    const isLandmarksMode = mode === 'landmarks';
+    const framesDir = path.join(ANIMATIONS_DIR, sessionId);
 
     // ── Check Cache ──
     if (isLandmarksMode) {
@@ -318,6 +327,13 @@ app.post('/api/text-to-sign', async (req, res) => {
         if (fs.existsSync(manifestPath)) {
             try {
                 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+                // A manifest written before word_boundaries existed cannot drive
+                // caption sync, and its totalFrames may overcount the sprite.
+                // Regenerate instead of serving a stale shape.
+                if (!Array.isArray(manifest.word_boundaries) || manifest.word_boundaries.length === 0) {
+                    addLog('API', `Cache for ${sessionId} predates word_boundaries, regenerating...`);
+                    throw new Error('stale manifest');
+                }
                 addLog('API', `Cache hit for: ${sentenceTrimmed}`);
                 const result = {
                     status: 'ok',
@@ -326,10 +342,14 @@ app.post('/api/text-to-sign', async (req, res) => {
                     totalFrames: manifest.totalFrames || 0,
                     words: manifest.words || [],
                     arabic_words: manifest.arabic_words || [],
+                    word_boundaries: manifest.word_boundaries || [],
+                    skipped: manifest.skipped || [],
+                    word_mappings: manifest.word_mappings || [],
                     frameBaseUrl: `/animations/${sessionId}/`,
                     frameWidth: manifest.frameWidth,
                     frameHeight: manifest.frameHeight,
                     spriteCols: manifest.spriteCols,
+                    spriteRows: manifest.spriteRows,
                     spriteUrl: fs.existsSync(path.join(framesDir, 'sprite.jpg')) ? `/animations/${sessionId}/sprite.jpg` : undefined,
                 };
                 return res.json(result);
@@ -343,12 +363,12 @@ app.post('/api/text-to-sign', async (req, res) => {
 
     // Set a 60-second timeout so the HTTP request doesn't hang forever
     const timeoutId = setTimeout(() => {
-        const idx = animatorQueue.findIndex(t => t.sessionId === sessionId);
+        const idx = animatorQueue.findIndex(t => t.sessionId === sessionId && t.sentenceKey === sentenceKey);
         if (idx !== -1) {
             const task = animatorQueue.splice(idx, 1)[0];
             if (idx === 0) isAnimating = false;
             addLog('API', `Timeout: animation for "${sentenceTrimmed}" took too long`);
-            task.res.status(504).json({ status: 'error', message: 'Animation generation timed out (60s)' });
+            settleTask(task, 504, { status: 'error', message: 'Animation generation timed out (60s)' });
             processAnimatorQueue();
         }
     }, 60000);
@@ -359,6 +379,9 @@ app.post('/api/text-to-sign', async (req, res) => {
         dedupResolve = resolve;
         dedupReject = reject;
     });
+    // Nobody may ever await this promise. Without a no-op handler its rejection
+    // would surface as an unhandledRejection on every failed animation.
+    dedupPromise.catch(() => {});
     inflightRequests.set(sentenceKey, dedupPromise);
 
     animatorQueue.push({
@@ -374,6 +397,39 @@ app.post('/api/text-to-sign', async (req, res) => {
     
     processAnimatorQueue();
 });
+
+/**
+ * Finish a queued animation task exactly once.
+ *
+ * Every exit path goes through here — success, daemon error, and timeout — so
+ * the dedup entry can never be left behind. It used to be released only on the
+ * sprite-mode success path: a landmarks request or any error left its promise
+ * pending and its key in the map, so the next identical sentence awaited a
+ * promise nothing would ever settle and the request hung until the client
+ * gave up.
+ */
+function settleTask(task, statusCode, payload) {
+    if (task.settled) return;
+    task.settled = true;
+
+    if (task.timeoutId) clearTimeout(task.timeoutId);
+    if (task.sentenceKey) inflightRequests.delete(task.sentenceKey);
+
+    const ok = statusCode >= 200 && statusCode < 300;
+    if (ok) {
+        if (task.dedupResolve) task.dedupResolve(payload);
+    } else if (task.dedupReject) {
+        // Rejected, not resolved: a waiting duplicate must surface the failure
+        // rather than receive an error object as if it were a result.
+        task.dedupReject(new Error(payload && payload.message ? payload.message : 'Animation failed'));
+    }
+
+    try {
+        task.res.status(statusCode).json(payload);
+    } catch (e) {
+        addLog('API', `Failed to send response: ${e.message}`);
+    }
+}
 
 function processAnimatorQueue() {
     if (isAnimating || animatorQueue.length === 0 || !animatorDaemon || !animatorDaemon.stdin || !animatorDaemon.stdin.writable) return;
@@ -421,68 +477,80 @@ function startAnimatorDaemon() {
                 try {
                     const msg = JSON.parse(trimmed);
                     if (msg.status === 'ready') {
-                        addLog('API', 'SignAnimator Daemon Ready');
+                        addLog('API', `SignAnimator Daemon Ready (${msg.vocabCount || '?'} words, ${msg.readyCount || '?'} instant)`);
+                    } else if (msg.command) {
+                        // Control-command reply (vocab, ping). Not an animation
+                        // result — shifting the queue for these would drop a real
+                        // task's response on the floor.
+                        const waiter = daemonCommandWaiters.shift();
+                        if (waiter) waiter(msg);
                     } else if (msg.status === 'ok' || msg.status === 'error') {
                         // Response for current task
                         if (animatorQueue.length > 0) {
                             const task = animatorQueue.shift();
                             isAnimating = false;
 
-                            // Clear the timeout since we got a response
-                            if (task.timeoutId) clearTimeout(task.timeoutId);
-                            
-                            if (msg.status === 'ok') {
-                                if (msg.mode === 'landmarks') {
-                                    try {
-                                        const landmarksPath = path.join(task.request.output_frames_dir, 'landmarks.json');
-                                        if (!fs.existsSync(task.request.output_frames_dir)) {
-                                            fs.mkdirSync(task.request.output_frames_dir, { recursive: true });
-                                        }
-                                        fs.writeFileSync(landmarksPath, JSON.stringify(msg), 'utf8');
-                                    } catch (e) {
-                                        addLog('API', 'Failed to save landmarks.json');
+                            if (msg.status === 'error') {
+                                settleTask(task, 500, {
+                                    status: 'error',
+                                    message: msg.message,
+                                    word_mappings: msg.word_mappings || [],
+                                });
+                            } else if (msg.mode === 'landmarks') {
+                                try {
+                                    const landmarksPath = path.join(task.request.output_frames_dir, 'landmarks.json');
+                                    if (!fs.existsSync(task.request.output_frames_dir)) {
+                                        fs.mkdirSync(task.request.output_frames_dir, { recursive: true });
                                     }
-                                    task.res.json(msg); // includes word_mappings from daemon
-                                } else {
-                                    let manifestWords = [];
-                                    let manifestArabicWords = [];
-                                    let manifestData = {};
-                                    try {
-                                        const manifestPath = path.join(task.request.output_frames_dir, 'manifest.json');
-                                        if (fs.existsSync(manifestPath)) {
-                                            manifestData = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-                                            manifestWords = manifestData.words || [];
-                                            manifestArabicWords = manifestData.arabic_words || [];
-                                        }
-                                    } catch(e) {
-                                        addLog('API', 'Failed to read manifest after generation');
-                                    }
-    
-                                    const result = {
-                                        status: 'ok',
-                                        sessionId: task.sessionId,
-                                        fps: msg.fps || 30,
-                                        totalFrames: msg.totalFrames,
-                                        words: manifestWords,
-                                        arabic_words: manifestArabicWords,
-                                        frameBaseUrl: `/animations/${task.sessionId}/`,
-                                        frameWidth: manifestData.frameWidth,
-                                        frameHeight: manifestData.frameHeight,
-                                        spriteCols: manifestData.spriteCols,
-                                        spriteUrl: fs.existsSync(path.join(task.request.output_frames_dir, 'sprite.jpg')) ? `/animations/${task.sessionId}/sprite.jpg` : undefined,
-                                        word_mappings: msg.word_mappings || [],
-                                    };
-                                    
-                                    // Resolve dedup promise
-                                    if (task.dedupResolve) task.dedupResolve(result);
-                                    inflightRequests.delete(task.sentenceKey);
-                                    
-                                    task.res.json(result);
+                                    fs.writeFileSync(landmarksPath, JSON.stringify(msg), 'utf8');
+                                } catch (e) {
+                                    addLog('API', 'Failed to save landmarks.json');
                                 }
+                                settleTask(task, 200, msg);
                             } else {
-                                task.res.status(500).json({ status: 'error', message: msg.message, word_mappings: msg.word_mappings || [] });
+                                let manifestData = {};
+                                try {
+                                    const manifestPath = path.join(task.request.output_frames_dir, 'manifest.json');
+                                    if (fs.existsSync(manifestPath)) {
+                                        manifestData = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+                                    }
+                                } catch (e) {
+                                    addLog('API', 'Failed to read manifest after generation');
+                                }
+
+                                // Persist the mappings alongside the manifest so a
+                                // later cache hit can serve them too — they only
+                                // exist in this one message otherwise.
+                                if (msg.word_mappings && manifestData.totalFrames) {
+                                    try {
+                                        manifestData.word_mappings = msg.word_mappings;
+                                        fs.writeFileSync(
+                                            path.join(task.request.output_frames_dir, 'manifest.json'),
+                                            JSON.stringify(manifestData),
+                                            'utf8'
+                                        );
+                                    } catch (e) { /* non-fatal */ }
+                                }
+
+                                settleTask(task, 200, {
+                                    status: 'ok',
+                                    sessionId: task.sessionId,
+                                    fps: msg.fps || manifestData.fps || 30,
+                                    totalFrames: msg.totalFrames || manifestData.totalFrames || 0,
+                                    words: msg.words || manifestData.words || [],
+                                    arabic_words: msg.arabic_words || manifestData.arabic_words || [],
+                                    word_boundaries: msg.word_boundaries || manifestData.word_boundaries || [],
+                                    skipped: msg.skipped || manifestData.skipped || [],
+                                    word_mappings: msg.word_mappings || [],
+                                    frameBaseUrl: `/animations/${task.sessionId}/`,
+                                    frameWidth: manifestData.frameWidth,
+                                    frameHeight: manifestData.frameHeight,
+                                    spriteCols: manifestData.spriteCols,
+                                    spriteRows: manifestData.spriteRows,
+                                    spriteUrl: fs.existsSync(path.join(task.request.output_frames_dir, 'sprite.jpg')) ? `/animations/${task.sessionId}/sprite.jpg` : undefined,
+                                });
                             }
-                            
+
                             processAnimatorQueue(); // Do next task
                         }
                     }
@@ -501,58 +569,207 @@ function startAnimatorDaemon() {
         addLog('API', 'SignAnimator Daemon exited. Restarting...');
         animatorDaemon = null;
         isAnimating = false;
+
+        // Fail every queued task. Leaving them in place meant a daemon crash
+        // stranded their dedup entries, so the same sentence could never be
+        // requested again for the lifetime of the server.
+        while (animatorQueue.length > 0) {
+            const task = animatorQueue.shift();
+            settleTask(task, 503, {
+                status: 'error',
+                message: 'Animator daemon exited before the animation finished',
+            });
+        }
+        daemonCommandWaiters.length = 0;
+
         setTimeout(startAnimatorDaemon, 2000);
     });
 }
 
 // ═══════════════════════════════════════════════════════
+// Renderable vocabulary
+//
+// Loaded once from renderable-words.json, which
+// sign_translator/tools/export_renderable.py generates. The previous version
+// spawned a fresh Python process per request just to import SignAnimator and
+// print a word list — 5-10 seconds of MediaPipe startup on every page load, for
+// data that only changes when new recordings are added.
+//
+// Regenerate with:  python tools/export_renderable.py
+// ═══════════════════════════════════════════════════════
+const RENDERABLE_PATH = path.join(__dirname, 'renderable-words.json');
+
+function loadRenderableWords() {
+    try {
+        const raw = fs.readFileSync(RENDERABLE_PATH, 'utf-8');
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.words)) throw new Error('malformed file');
+        renderableWords = parsed;
+        addLog('API', `Renderable vocabulary loaded: ${parsed.counts.total} words (${parsed.counts.ready} instant)`);
+    } catch (e) {
+        renderableWords = null;
+        addLog('ERROR', `Could not load renderable-words.json (${e.message}). ` +
+            'Run: python tools/export_renderable.py');
+    }
+    return renderableWords;
+}
+
+loadRenderableWords();
+
+/** Ask the running daemon for its live vocabulary; falls back to the file. */
+function fetchDaemonVocab(timeoutMs = 5000) {
+    return new Promise((resolve) => {
+        if (!animatorDaemon || !animatorDaemon.stdin || !animatorDaemon.stdin.writable) {
+            return resolve(null);
+        }
+        let done = false;
+        const timer = setTimeout(() => {
+            if (!done) { done = true; resolve(null); }
+        }, timeoutMs);
+        daemonCommandWaiters.push((msg) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            resolve(msg);
+        });
+        try {
+            animatorDaemon.stdin.write(JSON.stringify({ command: 'vocab' }) + '\n');
+        } catch (e) {
+            if (!done) { done = true; clearTimeout(timer); resolve(null); }
+        }
+    });
+}
+
+// ═══════════════════════════════════════════════════════
 // GET /api/available-words
-// Get list of available words for sign animation
+// Words the animator can actually sign, with availability tier.
+//   ?tier=ready  -> only words whose landmarks are already on disk
 // ═══════════════════════════════════════════════════════
 app.get('/api/available-words', (req, res) => {
-    const pyCode = `
-from sign_translator.arabic_to_sign.sign_animator_v2 import SignAnimator
-animator = SignAnimator()
-words = set(animator.word_to_videos.keys())
-words.update(animator._load_fixed_words())
-print(",".join(words))
-    `.trim();
+    const data = renderableWords || loadRenderableWords();
+    if (!data) {
+        return res.status(503).json({
+            status: 'error',
+            words: [],
+            message: 'Renderable vocabulary not exported yet. Run: python tools/export_renderable.py',
+        });
+    }
 
-    const child = spawn(PYTHON_BIN, ['-c', pyCode], {
-        cwd: PROJECT_ROOT,
-        env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
-    });
+    const onlyReady = req.query.tier === 'ready';
+    const words = onlyReady ? data.words.filter(w => w.tier === 'ready') : data.words;
 
-    let out = '';
-    child.stdout.on('data', d => out += d.toString());
-
-    child.on('close', code => {
-        if (code === 0) {
-            const words = out.trim().split(',').filter(w => w);
-            res.json({ status: 'ok', words });
-        } else {
-            res.json({ status: 'error', words: [] });
-        }
+    res.json({
+        status: 'ok',
+        generatedAt: data.generatedAt,
+        counts: data.counts,
+        // Plain string list for callers that only need names.
+        words: words.map(w => w.english),
+        entries: words,
     });
 });
 
 // ═══════════════════════════════════════════════════════
 // GET /api/dictionary-words
-// Get list of available words for sign animation (Dictionary format)
+// The Arabic dictionary joined against the renderable vocabulary, so the UI can
+// tell "this sign plays instantly" from "this word has no clip at all" instead
+// of listing 2000 entries of which a fraction work.
+//   ?renderable=1  -> drop entries with no clip
 // ═══════════════════════════════════════════════════════
 app.get('/api/dictionary-words', (req, res) => {
     const dictPath = path.join(__dirname, 'dictionary.json');
-    if (fs.existsSync(dictPath)) {
-        try {
-            const data = fs.readFileSync(dictPath, 'utf-8');
-            const words = JSON.parse(data);
-            res.json({ status: 'ok', words });
-        } catch (e) {
-            res.json({ status: 'error', words: [] });
-        }
-    } else {
-        res.json({ status: 'error', words: [] });
+    if (!fs.existsSync(dictPath)) {
+        return res.json({ status: 'error', words: [] });
     }
+
+    let entries;
+    try {
+        entries = JSON.parse(fs.readFileSync(dictPath, 'utf-8'));
+    } catch (e) {
+        return res.json({ status: 'error', words: [] });
+    }
+
+    const data = renderableWords || loadRenderableWords();
+    const tierByWord = new Map();
+    if (data) {
+        for (const w of data.words) tierByWord.set(w.english, w);
+    }
+
+    const joined = entries.map(e => {
+        const key = (e.english || '').trim().toLowerCase();
+        const hit = tierByWord.get(key);
+        return {
+            ...e,
+            // "ready" plays instantly, "fetch" downloads on first play,
+            // "unavailable" has no clip anywhere.
+            tier: hit ? hit.tier : 'unavailable',
+            source: hit ? hit.source : null,
+        };
+    });
+
+    // Words that can be signed but have no dictionary row (mostly WLASL-only
+    // vocabulary). Without these the dictionary hides signs that do work.
+    const seen = new Set(joined.map(e => (e.english || '').trim().toLowerCase()));
+    const extras = data
+        ? data.words
+            .filter(w => !seen.has(w.english))
+            .map(w => ({
+                word: w.arabic[0] || w.gloss,
+                english: w.gloss,
+                category: 'Vocabulary',
+                tier: w.tier,
+                source: w.source,
+            }))
+        : [];
+
+    let words = joined.concat(extras);
+    if (req.query.renderable === '1') {
+        words = words.filter(w => w.tier !== 'unavailable');
+    }
+
+    const counts = words.reduce((acc, w) => {
+        acc[w.tier] = (acc[w.tier] || 0) + 1;
+        return acc;
+    }, {});
+
+    res.json({ status: 'ok', counts, total: words.length, words });
+});
+
+// ═══════════════════════════════════════════════════════
+// GET /api/vocab-status
+// Compare the exported word list against the live daemon's, so a stale
+// renderable-words.json is visible instead of silently wrong.
+// ═══════════════════════════════════════════════════════
+app.get('/api/vocab-status', async (req, res) => {
+    const data = renderableWords || loadRenderableWords();
+    const live = await fetchDaemonVocab();
+
+    if (!live || !Array.isArray(live.words)) {
+        return res.json({
+            status: 'ok',
+            daemon: 'unavailable',
+            file: data ? data.counts : null,
+            stale: null,
+            message: 'Daemon did not answer; reporting the exported file only.',
+        });
+    }
+
+    const fileSet = new Set((data ? data.words : []).map(w => w.english));
+    const liveSet = new Set(live.words.map(w => w.word));
+    const missingFromFile = [...liveSet].filter(w => !fileSet.has(w));
+    const missingFromDaemon = [...fileSet].filter(w => !liveSet.has(w));
+
+    res.json({
+        status: 'ok',
+        daemon: 'ok',
+        file: data ? data.counts : null,
+        daemonCount: live.count,
+        stale: missingFromFile.length > 0 || missingFromDaemon.length > 0,
+        missingFromFile: missingFromFile.slice(0, 50),
+        missingFromDaemon: missingFromDaemon.slice(0, 50),
+        hint: (missingFromFile.length || missingFromDaemon.length)
+            ? 'Run: python tools/export_renderable.py'
+            : undefined,
+    });
 });
 
 // ═══════════════════════════════════════════════════════

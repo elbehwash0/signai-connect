@@ -85,3 +85,6 @@ sign_translator/.git/
 frontend/src/pages/replace.cjs
 
 sign_translator/structure.txt
+
+# Generated verification reports
+sign_translator/tools/*_report.txt

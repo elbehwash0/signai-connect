@@ -1,147 +1,39 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { drawSkeleton, drawStage, fitBox, labelAtFrame, loadImage, type WordBoundary } from '../lib/skeleton';
+import { requestSign, fetchDictionaryWords, absoluteSignUrl, type SignResponse } from '../lib/signApi';
+
+type Tier = 'ready' | 'fetch' | 'unavailable';
 
 interface DictEntry {
-    word: string;
+    word: string;            // Arabic
     english: string;
     category: string;
+    /** ready = plays instantly · fetch = downloads on first play · unavailable = no clip */
+    tier: Tier;
+    source?: string | null;
 }
 
-interface Landmark     { x: number; y: number; z: number; }
-interface LandmarkSet  { pose: Landmark[]; left_hand: Landmark[]; right_hand: Landmark[]; }
+const TIER_LABEL: Record<Tier, string> = {
+    ready: 'Instant',
+    fetch: 'Downloads',
+    unavailable: 'No sign yet',
+};
 
-const HAND_CONNECTIONS = [
-    [0,1],[1,2],[2,3],[3,4],
-    [0,5],[5,6],[6,7],[7,8],
-    [0,9],[9,10],[10,11],[11,12],
-    [0,13],[13,14],[14,15],[15,16],
-    [0,17],[17,18],[18,19],[19,20],
-    [5,9],[9,13],[13,17],
-];
-const POSE_CONNECTIONS = [
-    [11,12],[11,13],[13,15],[12,14],[14,16],
-    [11,23],[12,24],[23,24],[23,25],[24,26],[25,27],[26,28],
-];
+const TIER_CLASS: Record<Tier, string> = {
+    ready: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+    fetch: 'bg-sky-500/10 text-sky-400 border-sky-500/20',
+    unavailable: 'bg-white/[0.04] text-[#6b6b80] border-white/[0.06]',
+};
 
-function drawSkeleton(ctx: CanvasRenderingContext2D, w: number, h: number, lm: LandmarkSet) {
-    ctx.clearRect(0, 0, w, h);
-    if (!lm) return;
-
-    const px = (x: number) => x * w;
-    const py = (y: number) => y * h;
-
-    if (lm.pose?.length >= 28) {
-        const s = lm.pose;
-        ctx.save();
-        ctx.globalAlpha = 0.07;
-        ctx.fillStyle = '#60a5fa';
-        ctx.beginPath();
-        if (s[11] && s[12] && s[23] && s[24]) {
-            ctx.moveTo(px(s[11].x), py(s[11].y));
-            ctx.lineTo(px(s[12].x), py(s[12].y));
-            ctx.lineTo(px(s[24].x), py(s[24].y));
-            ctx.lineTo(px(s[23].x), py(s[23].y));
-            ctx.closePath();
-            ctx.fill();
-        }
-        ctx.restore();
-    }
-
-    if (lm.pose?.length) {
-        POSE_CONNECTIONS.forEach(([a, b]) => {
-            const la = lm.pose[a]; const lb = lm.pose[b];
-            if (!la || !lb) return;
-            const grad = ctx.createLinearGradient(px(la.x), py(la.y), px(lb.x), py(lb.y));
-            grad.addColorStop(0, 'rgba(99,102,241,0.8)');
-            grad.addColorStop(1, 'rgba(139,92,246,0.8)');
-            ctx.strokeStyle = grad;
-            ctx.lineWidth = 3;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(px(la.x), py(la.y));
-            ctx.lineTo(px(lb.x), py(lb.y));
-            ctx.stroke();
-        });
-        lm.pose.forEach(p => {
-            if (!p) return;
-            ctx.beginPath();
-            ctx.arc(px(p.x), py(p.y), 5, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(167,139,250,0.95)';
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(255,255,255,0.3)';
-            ctx.lineWidth = 1;
-            ctx.stroke();
-        });
-    }
-
-    if (lm.left_hand?.length) {
-        HAND_CONNECTIONS.forEach(([a, b]) => {
-            const la = lm.left_hand[a]; const lb = lm.left_hand[b];
-            if (!la || !lb) return;
-            ctx.strokeStyle = 'rgba(34,211,238,0.85)';
-            ctx.lineWidth = 2.5;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(px(la.x), py(la.y));
-            ctx.lineTo(px(lb.x), py(lb.y));
-            ctx.stroke();
-        });
-        lm.left_hand.forEach((p, i) => {
-            const isFingerTip = [4,8,12,16,20].includes(i);
-            ctx.beginPath();
-            ctx.arc(px(p.x), py(p.y), isFingerTip ? 5.5 : 3.5, 0, Math.PI * 2);
-            ctx.fillStyle = isFingerTip ? 'rgba(103,232,249,1)' : 'rgba(34,211,238,0.9)';
-            ctx.fill();
-        });
-    }
-
-    if (lm.right_hand?.length) {
-        HAND_CONNECTIONS.forEach(([a, b]) => {
-            const la = lm.right_hand[a]; const lb = lm.right_hand[b];
-            if (!la || !lb) return;
-            ctx.strokeStyle = 'rgba(251,146,60,0.85)';
-            ctx.lineWidth = 2.5;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(px(la.x), py(la.y));
-            ctx.lineTo(px(lb.x), py(lb.y));
-            ctx.stroke();
-        });
-        lm.right_hand.forEach((p, i) => {
-            const isFingerTip = [4,8,12,16,20].includes(i);
-            ctx.beginPath();
-            ctx.arc(px(p.x), py(p.y), isFingerTip ? 5.5 : 3.5, 0, Math.PI * 2);
-            ctx.fillStyle = isFingerTip ? 'rgba(253,186,116,1)' : 'rgba(251,146,60,0.9)';
-            ctx.fill();
-        });
-    }
-}
-
-const DICTIONARY_DATA: DictEntry[] = [
-    { word: 'مرحباً', english: 'Hello', category: 'Greetings' },
-    { word: 'شكراً', english: 'Thank You', category: 'Greetings' },
-    { word: 'نعم', english: 'Yes', category: 'Common' },
-    { word: 'أنا', english: 'I', category: 'Common' },
-    { word: 'مدرسة', english: 'School', category: 'Places' },
-    { word: 'طعام', english: 'Food', category: 'Needs' },
-    { word: 'ماء', english: 'Water', category: 'Needs' }
-];
+/**
+ * Rows put into the DOM at a time. The joined dictionary is ~2200 entries; the
+ * browser handles that list fine, but not as 2200 mounted buttons.
+ */
+const PAGE_SIZE = 200;
 
 function drawIdlePose(ctx: CanvasRenderingContext2D, w: number, h: number, t: number) {
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#0B0F14');
-    grad.addColorStop(1, '#111827');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.strokeStyle = 'rgba(25,35,45,0.5)';
-    ctx.lineWidth = 0.5;
-    for (let y = 0; y < h; y += 40) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-    }
-    for (let x = 0; x < w; x += 40) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
-    }
+    drawStage(ctx, w, h);
 
     const spotGrad = ctx.createRadialGradient(w/2, h*0.38, 0, w/2, h*0.38, w*0.32);
     spotGrad.addColorStop(0, 'rgba(30,45,60,0.4)');
@@ -265,42 +157,86 @@ function drawIdlePose(ctx: CanvasRenderingContext2D, w: number, h: number, t: nu
 export default function DictionaryPage() {
     const navigate = useNavigate();
     const [searchQuery, setSearchQuery] = useState('');
-    const [selectedEntry, setSelectedEntry] = useState<DictEntry>(DICTIONARY_DATA[0]);
-    const [fullDictionary, setFullDictionary] = useState<DictEntry[]>(DICTIONARY_DATA);
-    
+    const [entries, setEntries] = useState<DictEntry[]>([]);
+    const [counts, setCounts] = useState<Partial<Record<Tier, number>>>({});
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
+    const [tierFilter, setTierFilter] = useState<'all' | Tier>('ready');
+    const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+    const [selectedEntry, setSelectedEntry] = useState<DictEntry | null>(null);
+
     // Animation state
     const [animState, setAnimState] = useState<'idle' | 'generating' | 'animating' | 'notfound'>('idle');
     const [isPlaying, setIsPlaying] = useState(false);
     const [speed, setSpeed] = useState(1.0);
     const [isLooping, setIsLooping] = useState(false);
-    
+    const [animBoundaries, setAnimBoundaries] = useState<WordBoundary[]>([]);
+    const [animFrame, setAnimFrame] = useState(0);
+
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const stageRef = useRef<HTMLDivElement>(null);
     const tRef = useRef(0);
-    
+
     // Playback state ref
     const playStateRef = useRef<any>(null);
 
-    // Fetch the full dictionary from backend
+    // ── Load the dictionary, joined against the words that can actually render ──
     useEffect(() => {
-        fetch('http://localhost:3001/api/dictionary-words')
-            .then(res => res.json())
+        const ac = new AbortController();
+        fetchDictionaryWords({ signal: ac.signal })
             .then(data => {
-                if (data.status === 'ok' && data.words) {
-                    setFullDictionary(data.words);
+                if (data.status !== 'ok' || !Array.isArray(data.words)) {
+                    setLoadError('The dictionary service returned no words.');
+                    return;
                 }
+                const rows: DictEntry[] = data.words.map(w => ({
+                    word: (w.word || '').trim(),
+                    english: (w.english || '').trim(),
+                    category: w.category || 'Vocabulary',
+                    tier: (w.tier as Tier) || 'unavailable',
+                    source: w.source,
+                })).filter(e => e.word || e.english);
+
+                // Playable first, then alphabetically. Scrolling past hundreds of
+                // "no sign yet" rows to reach a working one is the whole complaint.
+                const rank: Record<Tier, number> = { ready: 0, fetch: 1, unavailable: 2 };
+                rows.sort((a, b) =>
+                    rank[a.tier] - rank[b.tier] || a.english.localeCompare(b.english));
+
+                setEntries(rows);
+                setCounts(data.counts || {});
             })
-            .catch(err => console.error('Failed to fetch dictionary', err));
+            .catch(err => {
+                if (err.name === 'AbortError') return;
+                console.error('Failed to fetch dictionary', err);
+                setLoadError('Could not reach the dictionary service on port 3001.');
+            })
+            .finally(() => setLoading(false));
+        return () => ac.abort();
     }, []);
 
-    // Filter logic: show starting words if search is empty, else search full dictionary
+    // ── Filtering ──
+    // An empty search shows the whole list. It used to fall back to seven
+    // hardcoded words, so the dictionary looked nearly empty until you typed.
     const searchTrimmed = searchQuery.trim();
-    const filteredData = searchTrimmed === '' 
-        ? DICTIONARY_DATA 
-        : fullDictionary.filter(entry => 
-            entry.word.includes(searchTrimmed) || 
-            entry.english.toLowerCase().includes(searchTrimmed.toLowerCase())
-        );
+    const filteredData = useMemo(() => {
+        const needle = searchTrimmed.toLowerCase();
+        return entries.filter(e => {
+            if (tierFilter !== 'all' && e.tier !== tierFilter) return false;
+            if (!needle) return true;
+            return e.word.includes(searchTrimmed) ||
+                e.english.toLowerCase().includes(needle);
+        });
+    }, [entries, searchTrimmed, tierFilter]);
+
+    // A new filter or query starts the list from the top again.
+    useEffect(() => { setVisibleCount(PAGE_SIZE); }, [searchTrimmed, tierFilter]);
+
+    // Select the first playable word once the list arrives.
+    useEffect(() => {
+        if (selectedEntry || entries.length === 0) return;
+        setSelectedEntry(entries.find(e => e.tier === 'ready') || entries[0]);
+    }, [entries, selectedEntry]);
 
     // Resize canvas to match stage container
     useEffect(() => {
@@ -341,74 +277,81 @@ export default function DictionaryPage() {
     }, [animState]);
 
     const animateWord = async (text: string) => {
-        if (!text.trim()) return;
+        const query = (text || '').trim();
+        if (!query) return;
 
         setAnimState('generating');
         setIsPlaying(false);
+        setAnimBoundaries([]);
+        setAnimFrame(0);
         if (playStateRef.current) playStateRef.current.playing = false;
         playStateRef.current = null;
 
+        let data: SignResponse;
         try {
-            const res = await fetch('http://localhost:3001/api/text-to-sign', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sentence: text.trim() })
-            });
-            const data = await res.json();
-            
-            if (data.status === 'ok' && data.spriteUrl) {
-                const spriteImg = new Image();
-                spriteImg.crossOrigin = 'anonymous';
-                await new Promise<void>((resolve) => {
-                    spriteImg.onload = () => resolve();
-                    spriteImg.onerror = () => resolve();
-                    spriteImg.src = `http://localhost:3001${data.spriteUrl}`;
-                });
-                playStateRef.current = { sprite: spriteImg, frameWidth: data.frameWidth || 800, frameHeight: data.frameHeight || 600, spriteCols: data.spriteCols || 6, totalFrames: data.totalFrames, fps: data.fps || 30, playing: true };
-                setAnimState('animating');
-                setIsPlaying(true);
-                startPlaybackLoop();
-            } else if (data.status === 'ok' && data.frames && data.frames.length > 0) {
-                const fps = data.fps || 30;
-                playStateRef.current = { frames: data.frames, fps, playing: true };
-                setAnimState('animating');
-                setIsPlaying(true);
-                startPlaybackLoop();
-            } else if (data.status === 'ok' && data.totalFrames > 0) {
-                // Fallback to JPEG
-                const images: HTMLImageElement[] = [];
-                let loaded = 0;
-                const baseUrl = `http://localhost:3001${data.frameBaseUrl}`;
-
-                await new Promise<void>((resolve) => {
-                    for (let i = 0; i < data.totalFrames; i++) {
-                        const img = new Image();
-                        img.onload = () => { loaded++; if (loaded === data.totalFrames) resolve(); };
-                        img.onerror = () => { loaded++; if (loaded === data.totalFrames) resolve(); };
-                        img.src = `${baseUrl}${String(i).padStart(4, '0')}.jpg`;
-                        images[i] = img;
-                    }
-                });
-
-                const fps = data.fps || 30;
-                playStateRef.current = { images, fps, playing: true };
-                setAnimState('animating');
-                setIsPlaying(true);
-                startPlaybackLoop();
-            } else {
+            // Landmarks mode: joints over the wire, drawn here. Sprite mode had
+            // Python render 800x600 OpenCV frames into a JPEG grid first, which is
+            // several seconds of work for a picture this canvas already draws.
+            data = await requestSign(query, { mode: 'landmarks' });
+        } catch (err: any) {
+            if (err?.payload) {
                 setAnimState('notfound');
                 setTimeout(() => setAnimState('idle'), 2500);
+            } else {
+                console.error('Error fetching animation:', err);
+                setAnimState('idle');
             }
-        } catch (err) {
-            console.error('Error fetching animation:', err);
-            setAnimState('idle');
+            return;
         }
+
+        setAnimBoundaries(data.word_boundaries || []);
+
+        if (data.frames && data.frames.length > 0) {
+            playStateRef.current = {
+                frames: data.frames,
+                totalFrames: Math.min(data.frames.length, data.totalFrames || data.frames.length),
+                fps: data.fps || 30,
+                playing: true,
+            };
+        } else if (data.spriteUrl) {
+            const sprite = await loadImage(absoluteSignUrl(data.spriteUrl)!);
+            playStateRef.current = {
+                sprite,
+                frameWidth: data.frameWidth || 800,
+                frameHeight: data.frameHeight || 600,
+                spriteCols: data.spriteCols || 6,
+                totalFrames: data.totalFrames,
+                fps: data.fps || 30,
+                playing: true,
+            };
+        } else if (data.totalFrames > 0 && data.frameBaseUrl) {
+            // Loose per-frame JPEGs: no longer produced, but old cached sessions have them.
+            const base = absoluteSignUrl(data.frameBaseUrl)!;
+            const images = await Promise.all(
+                Array.from({ length: data.totalFrames }, (_, i) =>
+                    loadImage(`${base}${String(i).padStart(4, '0')}.jpg`)),
+            );
+            playStateRef.current = {
+                images,
+                totalFrames: images.length,
+                fps: data.fps || 30,
+                playing: true,
+            };
+        } else {
+            setAnimState('notfound');
+            setTimeout(() => setAnimState('idle'), 2500);
+            return;
+        }
+
+        setAnimState('animating');
+        setIsPlaying(true);
+        startPlaybackLoop();
     };
 
     const startPlaybackLoop = () => {
         const state = playStateRef.current;
         if (!state) return;
-        
+
         state.playing = true;
         setIsPlaying(true);
         let frameIdx = 0;
@@ -419,79 +362,46 @@ export default function DictionaryPage() {
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
+        const totalFrames = state.totalFrames || 0;
+
         const loop = (now: number) => {
             if (!playStateRef.current || !playStateRef.current.playing) return;
-            
+
             const currentSpeed = (window as any).dictionarySpeed || 1.0;
             const interval = 1000 / (state.fps * currentSpeed);
-            
+
             const elapsed = now - lastTime;
             if (elapsed >= interval) {
                 lastTime = now - (elapsed % interval);
-                
+
                 const cw = canvas.width;
                 const ch = canvas.height;
-                const totalFrames = state.sprite ? state.totalFrames : (state.frames ? state.frames.length : (state.images ? state.images.length : 0));
 
-                if (frameIdx < totalFrames) {
-                    if (state.sprite) {
-                        const col = frameIdx % state.spriteCols;
-                        const row = Math.floor(frameIdx / state.spriteCols);
+                // Draw, then advance. Incrementing first left the canvas showing a
+                // frame past the end of the clip for one tick.
+                if (state.sprite) {
+                    const box = fitBox(cw, ch, state.frameWidth, state.frameHeight);
+                    ctx.clearRect(0, 0, cw, ch);
+                    ctx.drawImage(
+                        state.sprite,
+                        (frameIdx % state.spriteCols) * state.frameWidth,
+                        Math.floor(frameIdx / state.spriteCols) * state.frameHeight,
+                        state.frameWidth, state.frameHeight,
+                        box.x, box.y, box.w, box.h,
+                    );
+                } else if (state.frames && state.frames[frameIdx]) {
+                    drawStage(ctx, cw, ch);
+                    drawSkeleton(ctx, cw, ch, state.frames[frameIdx]);
+                } else if (state.images && state.images[frameIdx]?.complete) {
+                    const img = state.images[frameIdx];
+                    if (img.naturalWidth) {
+                        const box = fitBox(cw, ch, img.naturalWidth, img.naturalHeight);
                         ctx.clearRect(0, 0, cw, ch);
-                        // Scale to fit
-                        const imgAspect = state.frameWidth / state.frameHeight;
-                        const canvasAspect = cw / ch;
-                        let drawW, drawH, drawX, drawY;
-                        if (canvasAspect > imgAspect) {
-                            drawH = ch; drawW = ch * imgAspect;
-                            drawX = (cw - drawW) / 2; drawY = 0;
-                        } else {
-                            drawW = cw; drawH = cw / imgAspect;
-                            drawX = 0; drawY = (ch - drawH) / 2;
-                        }
-                        ctx.drawImage(
-                            state.sprite,
-                            col * state.frameWidth, row * state.frameHeight,
-                            state.frameWidth, state.frameHeight,
-                            drawX, drawY, drawW, drawH
-                        );
-                    } else if (state.frames && state.frames[frameIdx]) {
-                        // Draw background
-                        const bgGrad = ctx.createLinearGradient(0, 0, 0, ch);
-                        bgGrad.addColorStop(0, '#0B0F14');
-                        bgGrad.addColorStop(1, '#111827');
-                        ctx.fillStyle = bgGrad;
-                        ctx.fillRect(0, 0, cw, ch);
-                        
-                        // Subtle grid
-                        ctx.strokeStyle = 'rgba(25,35,45,0.5)';
-                        ctx.lineWidth = 0.5;
-                        for (let y = 0; y < ch; y += 40) {
-                            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke();
-                        }
-                        for (let x = 0; x < cw; x += 40) {
-                            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke();
-                        }
-
-                        drawSkeleton(ctx, cw, ch, state.frames[frameIdx]);
-                    } else if (state.images && state.images[frameIdx]?.complete) {
-                        ctx.clearRect(0, 0, cw, ch);
-                        const img = state.images[frameIdx];
-                        const imgAspect = img.naturalWidth / img.naturalHeight;
-                        const canvasAspect = cw / ch;
-
-                        let drawW: number, drawH: number, drawX: number, drawY: number;
-                        if (canvasAspect > imgAspect) {
-                            drawH = ch; drawW = ch * imgAspect;
-                            drawX = (cw - drawW) / 2; drawY = 0;
-                        } else {
-                            drawW = cw; drawH = cw / imgAspect;
-                            drawX = 0; drawY = (ch - drawH) / 2;
-                        }
-                        ctx.drawImage(img, drawX, drawY, drawW, drawH);
+                        ctx.drawImage(img, box.x, box.y, box.w, box.h);
                     }
                 }
-                
+                setAnimFrame(frameIdx);
+
                 frameIdx++;
                 if (frameIdx >= totalFrames) {
                     if ((window as any).dictionaryIsLooping) {
@@ -516,8 +426,10 @@ export default function DictionaryPage() {
     }, [isLooping, speed]);
 
     const handlePlayPause = () => {
+        if (!selectedEntry) return;
+
         if (!playStateRef.current && !isPlaying) {
-            animateWord(selectedEntry.word);
+            animateWord(selectedEntry.word || selectedEntry.english);
             return;
         }
 
@@ -530,17 +442,38 @@ export default function DictionaryPage() {
                 setAnimState('animating');
                 startPlaybackLoop();
             } else {
-                animateWord(selectedEntry.word);
+                animateWord(selectedEntry.word || selectedEntry.english);
             }
         }
     };
 
     const handleReplay = () => {
+        if (!selectedEntry) return;
         if (playStateRef.current) {
             playStateRef.current.playing = false;
         }
-        animateWord(selectedEntry.word);
+        animateWord(selectedEntry.word || selectedEntry.english);
     };
+
+    const selectEntry = (entry: DictEntry) => {
+        setSelectedEntry(entry);
+        if (playStateRef.current) playStateRef.current.playing = false;
+        playStateRef.current = null;
+        setAnimState('idle');
+        setIsPlaying(false);
+        // A word with no clip anywhere would just spin and fail; say so instead.
+        if (entry.tier === 'unavailable') {
+            setAnimState('notfound');
+            return;
+        }
+        animateWord(entry.word || entry.english);
+    };
+
+    const visible = filteredData.slice(0, visibleCount);
+    // The sign on screen right now — a phrase can expand to several signs.
+    const currentLabel = animState === 'animating'
+        ? labelAtFrame(animBoundaries, animFrame)
+        : null;
 
     return (
         <div className="bg-[#06060b] text-[#F0F0F8] min-h-screen flex flex-col antialiased animate-fade-in">
@@ -575,29 +508,73 @@ export default function DictionaryPage() {
                 
                 {/* Dictionary Sidebar List */}
                 <div className="w-full lg:w-1/3 bg-[#0d0d14] border border-white/[0.06] rounded-2xl p-4 flex flex-col h-[500px]">
-                    <h3 className="text-white font-bold mb-3">Words & Gestures</h3>
+                    <div className="flex items-baseline justify-between mb-3">
+                        <h3 className="text-white font-bold">Words &amp; Gestures</h3>
+                        <span className="text-[11px] text-[#6b6b80]">
+                            {loading ? 'loading…' : `${filteredData.length} of ${entries.length}`}
+                        </span>
+                    </div>
+
+                    {/* Availability filter. The counts are the honest ones from the
+                        server: how many words can actually be signed, not how many
+                        rows the dictionary file happens to have. */}
+                    <div className="flex gap-1.5 mb-3 flex-wrap">
+                        {([
+                            ['ready', `Instant${counts.ready ? ` (${counts.ready})` : ''}`],
+                            ['fetch', `Downloads${counts.fetch ? ` (${counts.fetch})` : ''}`],
+                            ['unavailable', `No sign${counts.unavailable ? ` (${counts.unavailable})` : ''}`],
+                            ['all', 'All'],
+                        ] as [typeof tierFilter, string][]).map(([value, label]) => (
+                            <button
+                                key={value}
+                                onClick={() => setTierFilter(value)}
+                                className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border transition-colors ${
+                                    tierFilter === value
+                                        ? 'bg-[#6C5CE7]/15 text-[#6C5CE7] border-[#6C5CE7]/30'
+                                        : 'text-[#8888A0] border-white/[0.06] hover:text-[#F0F0F8] hover:bg-white/[0.04]'
+                                }`}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {loadError && (
+                        <p className="text-amber-400/90 text-xs mb-2">{loadError}</p>
+                    )}
+
                     <div className="flex-grow overflow-y-auto space-y-1 pr-1">
-                        {filteredData.length > 0 ? (
-                            filteredData.map(entry => (
-                                <button
-                                    key={entry.word}
-                                    onClick={() => {
-                                        setSelectedEntry(entry);
-                                        if (playStateRef.current) playStateRef.current.playing = false;
-                                        setAnimState('idle');
-                                        setIsPlaying(false);
-                                        // Auto-play on select
-                                        animateWord(entry.word);
-                                    }}
-                                    className={`w-full flex items-center justify-between px-4 py-3 rounded-xl transition-all ${selectedEntry.word === entry.word ? 'bg-gradient-to-r from-[#6C5CE7] to-[#6C5CE7]/80 text-white' : 'text-[#8888A0] hover:bg-white/[0.04] hover:text-[#F0F0F8]'} `}
-                                >
-                                    <div className="text-left">
-                                        <span className="font-bold block">{entry.word}</span>
-                                        <span className="text-xs opacity-80">{entry.english}</span>
-                                    </div>
-                                    <span className="text-xs bg-[#6C5CE7]/10 text-[#6C5CE7] border border-[#6C5CE7]/20 px-2 py-0.5 rounded-full">{entry.category}</span>
-                                </button>
-                            ))
+                        {loading ? (
+                            <p className="text-[#8888A0] text-sm p-4 text-center">Loading dictionary…</p>
+                        ) : visible.length > 0 ? (
+                            <>
+                                {visible.map((entry, i) => (
+                                    <button
+                                        key={`${entry.english}|${entry.word}|${i}`}
+                                        onClick={() => selectEntry(entry)}
+                                        className={`w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl transition-all ${selectedEntry && selectedEntry.word === entry.word && selectedEntry.english === entry.english ? 'bg-gradient-to-r from-[#6C5CE7] to-[#6C5CE7]/80 text-white' : 'text-[#8888A0] hover:bg-white/[0.04] hover:text-[#F0F0F8]'} ${entry.tier === 'unavailable' ? 'opacity-60' : ''}`}
+                                    >
+                                        <div className="text-left min-w-0">
+                                            <span className="font-bold block truncate" dir="auto">{entry.word || entry.english}</span>
+                                            <span className="text-xs opacity-80 block truncate">{entry.english}</span>
+                                        </div>
+                                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${TIER_CLASS[entry.tier]}`}>
+                                            {TIER_LABEL[entry.tier]}
+                                        </span>
+                                    </button>
+                                ))}
+                                {filteredData.length > visible.length && (
+                                    <button
+                                        onClick={() => setVisibleCount(c => c + PAGE_SIZE)}
+                                        className="w-full py-2.5 mt-1 text-xs font-semibold text-[#6C5CE7] hover:bg-white/[0.04] rounded-xl transition-colors"
+                                    >
+                                        Show {Math.min(PAGE_SIZE, filteredData.length - visible.length)} more
+                                        <span className="text-[#6b6b80] ml-1">
+                                            ({filteredData.length - visible.length} left)
+                                        </span>
+                                    </button>
+                                )}
+                            </>
                         ) : (
                             <p className="text-[#8888A0] text-sm p-4 text-center">No words match your search.</p>
                         )}
@@ -616,16 +593,35 @@ export default function DictionaryPage() {
                             </div>
                         )}
                         {animState === 'notfound' && (
-                            <div className="absolute inset-0 flex flex-col items-center justify-center bg-red-900/40 backdrop-blur-sm z-30">
-                                <span className="material-symbols-outlined text-4xl text-red-500 mb-3">error</span>
-                                <span className="text-white font-semibold">No sign available for this word yet.</span>
+                            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 backdrop-blur-sm z-30">
+                                <span className="material-symbols-outlined text-4xl text-amber-500 mb-3">info</span>
+                                <span className="text-white font-semibold">No sign recorded for this word yet.</span>
+                                <span className="text-[#8888A0] text-xs mt-1">
+                                    Filter to “Instant” to see the words that play right now.
+                                </span>
                             </div>
                         )}
 
                         {/* Arabic & English Overlay */}
                         <div className="absolute bottom-6 right-6 z-20 text-right">
-                            <h2 className="text-4xl font-black text-white">{selectedEntry.word}</h2>
-                            <p className="font-caption-xs text-xs text-[#8888A0] uppercase tracking-widest mt-1">{selectedEntry.english}</p>
+                            <h2 className="text-4xl font-black text-white" dir="auto">
+                                {selectedEntry ? (selectedEntry.word || selectedEntry.english) : ''}
+                            </h2>
+                            <p className="font-caption-xs text-xs text-[#8888A0] uppercase tracking-widest mt-1">
+                                {selectedEntry?.english}
+                                {/* A phrase expands to several signs; name the one on screen. */}
+                                {currentLabel && animBoundaries.length > 1 && (
+                                    <span className="ml-2 text-[#6C5CE7]">
+                                        {currentLabel.word} {currentLabel.index + 1}/{animBoundaries.length}
+                                    </span>
+                                )}
+                            </p>
+                            {selectedEntry && (
+                                <span className={`inline-block mt-2 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${TIER_CLASS[selectedEntry.tier]}`}>
+                                    {TIER_LABEL[selectedEntry.tier]}
+                                    {selectedEntry.source ? ` · ${selectedEntry.source}` : ''}
+                                </span>
+                            )}
                         </div>
 
                         {/* Playing State Badge */}

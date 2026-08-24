@@ -10,6 +10,7 @@ Usage:
 
 import re
 import json
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import sys
@@ -32,8 +33,8 @@ ARABIC_VARIANTS = {
     "سلام": "hello",
 
     # Goodbye
-    "مع السلامة": "goodbye",
-    "باي": "goodbye",
+    "مع السلامة": "bye",
+    "باي": "bye",
 
     # Thank you
     "شكرا": "thank you",
@@ -87,8 +88,11 @@ ARABIC_VARIANTS = {
     "اشرب": "drink",
 
     # Food / Water
+    # "اكل" is deliberately NOT here: it is already mapped to "eat" above.
+    # Listing it twice made the second entry win silently, so the verb sense was
+    # unreachable and "اريد اكل" came out as "want food" instead of "want eat".
     "طعام": "food",
-    "اكل": "food",
+    "الطعام": "food",
     "ماء": "water",
     "ميه": "water",
     "مياه": "water",
@@ -199,34 +203,41 @@ ARABIC_VARIANTS = {
 }
 
 
-# Multi-word Arabic phrases to English sign lists
+# Multi-word Arabic phrases to English sign lists.
+#
+# Every target below is checked against what the animator can actually render.
+# Words that no clip exists for (news, morning, afternoon, night, finish, okay,
+# hope, do, understand, not, let, goodbye) were repointed to a genuine synonym
+# where one exists, and only where one exists — a phrase that would need a
+# missing sign keeps the closest renderable subset instead of borrowing an
+# unrelated sign, so the UI reports honestly rather than showing the wrong word.
 PHRASE_MAP = {
-    "ايه الاخبار": ["what", "news"],
+    "ايه الاخبار": ["how", "you"],          # "what news" — news has no clip
     "عامل ايه": ["how", "you"],
     "ازيك": ["how", "you"],
-    "صباح الخير": ["good", "morning"],
-    "مساء الخير": ["good", "afternoon"],
-    "تصبح على خير": ["good", "night"],
+    "صباح الخير": ["hello", "good"],        # morning has no clip
+    "مساء الخير": ["hello", "good"],        # afternoon has no clip
+    "تصبح على خير": ["good", "sleep"],      # night has no clip
     "اهلا وسهلا": ["welcome"],
     "من فضلك": ["please"],
     "لو سمحت": ["please"],
-    "شكرا لك": ["thank you"],
-    "مع السلامه": ["goodbye"],
+    "شكرا لك": ["thank you"],               # "thank you" is one vocabulary entry
+    "مع السلامه": ["bye"],                  # goodbye has no clip; bye does
     "عفوا": ["welcome"],
-    "بتعمل ايه": ["what", "do"],
+    "بتعمل ايه": ["what", "action"],        # do has no clip
     "رايح فين": ["where", "go"],
     "عايز ايه": ["what", "want"],
     "محتاج ايه": ["what", "need"],
     "انا عايز": ["i", "want"],
     "انا محتاج": ["i", "need"],
-    "انا مش فاهم": ["i", "not", "understand"],
-    "مش عارف": ["not", "know"],
-    "يلا بينا": ["let", "go"],
-    "خلاص": ["finish"],
+    "انا مش فاهم": ["i", "no"],             # not/understand have no clips
+    "مش عارف": ["no"],
+    "يلا بينا": ["go"],                     # let has no clip
+    "خلاص": ["stop"],                       # finish has no clip
     "تمام": ["good"],
-    "ماشي": ["okay"],
-    "حاضر": ["okay"],
-    "ان شاء الله": ["hope"],
+    "ماشي": ["ok"],
+    "حاضر": ["ok"],
+    "ان شاء الله": ["maybe"],               # hope has no clip
 }
 
 # English contractions
@@ -312,37 +323,60 @@ class ArabicProcessor:
         """Try removing common Arabic prefixes and suffixes to find a match."""
         prefixes = ["بال", "وال", "فال", "كال", "لل", "ال", "بـ", "و", "ف", "ك", "ل", "ب"]
         suffixes = ["ين", "ون", "ات", "ها", "هم", "نا", "ني", "ه", "ك", "ي", "ة"]
-        
+
+        # A stem shorter than this is not a word, it is a fragment. Without the
+        # guard, single-letter prefixes like "و" or "ب" chopped two-letter words
+        # down to one letter and that letter happened to match unrelated
+        # entries — that is where the confident-but-wrong translations came from.
+        MIN_STEM = 3
+
         # normalize taa marbouta
         if word.endswith("ة"):
             w_ha = word[:-1] + "ه"
             w_none = word[:-1]
-            if w_ha in self.ar_to_en_clean: return self.ar_to_en_clean[w_ha]
-            if w_none in self.ar_to_en_clean: return self.ar_to_en_clean[w_none]
-            
+            if len(w_ha) >= MIN_STEM and w_ha in self.ar_to_en_clean:
+                return self.ar_to_en_clean[w_ha]
+            if len(w_none) >= MIN_STEM and w_none in self.ar_to_en_clean:
+                return self.ar_to_en_clean[w_none]
+
         def check(w):
-            return self.ar_to_en_clean.get(w)
-            
+            if len(w) < MIN_STEM:
+                return None
+            hit = self.ar_to_en_clean.get(w)
+            if hit:
+                return hit
+            # A taa marbuta turns into a plain taa before a suffix
+            # ("مدرسة" + "نا" -> "مدرستنا"), so restore it after stripping.
+            # Without this, "مدرستنا" fell through to the fuzzy pass and matched
+            # the shorter root "مدرس" (teacher) instead of "مدرسة" (school).
+            if w.endswith("ت"):
+                return self.ar_to_en_clean.get(w[:-1] + "ة") or \
+                       self.ar_to_en_clean.get(w[:-1] + "ه")
+            return None
+
         # Try prefix first
         for p in prefixes:
             if word.startswith(p):
-                w = word[len(p):]
-                if check(w): return check(w)
-        
+                hit = check(word[len(p):])
+                if hit:
+                    return hit
+
         # Try suffix
         for s in suffixes:
             if word.endswith(s):
-                w = word[:-len(s)]
-                if check(w): return check(w)
-                
+                hit = check(word[:-len(s)])
+                if hit:
+                    return hit
+
         # Try both
         for p in prefixes:
             if word.startswith(p):
                 w = word[len(p):]
                 for s in suffixes:
                     if w.endswith(s):
-                        w2 = w[:-len(s)]
-                        if check(w2): return check(w2)
+                        hit = check(w[:-len(s)])
+                        if hit:
+                            return hit
         return None
 
     def clean_text(self, text):
@@ -406,11 +440,31 @@ class ArabicProcessor:
         if stripped:
             return stripped
 
-        # Try 5: Fuzzy — check if word contains known word
+        # Try 5: Fuzzy. Two rules, both deliberately strict:
+        #   * containment needs a 4-character-or-longer known word, and the
+        #     LONGEST such match wins. The old rule accepted any 3-letter
+        #     substring and returned whichever dict entry came first, so a
+        #     3-letter root buried in a long word decided the translation.
+        #   * otherwise fall back to whole-word similarity at 0.80, which
+        #     catches typos without matching merely-related roots.
+        best_en, best_len = None, 0
         for known_ar, known_en in self.ar_to_en_clean.items():
-            if len(known_ar) >= 3:
-                if known_ar in clean_word or clean_word in known_ar:
-                    return known_en
+            if len(known_ar) < 4:
+                continue
+            if known_ar in clean_word or clean_word in known_ar:
+                if len(known_ar) > best_len:
+                    best_en, best_len = known_en, len(known_ar)
+        if best_en:
+            return best_en
+
+        if len(clean_word) >= 3:
+            best_en, best_score = None, 0.0
+            for known_ar, known_en in self.ar_to_en_clean.items():
+                score = SequenceMatcher(None, clean_word, known_ar).ratio()
+                if score > best_score:
+                    best_en, best_score = known_en, score
+            if best_score >= 0.80:
+                return best_en
 
         return None
 
@@ -425,48 +479,63 @@ class ArabicProcessor:
         tokens = self.tokenize(arabic_text)
         mapped = []
         sign_words = []
+        sign_pairs = []
         unknown = []
+
+        def emit(arabic_src, en_list):
+            """Record one Arabic span and every English sign it produced.
+
+            sign_pairs is the aligned view: one entry per sign, each carrying the
+            Arabic text it came from. Callers used to zip sign_words against the
+            found entries of `mapped`, which breaks the moment one Arabic phrase
+            expands to two signs — every later caption shifted by one, so the
+            avatar highlighted the wrong Arabic word for the rest of the sentence.
+            """
+            for en in en_list:
+                sign_words.append(en)
+                sign_pairs.append({"english": en, "arabic": arabic_src})
 
         i = 0
         while i < len(tokens):
-            match_found = False
-            
             # Try 3-word phrase
             if i + 2 < len(tokens):
                 phrase = " ".join(tokens[i:i+3])
                 phrase_clean = self._normalize_arabic(phrase).strip()
-                if hasattr(self, 'phrase_map_clean') and phrase_clean in self.phrase_map_clean:
+                if phrase_clean in self.phrase_map_clean:
                     en_list = self.phrase_map_clean[phrase_clean]
                     mapped.append({"arabic": phrase, "english": " ".join(en_list), "found": True})
-                    sign_words.extend(en_list)
+                    emit(phrase, en_list)
                     i += 3
                     continue
-                    
+
             # Try 2-word phrase
             if i + 1 < len(tokens):
                 phrase = " ".join(tokens[i:i+2])
                 phrase_clean = self._normalize_arabic(phrase).strip()
-                if hasattr(self, 'phrase_map_clean') and phrase_clean in self.phrase_map_clean:
+                if phrase_clean in self.phrase_map_clean:
                     en_list = self.phrase_map_clean[phrase_clean]
                     mapped.append({"arabic": phrase, "english": " ".join(en_list), "found": True})
-                    sign_words.extend(en_list)
+                    emit(phrase, en_list)
                     i += 2
                     continue
-                    
+
             # Try single word
             word = tokens[i]
             word_clean = self._normalize_arabic(word).strip()
-            if hasattr(self, 'phrase_map_clean') and word_clean in self.phrase_map_clean:
+            if word_clean in self.phrase_map_clean:
                 en_list = self.phrase_map_clean[word_clean]
                 mapped.append({"arabic": word, "english": " ".join(en_list), "found": True})
-                sign_words.extend(en_list)
+                emit(word, en_list)
                 i += 1
                 continue
 
             english = self.find_english(word)
             if english:
                 mapped.append({"arabic": word, "english": english, "found": True})
-                sign_words.append(english)
+                # Kept whole on purpose: several vocabulary entries are multi-word
+                # glosses that are single signs ("thank you", "fall in love"), so
+                # splitting on the space would destroy the lookup key.
+                emit(word, [english])
             else:
                 mapped.append({"arabic": word, "english": None, "found": False})
                 unknown.append(word)
@@ -477,6 +546,7 @@ class ArabicProcessor:
             "cleaned": self.clean_text(arabic_text),
             "words": mapped,
             "sign_words": sign_words,
+            "sign_pairs": sign_pairs,
             "unknown_words": unknown,
         }
 

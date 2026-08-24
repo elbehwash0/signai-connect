@@ -61,16 +61,23 @@ ASL_STOP_WORDS = {
     "not",  # ASL uses head shake, not a separate sign usually
 }
 
-# Map common words/slang to vocabulary words
+# Map common words/slang to vocabulary words.
+#
+# Direction matters: the target must be the word that has a clip, not the more
+# "proper" English. Several entries here used to point the wrong way — "bye" →
+# "goodbye" and "mom" → "mother" both aimed at words with no clip, while the key
+# itself was renderable. Exact-match runs before this map so those were harmless,
+# but they helped nothing; the useful direction is the one written below.
 SYNONYM_MAP = {
     # Greetings
     "hi": "hello", "hey": "hello", "yo": "hello", "sup": "hello",
-    "bye": "goodbye", "cya": "goodbye", "later": "goodbye",
+    "goodbye": "bye", "cya": "bye", "later": "bye", "farewell": "bye",
+    "thank": "thank you", "thanks": "thank you",
     # Common verbs
     "look": "see", "watch": "see", "stare": "see",
     "talk": "say", "speak": "say", "tell": "say",
     "grab": "take", "hold": "take", "catch": "take",
-    "begin": "start", "start": "begin",
+    "begin": "start",
     "purchase": "buy", "bought": "buy",
     "enjoy": "like", "prefer": "like",
     "adore": "love",
@@ -81,18 +88,18 @@ SYNONYM_MAP = {
     "study": "learn", "educate": "teach",
     "respond": "answer", "reply": "answer",
     "pick": "choose", "select": "choose",
-    "shut": "close", "open": "open",
+    "shut": "close",
     "fix": "repair",
     "argue": "fight", "battle": "fight",
     # Common nouns
-    "mom": "mother", "mommy": "mother", "mama": "mother",
+    "mother": "mom", "mommy": "mom", "mama": "mom", "mum": "mom", "mummy": "mom",
     "dad": "father", "daddy": "father", "papa": "father",
-    "kid": "child", "kids": "children",
+    "kid": "child", "kids": "child", "children": "child",
     "guy": "man", "dude": "man", "boy": "man",
-    "girl": "woman", "lady": "woman",
+    "woman": "girl", "lady": "girl",
     "house": "home",
     "job": "work",
-    "car": "drive",
+    "drive": "car",
     "phone": "telephone",
     "pic": "picture", "photo": "picture", "image": "picture",
     "movie": "film",
@@ -108,51 +115,62 @@ SYNONYM_MAP = {
     "ugly": "bad",
     "smart": "clever",
     "dumb": "stupid",
-    "correct": "right", "wrong": "right",
+    "correct": "right", "wrong": "bad",
     # Informal
     "ok": "yes", "okay": "yes", "sure": "yes", "yep": "yes", "yeah": "yes", "yea": "yes",
     "nah": "no", "nope": "no",
     "gonna": "go",  # after contraction expansion
     "wanna": "want",
     "gotta": "need",
-    "hru": "how you",
-    "idk": "i know",
-    "thx": "thank",
     "pls": "please", "plz": "please",
     # Time
-    "today": "now",
+    "now": "today",
     "evening": "night",
     "morning": "day",
 }
 
-# Suffixes to strip for lemmatization (order matters - longest first)
+# Shorthand that expands to SEVERAL signs.
+# These cannot live in SYNONYM_MAP: resolve_word returns a single word, so a
+# multi-word value there silently collapses to its first renderable part
+# ("hru" -> "how", dropping "you"). Expansion happens before resolution.
+MULTIWORD_EXPANSIONS = {
+    "hru": ["how", "you"],
+    "howru": ["how", "you"],
+    "idk": ["no"],                 # "I don't know" — no clip for "know"
+    "thx": ["thank you"],          # "thank you" is a single vocabulary entry
+    "asap": ["fast"],
+    "brb": ["come", "back"],
+    "gm": ["good", "day"],
+    "gn": ["good", "sleep"],       # no clip for "night"
+}
+
+# Suffixes to strip for lemmatization (order matters - longest first).
+# Each entry is (suffix, replacement). A stem is only accepted if it exists in
+# the vocabulary, so an over-eager rule costs nothing but a failed lookup.
+#
+# Deliberately absent:
+#   ("king",""), ("ring",""), ("sing","") — no-ops that only re-tested the input
+#   ("ting","te")                        — unreachable, ("ting","t") matches first
+#   ("ment",""), ("ness",""), ("tion","") — noted as "too aggressive" and unused
 LEMMA_SUFFIXES = [
-    ("ying", "y"),    # playing → play... wait, playing → play
-    ("ting", "t"),     # getting → get (only if double consonant)
+    ("ying", "y"),     # trying → try
+    ("ting", "t"),     # getting → get
     ("ning", "n"),     # running → run
     ("ming", "m"),     # swimming → swim
     ("ping", "p"),     # shopping → shop
     ("bing", "b"),     # grabbing → grab
     ("ding", "d"),     # adding → add
     ("ging", "g"),     # hugging → hug
-    ("king", ""),      # special: king is a word, don't strip
     ("ving", "ve"),    # giving → give, having → have
     ("ling", "le"),    # handling → handle
-    ("ring", ""),      # special: ring is a word
-    ("sing", ""),      # special: sing is a word
     ("zing", "ze"),    # freezing → freeze
-    ("ting", "te"),    # skating → skate
     ("cing", "ce"),    # dancing → dance
     ("ied", "y"),      # tried → try, cried → cry
     ("ing", ""),       # eating → eat, going → go
-    ("ment", ""),      # development → develop... skip, too aggressive
-    ("ness", ""),      # happiness → happi... skip
     ("able", ""),      # comfortable → comfort
-    ("tion", ""),      # action → act... skip
     ("ies", "y"),      # babies → baby, tries → try
     ("ves", "fe"),     # wives → wife, knives → knife
     ("ses", "s"),      # buses → bus
-    ("zes", "z"),      # freezes → freez... skip
     ("ches", "ch"),    # watches → watch
     ("shes", "sh"),    # dishes → dish
     ("xes", "x"),      # boxes → box
@@ -165,46 +183,142 @@ LEMMA_SUFFIXES = [
 
 def resolve_word(word, vocabulary_set):
     """
-    Try to map a natural English word to the closest word in the ASL vocabulary.
-    Returns (resolved_word, mapping_type) or (None, 'stop') or (None, 'unknown').
+    Map a natural English word onto the closest word in the ASL vocabulary.
+
+    Returns (resolved_word_or_None, status, via) where:
+      status ∈ {"exact", "synonym", "lemma", "fuzzy", "stop", "unknown"}
+      via    is a short human-readable trace ("hi → hello") or None.
+
+    The caller needs the status separately from the trace so the UI can colour
+    each word by how confident the match was; the old single free-form string
+    ("fuzzy:hi→hello") forced the frontend to parse it back apart.
     """
-    word = word.lower().strip()
-    
+    word = (word or "").lower().strip()
+    if not word:
+        return None, "unknown", None
+
     # 1. Exact match
     if word in vocabulary_set:
-        return word, "exact"
-    
-    # 2. Skip ASL stop words
+        return word, "exact", None
+
+    # 2. Words ASL drops (articles, auxiliaries, most prepositions)
     if word in ASL_STOP_WORDS:
-        return None, "stop"
-    
+        return None, "stop", None
+
     # 3. Synonym map
     if word in SYNONYM_MAP:
-        mapped = SYNONYM_MAP[word]
-        # Handle multi-word mappings
-        parts = mapped.split()
-        for part in parts:
-            if part in vocabulary_set:
-                return part, f"synonym:{word}→{part}"
-        # If synonym itself isn't in vocab, try its first word
-        if parts[0] in vocabulary_set:
-            return parts[0], f"synonym:{word}→{parts[0]}"
-    
-    # 4. Lemmatization - strip suffixes
+        target = SYNONYM_MAP[word]
+        if target in vocabulary_set:
+            return target, "synonym", f"{word} → {target}"
+        # Target itself isn't renderable; fall through to the remaining
+        # strategies rather than returning a word that cannot animate.
+
+    # 4. Lemmatisation — strip inflectional suffixes
     for suffix, replacement in LEMMA_SUFFIXES:
         if word.endswith(suffix) and len(word) > len(suffix) + 1:
             stem = word[:-len(suffix)] + replacement
             if stem in vocabulary_set:
-                return stem, f"lemma:{word}→{stem}"
-    
-    # 5. Fuzzy match - find closest word using difflib
+                return stem, "lemma", f"{word} → {stem}"
+
+    # 5. Fuzzy match. Sort the candidates so ties resolve identically on every
+    #    run — passing a set here made the winner depend on hash ordering.
     from difflib import get_close_matches
-    matches = get_close_matches(word, vocabulary_set, n=1, cutoff=0.75)
+    matches = get_close_matches(word, sorted(vocabulary_set), n=1, cutoff=0.75)
     if matches:
-        return matches[0], f"fuzzy:{word}→{matches[0]}"
-    
-    # 6. Nothing found
-    return None, "unknown"
+        return matches[0], "fuzzy", f"{word} → {matches[0]}"
+
+    return None, "unknown", None
+
+
+def segment_token(token, vocabulary_set, max_pieces=4):
+    """
+    Split a run-together token into vocabulary words: "hihowru" → ["hi","how","ru"].
+
+    Greedy-longest-first over a dynamic-programming split, and deliberately
+    all-or-nothing: a split is only returned when EVERY piece resolves. Without
+    that guard an ordinary unknown word gets shredded into syllables that happen
+    to be words ("banana" → "ban"+"ana"), which is worse than reporting it
+    unknown. Returns None when no clean split exists.
+    """
+    token = (token or "").lower().strip()
+    if not token.isalpha() or len(token) < 4:
+        return None
+
+    def resolvable(piece):
+        if len(piece) < 2:
+            # One letter is normally a fragment, not a word. "i" is the exception
+            # that matters — without it "iwantwater" cannot split at all — and it
+            # is capped at one occurrence below so a token cannot be shredded
+            # into a string of single letters (the alphabet is in the vocabulary).
+            return piece == "i" and piece in vocabulary_set
+        if piece in MULTIWORD_EXPANSIONS:
+            return True
+        resolved, status, _ = resolve_word(piece, vocabulary_set)
+        # Fuzzy matches are too loose to trust inside a segmentation — a 2-letter
+        # fragment would "resolve" to almost anything.
+        return resolved is not None and status in ("exact", "synonym", "lemma")
+
+    n = len(token)
+    # best[i] = shortest list of pieces covering token[i:], or None
+    best = [None] * (n + 1)
+    best[n] = []
+    for i in range(n - 1, -1, -1):
+        for j in range(n, i, -1):          # longest piece first
+            piece = token[i:j]
+            if best[j] is None or not resolvable(piece):
+                continue
+            candidate = [piece] + best[j]
+            if len(candidate) > max_pieces:
+                continue
+            if sum(1 for p in candidate if len(p) < 2) > 1:
+                continue
+            if best[i] is None or len(candidate) < len(best[i]):
+                best[i] = candidate
+
+    pieces = best[0]
+    if not pieces or len(pieces) < 2:
+        return None
+    return pieces
+
+
+def expand_tokens(tokens, vocabulary_set):
+    """
+    Pre-resolution token pass. Produces (english_token, source_token, via) triples.
+
+    Handles the two cases a 1:1 word map cannot:
+      • shorthand standing for several signs   ("hru"     → how, you)
+      • run-together input                     ("hihowru" → hi, how, ru)
+
+    Everything else passes straight through untouched.
+    """
+    out = []
+    for tok in tokens:
+        low = (tok or "").lower().strip()
+        if not low:
+            continue
+
+        if low in MULTIWORD_EXPANSIONS:
+            parts = MULTIWORD_EXPANSIONS[low]
+            for p in parts:
+                out.append((p, tok, f"{low} → {' '.join(parts)}"))
+            continue
+
+        if low in vocabulary_set or low in ASL_STOP_WORDS or low in SYNONYM_MAP:
+            out.append((low, tok, None))
+            continue
+
+        pieces = segment_token(low, vocabulary_set)
+        if pieces:
+            for p in pieces:
+                if p in MULTIWORD_EXPANSIONS:
+                    for q in MULTIWORD_EXPANSIONS[p]:
+                        out.append((q, tok, f"{low} → {' '.join(pieces)}"))
+                else:
+                    out.append((p, tok, f"{low} → {' '.join(pieces)}"))
+            continue
+
+        out.append((low, tok, None))
+    return out
 
 
 
@@ -344,6 +458,159 @@ def bezier_interpolate_landmarks(seq_a, seq_b, num_steps=15):
         frames.append(blended.astype(np.float32))
 
     return frames
+
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# FRAME QUALITY HELPERS
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# Number of Bézier steps inserted between two consecutive words.
+# Used by both render paths so word_boundaries always match reality.
+TRANSITION_STEPS = 6
+
+# Landmark block offsets: pose 33*3, left hand 21*3, right hand 21*3
+POSE_SLICE = slice(0, 99)
+LEFT_HAND_SLICE = slice(99, 162)
+RIGHT_HAND_SLICE = slice(162, 225)
+
+# Pose indices
+SHOULDER_IDX = [11, 12]
+ARM_IDX = [13, 14, 15, 16]   # elbows + wrists
+
+
+def frame_has_shoulders(frame, eps=0.01):
+    """Both shoulders detected (x,y non-zero)."""
+    pose = frame[POSE_SLICE].reshape(33, 3)
+    return float(np.abs(pose[SHOULDER_IDX, :2]).sum()) > eps
+
+
+def frame_has_arms(frame, eps=0.01):
+    """Any elbow/wrist detected — proves an upper body, not just a torso blob."""
+    pose = frame[POSE_SLICE].reshape(33, 3)
+    return float(np.abs(pose[ARM_IDX, :2]).sum()) > eps
+
+
+def hand_present(frame, side, eps=0.001):
+    """True when the given hand block carries real coordinates."""
+    sl = LEFT_HAND_SLICE if side == "left" else RIGHT_HAND_SLICE
+    return float(np.mean(np.abs(frame[sl]))) > eps
+
+
+def is_valid_frame(frame):
+    """
+    A frame is renderable when the shoulders anchor it AND there is at least
+    one arm or one hand to draw.
+
+    The old check tested shoulders only, which let torso-only padding frames
+    through (and the landmarks render path had no check at all). Those frames
+    are the ones that read as a blank/ghost pose at the end of a word.
+    """
+    if frame is None:
+        return False
+    if not frame_has_shoulders(frame):
+        return False
+    return (
+        frame_has_arms(frame)
+        or hand_present(frame, "left")
+        or hand_present(frame, "right")
+    )
+
+
+def trim_and_repair_frames(frames):
+    """
+    Clean a single word's clip:
+      1. drop invalid frames at the head and tail (real padding),
+      2. rebuild invalid frames in the interior by linear interpolation
+         between the nearest valid neighbours.
+
+    Interior frames are repaired rather than dropped so the sign keeps its
+    timing — dropping mid-clip frames makes the motion jump.
+    Returns a list of float32 frames (possibly empty).
+    """
+    if frames is None or len(frames) == 0:
+        return []
+
+    arr = [np.asarray(f, dtype=np.float32) for f in frames]
+    flags = [is_valid_frame(f) for f in arr]
+
+    if not any(flags):
+        return []
+
+    first = flags.index(True)
+    last = len(flags) - 1 - flags[::-1].index(True)
+    arr = arr[first:last + 1]
+    flags = flags[first:last + 1]
+
+    # Repair interior holes (head/tail are valid by construction now)
+    i = 0
+    while i < len(flags):
+        if flags[i]:
+            i += 1
+            continue
+        gap_start = i
+        while i < len(flags) and not flags[i]:
+            i += 1
+        gap_end = i  # first valid index after the hole
+        before = arr[gap_start - 1]
+        after = arr[gap_end]
+        span = gap_end - gap_start + 1
+        for k in range(gap_start, gap_end):
+            t = (k - gap_start + 1) / span
+            arr[k] = (before * (1.0 - t) + after * t).astype(np.float32)
+            flags[k] = True
+
+    return arr
+
+
+def interpolate_hand_gaps(frames, max_gap=2):
+    """
+    Repair short MediaPipe hand-tracking dropouts (Problem 9).
+
+    A hand that vanishes for one or two frames in the middle of a sign is a
+    tracking failure, not choreography — it reads as a flicker. Linearly
+    interpolate those blocks from the surrounding frames.
+
+    Leading and trailing dropout runs are deliberately left alone: a hand that
+    is absent from the start (or never returns) belongs to a genuinely
+    one-handed sign, and fabricating one would invent motion that isn't there.
+    """
+    if frames is None or len(frames) < 3:
+        return frames
+
+    arr = np.asarray(frames, dtype=np.float32).copy()
+    n = len(arr)
+
+    for side, sl in (("left", LEFT_HAND_SLICE), ("right", RIGHT_HAND_SLICE)):
+        present = [hand_present(arr[i], side) for i in range(n)]
+        if not any(present):
+            continue
+
+        i = 0
+        while i < n:
+            if present[i]:
+                i += 1
+                continue
+            gap_start = i
+            while i < n and not present[i]:
+                i += 1
+            gap_end = i  # first present index after the gap
+
+            # Skip leading / trailing runs — no neighbour on one side.
+            if gap_start == 0 or gap_end >= n:
+                continue
+            if (gap_end - gap_start) > max_gap:
+                continue
+
+            before = arr[gap_start - 1][sl]
+            after = arr[gap_end][sl]
+            span = gap_end - gap_start + 1
+            for k in range(gap_start, gap_end):
+                t = (k - gap_start + 1) / span
+                arr[k][sl] = before * (1.0 - t) + after * t
+                present[k] = True
+
+    return arr
+
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # COLOR HELPERS
@@ -766,28 +1033,43 @@ class SignAnimator:
 
         total_movement = left_movement + right_movement
 
-        if total_movement < 0.01:
+        # Presence test: a hand that is simply absent for nearly the whole clip
+        # is idle no matter what the movement figures say. This is the case the
+        # movement ratio alone cannot see — when neither hand moves, total
+        # movement is ~0 and the old early-return left the arm floating.
+        n = len(landmarks)
+        left_absent = sum(1 for f in landmarks if not hand_present(f, "left")) / n
+        right_absent = sum(1 for f in landmarks if not hand_present(f, "right")) / n
+        ABSENT_THRESHOLD = 0.95
+
+        idle_side = None
+
+        if left_absent >= ABSENT_THRESHOLD and right_absent >= ABSENT_THRESHOLD:
+            # Neither hand was ever tracked — nothing to park against.
             return landmarks
-
-        left_ratio = left_movement / total_movement
-        right_ratio = right_movement / total_movement
-
-        logger.info(f"  Hand movement: left={left_ratio:.0%}, right={right_ratio:.0%}")
-
-        # ★ Only stabilize if hand has < 3% of total movement
-        # 0% = truly not signing (hello: right hand)
-        # 6% = holding position as part of sign (in: right hand) — KEEP IT
-        IDLE_THRESHOLD = 0.03
-
-        if left_ratio < IDLE_THRESHOLD:
+        if left_absent >= ABSENT_THRESHOLD:
             idle_side = "left"
-        elif right_ratio < IDLE_THRESHOLD:
+        elif right_absent >= ABSENT_THRESHOLD:
             idle_side = "right"
-        else:
-            logger.info(f"  Both hands active — no stabilization needed")
+        elif total_movement >= 0.01:
+            left_ratio = left_movement / total_movement
+            right_ratio = right_movement / total_movement
+            logger.debug(f"  Hand movement: left={left_ratio:.0%}, right={right_ratio:.0%}")
+
+            # Only stabilize a hand contributing < 3% of total movement.
+            #   0% = truly not signing (hello: right hand)
+            #   6% = holding position as part of the sign (in: right hand) — KEEP IT
+            IDLE_THRESHOLD = 0.03
+            if left_ratio < IDLE_THRESHOLD:
+                idle_side = "left"
+            elif right_ratio < IDLE_THRESHOLD:
+                idle_side = "right"
+
+        if idle_side is None:
+            logger.debug("  Both hands active — no stabilization needed")
             return landmarks
 
-        logger.info(f"  Stabilizing idle {idle_side} arm")
+        logger.debug(f"  Stabilizing idle {idle_side} arm")
 
         result = landmarks.copy()
 
@@ -957,60 +1239,77 @@ class SignAnimator:
         return word.lower().strip() in self._load_sfixed_words()
 
 
-    def get_landmarks_for_word(self, word, force_my_data=False):
-        word = word.lower().strip()
+    def _postprocess_clip(self, word, landmarks, source):
+        """
+        Uniform clean-up applied to EVERY clip, whatever its source.
 
+        Previously each branch of get_landmarks_for_word did its own thing:
+        sfix got idle-arm stabilisation and a hand fade-out, permanently-fixed
+        my_data got both, and plain WLASL words — 216 of them, the bulk of the
+        vocabulary — got nothing. That is why a third of the vocabulary signs
+        with a stiff floating arm and why short tracking dropouts flicker.
+        """
+        if landmarks is None or len(landmarks) == 0:
+            return None
+
+        arr = np.asarray(landmarks, dtype=np.float32)
+
+        # 1. Repair 1-2 frame hand-tracking dropouts (Problem 9).
+        arr = interpolate_hand_gaps(arr, max_gap=2)
+
+        # 2. Park a genuinely idle arm instead of letting it float (Problem 10).
+        arr = self._stabilize_idle_arm(arr)
+
+        # 3. Hand fade-out only for the curated recordings, which are authored to
+        #    end on a held pose. WLASL clips already end mid-motion and the
+        #    Bézier transition handles their hand hand-off.
+        if source in ("sfix", "fixed"):
+            arr = self._add_hand_fadeout(arr)
+
+        return arr
+
+    def _load_raw_landmarks(self, word, force_my_data=False):
+        """
+        Locate the best available raw clip for a word.
+        Returns (landmarks, source) where source ∈
+        {"sfix","fixed","forced","cached","wlasl","my_data"}; (None, None) if
+        nothing exists.
+        """
         permanently_sfixed = self.is_sfixed(word)
         permanently_fixed = self.is_fixed(word)
         use_my_data = force_my_data or permanently_fixed
 
-        # 1. In-memory cache (skip if forcing reload)
-        if word in self.landmark_cache and not force_my_data:
-            return self.landmark_cache[word]
-
-        # 1.5 ★ SFIXED — Highest priority (Independent Avatar Data)
+        # 1. SFIXED — highest priority (independent hand-authored avatar data)
         if permanently_sfixed:
             sfix_data = self._check_sfix_landmarks(word)
             if sfix_data is not None:
-                sfix_data = self._stabilize_idle_arm(sfix_data)
-                sfix_data = self._add_hand_fadeout(sfix_data)
-                self.landmark_cache[word] = sfix_data
                 logger.info(f"Using SPECIAL SFIX recording for '{word}'")
-                return sfix_data
-            else:
-                logger.warning(f"'{word}' is SFIXED but sfix_data missing! Falling back...")
+                return sfix_data, "sfix"
+            logger.warning(f"'{word}' is SFIXED but sfix_data missing! Falling back...")
 
-        # 2. ★ FIXED or FORCED — use my_data first
+        # 2. FIXED or FORCED — user recordings
         if use_my_data:
             my_data = self._check_my_data_landmarks(word)
             if my_data is not None:
-                # ★ ONLY fixed words get idle arm stabilization
-                if permanently_fixed:
-                    my_data = self._stabilize_idle_arm(my_data)
-                    my_data = self._add_hand_fadeout(my_data)
-                self.landmark_cache[word] = my_data
-                tag = "permanently fixed" if permanently_fixed else "forced"
-                logger.info(f"Using MY recording for '{word}' ({tag})")
-                return my_data
-            else:
-                if permanently_fixed:
-                    logger.warning(f"'{word}' is fixed but my_data missing! "
-                                f"Falling through to WLASL...")
+                source = "fixed" if permanently_fixed else "forced"
+                logger.info(f"Using MY recording for '{word}' ({source})")
+                return my_data, source
+            if permanently_fixed:
+                logger.warning(f"'{word}' is fixed but my_data missing! Falling through to WLASL...")
 
-        # 3. Previously cached landmark .npy files
+        # 3. Pre-extracted landmark .npy files
         cached = self._check_cached_landmarks(word)
         if cached is not None:
-            self.landmark_cache[word] = cached
-            return cached
+            return cached, "cached"
 
-        # 4. Extract from WLASL videos (original dataset)
+        # 4. Extract from a WLASL video (downloading it first if necessary)
         videos = self.word_to_videos.get(word, [])
         if videos:
             vid_info = videos[0]
             video_path = vid_info.get("path")
             frame_start = vid_info.get("start", 1)
             frame_end = vid_info.get("end", -1)
-            
+
             if video_path is None or not video_path.exists():
                 url = vid_info.get("url")
                 video_id = vid_info.get("video_id", "unknown")
@@ -1039,28 +1338,45 @@ class SignAnimator:
                 try:
                     logger.info(f"Extracting WLASL video for '{word}'... (this may take a few seconds)")
                     self.extractor.start()
-                    landmarks = self.extractor.process_video(video_path, frame_start=frame_start, frame_end=frame_end)
+                    landmarks = self.extractor.process_video(
+                        video_path, frame_start=frame_start, frame_end=frame_end
+                    )
                     self.extractor.stop()
                     if landmarks is not None:
-                        self.landmark_cache[word] = landmarks
                         save_dir = PROCESSED_DIR / "landmarks" / word
                         save_dir.mkdir(parents=True, exist_ok=True)
                         np.save(save_dir / f"{video_path.stem}.npy", landmarks)
-                        return landmarks
+                        return landmarks, "wlasl"
                 except Exception as e:
                     logger.error(f"Failed to process video: {e}")
 
-        # 5. FALLBACK — my_data (only if not already tried above)
+        # 5. Fall back to user recordings if we haven't already tried them
         if not use_my_data:
             my_data = self._check_my_data_landmarks(word)
             if my_data is not None:
-                # ★ Fallback my_data does NOT get stabilization (not fixed)
-                self.landmark_cache[word] = my_data
                 logger.info(f"Using MY recording for '{word}' (WLASL not available)")
-                return my_data
+                return my_data, "my_data"
 
         logger.warning(f"No data at all for word: {word}")
-        return None
+        return None, None
+
+    def get_landmarks_for_word(self, word, force_my_data=False):
+        word = word.lower().strip()
+
+        # In-memory cache (skip if forcing a reload)
+        if word in self.landmark_cache and not force_my_data:
+            return self.landmark_cache[word]
+
+        raw, source = self._load_raw_landmarks(word, force_my_data=force_my_data)
+        if raw is None:
+            return None
+
+        clip = self._postprocess_clip(word, raw, source)
+        if clip is None:
+            return None
+
+        self.landmark_cache[word] = clip
+        return clip
 
     # ── Coordinate helpers ──
 
@@ -1785,150 +2101,256 @@ class SignAnimator:
     # ANIMATE: SENTENCE
     # ────────────────────────────────────────
 
-    def animate_sentence(self, english_words, arabic_words=None, window_name="Sign Avatar", force_my_data=False, output_path=None, output_frames_dir=None):
-        valid_words = []
-        valid_arabic_words = []
-        valid_landmarks = []
-        self._word_mappings = []  # Track how each word was resolved
-        
-        # Build vocabulary set — only words that can actually render
-        vocab_set = set(self._load_fixed_words())
-        landmarks_dir = PROCESSED_DIR / "landmarks"
-        if landmarks_dir.exists():
-            for d in landmarks_dir.iterdir():
-                if d.is_dir() and any(d.glob("*.npy")):
-                    vocab_set.add(d.name)
-        for w, vids in self.word_to_videos.items():
+    def build_renderable_vocab(self):
+        """
+        Classify every word the system could possibly sign into availability tiers.
+
+        Returns {word: {"tier": "ready"|"fetch", "source": str}}.
+
+          ready — landmarks are on disk right now (pre-extracted .npy, a user
+                  recording in my_data, a curated sfix_data clip, or a local
+                  WLASL video). Plays instantly, cannot fail.
+          fetch — only reachable by downloading a remote clip first. Works, but
+                  the first play is slow and can fail without a network.
+
+        The old inline version of this scan (duplicated in animate_sentence and
+        in the daemon) merged both tiers into one flat set, which is why the UI
+        advertised ~255 words as working when only ~220 truly were. It also
+        omitted the my_data and sfix_data directories entirely.
+        """
+        tiers = {}
+
+        def mark(word, tier, source):
+            word = (word or "").strip().lower()
+            if not word:
+                return
+            # "ready" always wins over "fetch"
+            if word in tiers and tiers[word]["tier"] == "ready":
+                return
+            tiers[word] = {"tier": tier, "source": source}
+
+        # Curated / user-recorded data
+        for word in self._load_fixed_words():
+            mark(word, "ready", "fixed")
+        for word in self._load_sfixed_words():
+            mark(word, "ready", "sfix")
+
+        for sub, source in (("landmarks", "landmarks"),
+                            ("my_data", "my_data"),
+                            ("sfix_data", "sfix_data")):
+            d = PROCESSED_DIR / sub
+            if not d.exists():
+                continue
+            for child in d.iterdir():
+                if child.is_dir() and any(child.glob("*.npy")):
+                    mark(child.name, "ready", source)
+
+        # WLASL index. Every instance is examined, not just the first: a word
+        # whose instance 0 points at a blocked YouTube URL can still have an
+        # aslbricks instance further down the list. Only checking instance 0 hid
+        # ~130 fetchable words, including common ones like "go" and "sleep".
+        for word, vids in self.word_to_videos.items():
+            local_hit = False
+            fetch_hit = False
             for v in vids:
                 p = v.get("path")
                 if p and p.exists():
-                    vocab_set.add(w)
-                elif "aslbricks" in v.get("url", ""):
-                    vocab_set.add(w)
-                break
-        
-        for i, word in enumerate(english_words):
-            # First try exact match
-            landmarks = self.get_landmarks_for_word(word, force_my_data=force_my_data)
-            if landmarks is not None:
-                valid_words.append(word)
-                if arabic_words and i < len(arabic_words):
-                    valid_arabic_words.append(arabic_words[i])
-                else:
-                    valid_arabic_words.append(word)
-                valid_landmarks.append(landmarks)
-                self._word_mappings.append({"original": word, "resolved": word, "type": "exact"})
+                    local_hit = True
+                    break
+                if "aslbricks" in (v.get("url") or ""):
+                    fetch_hit = True
+            if local_hit:
+                mark(word, "ready", "local_video")
+            elif fetch_hit:
+                mark(word, "fetch", "aslbricks")
+
+        return tiers
+
+    def build_timeline(self, resolved_words, arabic_labels=None, force_my_data=False):
+        """
+        Assemble the exact frame sequence that will be played, and report where
+        each word sits inside it.
+
+        Returns (frames, boundaries, skipped):
+          frames     — flat list of 225-float landmark frames, in playback order.
+                       This is the whole animation; nothing else gets added later.
+          boundaries — one entry per rendered word:
+                       {word, arabic, start, holdStart, end}
+                       `start` is where the lead-in transition begins, `holdStart`
+                       where the sign proper begins, `end` is exclusive.
+          skipped    — [{word, reason}] for words that resolved but had no
+                       renderable frames.
+
+        Both render paths (sprite and landmarks) go through here. Previously they
+        each assembled frames their own way: the sprite path counted transition
+        frames into totalFrames while writing them to a separate place, so the
+        manifest promised more frames than the sprite contained — that overrun is
+        the blank/ghost tail. The landmarks path had no filtering at all.
+        Sharing one assembler makes the two modes agree by construction.
+        """
+        frames = []
+        boundaries = []
+        skipped = []
+        prev_clip = None
+
+        for i, word in enumerate(resolved_words):
+            raw = self.get_landmarks_for_word(word, force_my_data=force_my_data)
+            clip = trim_and_repair_frames(raw)
+
+            if not clip:
+                reason = "no_data" if raw is None else "no_valid_frames"
+                logger.warning(f"Word '{word}' produced no renderable frames ({reason})")
+                skipped.append({"word": word, "reason": reason})
+                continue
+
+            span_start = len(frames)
+            if prev_clip is not None:
+                frames.extend(
+                    bezier_interpolate_landmarks(prev_clip, clip, num_steps=TRANSITION_STEPS)
+                )
+            hold_start = len(frames)
+            frames.extend(clip)
+
+            if arabic_labels and i < len(arabic_labels) and arabic_labels[i]:
+                label = arabic_labels[i]
             else:
-                # Smart resolution
-                resolved, mapping_type = resolve_word(word, vocab_set)
+                label = word
+
+            boundaries.append({
+                "word": word,
+                "arabic": label,
+                "start": span_start,
+                "holdStart": hold_start,
+                "end": len(frames),
+            })
+            prev_clip = clip
+
+        return frames, boundaries, skipped
+
+    def frames_to_structured(self, frames):
+        """
+        Convert flat 225-float frames into the {pose,left_hand,right_hand} shape
+        the browser canvas renderer consumes, normalising each frame on the way.
+        """
+        out = []
+        for f in frames:
+            nf = self._normalize_landmarks(np.asarray(f, dtype=np.float32))
+            out.append({
+                "pose": [
+                    {"x": float(nf[j]), "y": float(nf[j + 1]), "z": float(nf[j + 2])}
+                    for j in range(0, 99, 3)
+                ],
+                "left_hand": [
+                    {"x": float(nf[j]), "y": float(nf[j + 1]), "z": float(nf[j + 2])}
+                    for j in range(99, 162, 3)
+                ],
+                "right_hand": [
+                    {"x": float(nf[j]), "y": float(nf[j + 1]), "z": float(nf[j + 2])}
+                    for j in range(162, 225, 3)
+                ],
+            })
+        return out
+
+    def animate_sentence(self, english_words, arabic_words=None, window_name="Sign Avatar",
+                         force_my_data=False, output_path=None, output_frames_dir=None,
+                         pre_resolved=False):
+        """
+        Render a sentence and return its manifest.
+
+        pre_resolved=True means the caller has already mapped every word onto a
+        renderable vocabulary entry, so resolution is skipped here. The daemon
+        does exactly that; resolving twice used to build a second set of mappings
+        that was thrown away, so the word_mappings sent to the browser could
+        disagree with the words actually animated.
+        """
+        self._word_mappings = []
+
+        if pre_resolved:
+            resolved_words = [w.lower().strip() for w in english_words]
+            resolved_arabic = list(arabic_words) if arabic_words else list(resolved_words)
+        else:
+            vocab_set = set(self.build_renderable_vocab().keys())
+            resolved_words = []
+            resolved_arabic = []
+            for i, word in enumerate(english_words):
+                src_arabic = arabic_words[i] if arabic_words and i < len(arabic_words) else word
+                resolved, status, via = resolve_word(word, vocab_set)
+                self._word_mappings.append({
+                    "input": word,
+                    "english": resolved,
+                    "arabic": src_arabic,
+                    "status": status,
+                    "via": via,
+                })
                 if resolved is None:
-                    if mapping_type == "stop":
+                    if status == "stop":
                         logger.info(f"ASL skip: '{word}' (function word)")
-                        self._word_mappings.append({"original": word, "resolved": None, "type": "stop"})
                     else:
                         logger.info(f"No match: '{word}'")
-                        self._word_mappings.append({"original": word, "resolved": None, "type": "unknown"})
-                else:
-                    # Try to get landmarks for the resolved word
-                    resolved_landmarks = self.get_landmarks_for_word(resolved, force_my_data=force_my_data)
-                    if resolved_landmarks is not None:
-                        logger.info(f"Resolved: '{word}' → '{resolved}' ({mapping_type})")
-                        valid_words.append(resolved)
-                        if arabic_words and i < len(arabic_words):
-                            valid_arabic_words.append(arabic_words[i])
-                        else:
-                            valid_arabic_words.append(resolved)
-                        valid_landmarks.append(resolved_landmarks)
-                        self._word_mappings.append({"original": word, "resolved": resolved, "type": mapping_type})
-                    else:
-                        logger.info(f"No data for resolved: '{word}' → '{resolved}'")
-                        self._word_mappings.append({"original": word, "resolved": resolved, "type": "no_data"})
+                    continue
+                if status != "exact":
+                    logger.info(f"Resolved: '{word}' → '{resolved}' ({status})")
+                resolved_words.append(resolved)
+                resolved_arabic.append(src_arabic)
 
-        if not valid_words:
-            return
+        if not resolved_words:
+            return None
+
+        frames, boundaries, skipped = self.build_timeline(
+            resolved_words, resolved_arabic, force_my_data=force_my_data
+        )
+        if not frames:
+            return None
+
+        valid_words = [b["word"] for b in boundaries]
+        valid_arabic_words = [b["arabic"] for b in boundaries]
+
+        # A word can resolve and still render nothing. Downgrade its mapping so
+        # the UI never claims a word played when no frames exist for it.
+        for s in skipped:
+            for m in self._word_mappings:
+                if m.get("english") == s["word"] and m.get("status") != "no_animation":
+                    m["status"] = "no_animation"
+                    break
 
         print(f"> Animating: {' -> '.join(valid_words)}")
 
-        prev_landmarks = None
-        delay = max(1, int(1000 / self.fps))
-        prev_time = time.time()
-        actual_fps = float(self.fps)
+        manifest = {
+            "fps": self.fps,
+            "totalFrames": len(frames),
+            "words": valid_words,
+            "arabic_words": valid_arabic_words,
+            "word_boundaries": boundaries,
+            "skipped": skipped,
+        }
 
-        writer = None
-        frame_idx = 0
-        if output_frames_dir:
-            import os
-            os.makedirs(output_frames_dir, exist_ok=True)
-        elif output_path:
-            fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-            writer = cv2.VideoWriter(output_path, fourcc, self.fps, (self.width, self.height))
+        def _label_for(frame_index, bidx):
+            """Advance the boundary cursor and describe the current frame."""
+            while bidx < len(boundaries) - 1 and frame_index >= boundaries[bidx]["end"]:
+                bidx += 1
+            b = boundaries[bidx]
+            if frame_index < b["holdStart"]:
+                return bidx, "...", 0.0, False
+            span = max(b["end"] - b["holdStart"], 1)
+            return bidx, b["word"], (frame_index - b["holdStart"] + 1) / span, frame_index == b["holdStart"]
 
-        # ── Collect rendered frames in memory for sprite sheet ──
-        rendered_frames = []
-        
-        # ── Thread pool for async frame I/O ──
-        from concurrent.futures import ThreadPoolExecutor
-        io_pool = ThreadPoolExecutor(max_workers=4)
-        io_futures = []
-        
-        def _encode_and_write(frame_data, path_str):
-            """Encode frame as JPEG and write to disk (runs in thread)."""
-            ok, buf = cv2.imencode('.jpg', frame_data, [cv2.IMWRITE_JPEG_QUALITY, 85])
-            if ok:
-                with open(path_str, 'wb') as f:
-                    f.write(buf.tobytes())
+        # ── Interactive window / video-file playback ──
+        if not output_frames_dir:
+            writer = None
+            if output_path:
+                fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+                writer = cv2.VideoWriter(output_path, fourcc, self.fps, (self.width, self.height))
 
-        for word_idx, (word, landmarks) in enumerate(zip(valid_words, valid_landmarks)):
+            delay = max(1, int(1000 / self.fps))
+            prev_time = time.time()
+            actual_fps = float(self.fps)
+            bidx = 0
 
-            # Clear trails between words
-            self._clear_trails()
+            for fi, f in enumerate(frames):
+                bidx, label, progress, is_word_start = _label_for(fi, bidx)
+                if is_word_start:
+                    self._clear_trails()
 
-            # Bézier transition
-            if prev_landmarks is not None and len(prev_landmarks) >= 1:
-                trans = bezier_interpolate_landmarks(
-                    prev_landmarks, landmarks, num_steps=6
-                )
-                for tf in trans:
-                    now = time.time()
-                    dt = now - prev_time
-                    if dt > 0:
-                        actual_fps = 0.9 * actual_fps + 0.1 / dt
-                    prev_time = now
-
-                    frame = self.render_frame(
-                        tf, word="...",
-                        word_idx=word_idx,
-                        total_words=len(valid_words),
-                        frame_progress=0.0,
-                        sentence_words=valid_words,
-                        actual_fps=actual_fps,
-                    )
-                    if output_frames_dir:
-                        io_futures.append(io_pool.submit(
-                            _encode_and_write, frame.copy(),
-                            f"{output_frames_dir}/{frame_idx:04d}.jpg"
-                        ))
-                        frame_idx += 1
-                    elif writer:
-                        writer.write(frame)
-                    else:
-                        cv2.imshow(window_name, frame)
-                        if cv2.waitKey(delay) & 0xFF == ord('q'):
-                            return
-
-            # Filter out padding frames (all zeros)
-            valid_frames = []
-            for frame_data in landmarks:
-                # Check if shoulders exist
-                if np.abs(frame_data[:99].reshape(33, 3)[11:13, :2]).sum() > 0.01:
-                    valid_frames.append(frame_data)
-            
-            if not valid_frames:
-                logger.warning(f"Word '{word}' has no valid body landmarks. Skipping visualization.")
-                continue
-
-            # Play word
-            for i in range(len(valid_frames)):
                 now = time.time()
                 dt = now - prev_time
                 if dt > 0:
@@ -1936,61 +2358,66 @@ class SignAnimator:
                 prev_time = now
 
                 frame = self.render_frame(
-                    valid_frames[i],
-                    word=word,
-                    word_idx=word_idx,
-                    total_words=len(valid_words),
-                    frame_progress=(i + 1) / len(valid_frames),
-                    sentence_words=valid_words,
+                    f, word=label, word_idx=bidx, total_words=len(boundaries),
+                    frame_progress=progress, sentence_words=valid_words,
                     actual_fps=actual_fps,
                 )
-                if output_frames_dir:
-                    rendered_frames.append(frame.copy())
-                    frame_idx += 1
-                elif writer:
+                if writer:
                     writer.write(frame)
                 else:
                     cv2.imshow(window_name, frame)
                     if cv2.waitKey(delay) & 0xFF == ord('q'):
-                        return
+                        break
 
-            prev_landmarks = valid_frames
-            if not output_frames_dir and not writer:
-                time.sleep(0.05)
-
-        if output_frames_dir:
-            # Build sprite sheet directly from in-memory frames (no re-read from disk)
-            sprite_cols = 6
-            if rendered_frames:
-                fh, fw = rendered_frames[0].shape[:2]
-                n = len(rendered_frames)
-                sprite_rows = (n + sprite_cols - 1) // sprite_cols
-                sprite = np.zeros((fh * sprite_rows, fw * sprite_cols, 3), dtype=np.uint8)
-                for si, sf in enumerate(rendered_frames):
-                    r, c = divmod(si, sprite_cols)
-                    sprite[r*fh:(r+1)*fh, c*fw:(c+1)*fw] = sf
-                sprite_path = f"{output_frames_dir}/sprite.jpg"
-                cv2.imwrite(sprite_path, sprite, [cv2.IMWRITE_JPEG_QUALITY, 80])
-            else:
-                fw, fh = self.width, self.height
-            
-            # Write manifest with sprite info
-            manifest = {
-                "fps": self.fps,
-                "totalFrames": frame_idx,
-                "words": valid_words,
-                "arabic_words": valid_arabic_words,
-                "frameWidth": fw if rendered_frames else self.width,
-                "frameHeight": fh if rendered_frames else self.height,
-                "spriteCols": sprite_cols,
-            }
-            with open(f"{output_frames_dir}/manifest.json", "w", encoding="utf-8") as mf:
-                json.dump(manifest, mf, ensure_ascii=False)
-            print(f"  Saved {frame_idx} frames + sprite to {output_frames_dir}")
-        elif writer:
-            writer.release()
-        else:
+            if writer:
+                writer.release()
+                return manifest
             cv2.waitKey(800)
+            return manifest
+
+        # ── Sprite-sheet output ──
+        # Every frame in `frames` becomes exactly one sprite cell, so
+        # totalFrames and the cell count cannot drift apart. The old code wrote
+        # transition frames to disk as loose JPEGs while only word frames reached
+        # the sprite, yet counted both — the browser then played past the end of
+        # the grid, which is the blank tail. Those loose JPEGs are gone: only the
+        # sparse transition indices were ever written, so nothing could replay
+        # from them anyway.
+        import os
+        os.makedirs(output_frames_dir, exist_ok=True)
+
+        rendered = []
+        bidx = 0
+        for fi, f in enumerate(frames):
+            bidx, label, progress, is_word_start = _label_for(fi, bidx)
+            if is_word_start:
+                self._clear_trails()
+            rendered.append(self.render_frame(
+                f, word=label, word_idx=bidx, total_words=len(boundaries),
+                frame_progress=progress, sentence_words=valid_words,
+                actual_fps=float(self.fps),
+            ))
+
+        sprite_cols = 6
+        fh, fw = rendered[0].shape[:2]
+        n = len(rendered)
+        sprite_rows = (n + sprite_cols - 1) // sprite_cols
+        sprite = np.zeros((fh * sprite_rows, fw * sprite_cols, 3), dtype=np.uint8)
+        for si, sf in enumerate(rendered):
+            r, c = divmod(si, sprite_cols)
+            sprite[r * fh:(r + 1) * fh, c * fw:(c + 1) * fw] = sf
+        cv2.imwrite(f"{output_frames_dir}/sprite.jpg", sprite, [cv2.IMWRITE_JPEG_QUALITY, 80])
+
+        manifest.update({
+            "frameWidth": fw,
+            "frameHeight": fh,
+            "spriteCols": sprite_cols,
+            "spriteRows": sprite_rows,
+        })
+        with open(f"{output_frames_dir}/manifest.json", "w", encoding="utf-8") as mf:
+            json.dump(manifest, mf, ensure_ascii=False)
+        print(f"  Saved {n} frames + sprite to {output_frames_dir}")
+        return manifest
 
     # ────────────────────────────────────────
     # ARABIC PIPELINE
@@ -2318,29 +2745,31 @@ if __name__ == "__main__":
         import json
         from arabic_to_sign.arabic_processor import ArabicProcessor
         
-        print(json.dumps({"status": "ready", "message": "SignAnimator daemon started"}))
-        sys.stdout.flush()
-        
+        # Construct everything BEFORE announcing readiness. The old order printed
+        # "ready" first, so Node could queue a request while MediaPipe and the
+        # Arabic dictionary were still loading — those requests died on a
+        # half-initialised animator.
         animator = SignAnimator()
         processor = ArabicProcessor()
-        
-        # ── Build renderable vocab set ONCE at startup ──
-        renderable_vocab = set(animator._load_fixed_words())
-        _landmarks_dir = PROCESSED_DIR / "landmarks"
-        if _landmarks_dir.exists():
-            for _d in _landmarks_dir.iterdir():
-                if _d.is_dir() and any(_d.glob("*.npy")):
-                    renderable_vocab.add(_d.name)
-        for _w, _vids in animator.word_to_videos.items():
-            for _v in _vids:
-                _p = _v.get("path")
-                if _p and _p.exists():
-                    renderable_vocab.add(_w)
-                elif "aslbricks" in _v.get("url", ""):
-                    renderable_vocab.add(_w)
-                break
-        logger.info(f"Renderable vocabulary: {len(renderable_vocab)} words")
-        
+
+        # Renderable vocabulary, built once. `tier` is "ready" when landmarks are
+        # already on disk and "fetch" when the word needs a network download.
+        vocab_tiers = animator.build_renderable_vocab()
+        renderable_vocab = set(vocab_tiers.keys())
+        _ready_count = sum(1 for v in vocab_tiers.values() if v["tier"] == "ready")
+        logger.info(
+            f"Renderable vocabulary: {len(renderable_vocab)} words "
+            f"({_ready_count} ready, {len(renderable_vocab) - _ready_count} need fetch)"
+        )
+
+        print(json.dumps({
+            "status": "ready",
+            "message": "SignAnimator daemon started",
+            "vocabCount": len(renderable_vocab),
+            "readyCount": _ready_count,
+        }))
+        sys.stdout.flush()
+
         while True:
             try:
                 raw_line = sys.stdin.buffer.readline()
@@ -2355,109 +2784,197 @@ if __name__ == "__main__":
                 continue
             try:
                 req = json.loads(line)
+
+                # ── Control commands ──
+                command = req.get("command")
+                if command == "vocab":
+                    print(json.dumps({
+                        "status": "ok",
+                        "command": "vocab",
+                        "count": len(vocab_tiers),
+                        "words": [
+                            {"word": w, "tier": v["tier"], "source": v["source"]}
+                            for w, v in sorted(vocab_tiers.items())
+                        ],
+                    }))
+                    sys.stdout.flush()
+                    continue
+                if command == "ping":
+                    print(json.dumps({"status": "ok", "command": "ping"}))
+                    sys.stdout.flush()
+                    continue
+
                 sentence = req.get("sentence", "")
                 words = req.get("words", [])
                 output_frames_dir = req.get("output_frames_dir")
-                
+
                 english_words = []
                 arabic_words = []
-                
+                unrecognized = []
+
                 if sentence:
-                    # Process Arabic sentence
                     result = processor.process(sentence)
-                    english_words = result["sign_words"]
-                    # Get the original Arabic words for the ones we matched
-                    for mapped in result["words"]:
-                        if mapped["found"]:
-                            arabic_words.append(mapped["arabic"])
+                    # Arabic words the processor could not map to any gloss. They
+                    # never reach resolve_word, so they would otherwise vanish
+                    # from word_mappings and the UI could only say "failed".
+                    unrecognized = list(result.get("unknown_words") or [])
+                    # sign_pairs keeps each English token attached to the Arabic
+                    # word it came from. Without it, one Arabic word expanding to
+                    # two English words silently shifted every later caption by
+                    # one — the misalignment behind the wrong-word-highlighted bug.
+                    pairs = result.get("sign_pairs")
+                    if pairs:
+                        english_words = [p["english"] for p in pairs]
+                        arabic_words = [p["arabic"] for p in pairs]
+                    else:
+                        english_words = result["sign_words"]
+                        arabic_words = list(english_words)
                 elif words:
                     english_words = words
-                    arabic_words = words
-                
+                    arabic_words = list(words)
+
                 if english_words:
-                    # ── Smart word resolution (using pre-built vocab) ──
-                    vocab_set = renderable_vocab
-                    
+                    # ── Split run-together tokens ("hihowru" → hi / how / ru) ──
+                    triples = expand_tokens(english_words, renderable_vocab)
+                    expanded_english = []
+                    expanded_arabic = []
+                    src_index = {}
+                    for tok, src, _via in triples:
+                        expanded_english.append(tok)
+                        # Every piece of a split token inherits the Arabic label
+                        # of the token it came from.
+                        i = src_index.get(src)
+                        if i is None:
+                            i = next(
+                                (k for k, w in enumerate(english_words)
+                                 if w.lower().strip() == src and k not in src_index.values()),
+                                None,
+                            )
+                            if i is not None:
+                                src_index[src] = i
+                        expanded_arabic.append(
+                            arabic_words[i] if i is not None and i < len(arabic_words) else src
+                        )
+
+                    # ── Resolve onto the renderable vocabulary ──
                     resolved_words = []
                     resolved_arabic = []
                     word_mappings = []
-                    
-                    for idx, word in enumerate(english_words):
-                        resolved, mapping_type = resolve_word(word, vocab_set)
-                        if resolved is not None:
-                            resolved_words.append(resolved)
-                            if arabic_words and idx < len(arabic_words):
-                                resolved_arabic.append(arabic_words[idx])
-                            else:
-                                resolved_arabic.append(resolved)
-                            word_mappings.append({"original": word, "resolved": resolved, "type": mapping_type})
-                        else:
-                            word_mappings.append({"original": word, "resolved": None, "type": mapping_type})
-                    
+
+                    for idx, word in enumerate(expanded_english):
+                        resolved, status, via = resolve_word(word, renderable_vocab)
+                        src_arabic = expanded_arabic[idx] if idx < len(expanded_arabic) else word
+                        word_mappings.append({
+                            "input": word,
+                            "english": resolved,
+                            "arabic": src_arabic,
+                            "status": status,
+                            "via": via,
+                        })
+                        if resolved is None:
+                            continue
+                        resolved_words.append(resolved)
+                        resolved_arabic.append(src_arabic)
+
                     if not resolved_words:
-                        print(json.dumps({"status": "error", "message": "No signable words found", "word_mappings": word_mappings}))
+                        print(json.dumps({
+                            "status": "error",
+                            "message": "No signable words found",
+                            "word_mappings": word_mappings,
+                        }))
                         sys.stdout.flush()
                         continue
-                    
-                    english_words = resolved_words
-                    arabic_words = resolved_arabic
-                    
+
                     if req.get("mode") == "landmarks":
-                        all_structured_frames = []
-                        prev_raw_frames = None
-                        
-                        for i, word in enumerate(english_words):
-                            frames_raw = animator.get_landmarks_for_word(word)
-                            if frames_raw is None or len(frames_raw) == 0:
-                                continue
-                            
-                            if i > 0 and prev_raw_frames is not None:
-                                interpolated = bezier_interpolate_landmarks(prev_raw_frames, frames_raw, num_steps=6)
-                                for f in interpolated:
-                                    norm_f = animator._normalize_landmarks(f)
-                                    struct_f = {
-                                        "pose": [{"x": float(norm_f[j]), "y": float(norm_f[j+1]), "z": float(norm_f[j+2])} for j in range(0, 33*3, 3)],
-                                        "left_hand": [{"x": float(norm_f[j]), "y": float(norm_f[j+1]), "z": float(norm_f[j+2])} for j in range(33*3, 33*3 + 21*3, 3)],
-                                        "right_hand": [{"x": float(norm_f[j]), "y": float(norm_f[j+1]), "z": float(norm_f[j+2])} for j in range(33*3 + 21*3, 33*3 + 21*3 + 21*3, 3)],
-                                    }
-                                    all_structured_frames.append(struct_f)
-                            
-                            prev_raw_frames = frames_raw
-                            
-                            for f in frames_raw:
-                                norm_f = animator._normalize_landmarks(f)
-                                struct_f = {
-                                    "pose": [{"x": float(norm_f[j]), "y": float(norm_f[j+1]), "z": float(norm_f[j+2])} for j in range(0, 33*3, 3)],
-                                    "left_hand": [{"x": float(norm_f[j]), "y": float(norm_f[j+1]), "z": float(norm_f[j+2])} for j in range(33*3, 33*3 + 21*3, 3)],
-                                    "right_hand": [{"x": float(norm_f[j]), "y": float(norm_f[j+1]), "z": float(norm_f[j+2])} for j in range(33*3 + 21*3, 33*3 + 21*3 + 21*3, 3)],
-                                }
-                                all_structured_frames.append(struct_f)
-                                
+                        # Same timeline builder the sprite path uses, so the two
+                        # modes can never disagree about frame counts or where a
+                        # word starts.
+                        frames, boundaries, skipped = animator.build_timeline(
+                            resolved_words, resolved_arabic
+                        )
+                        for s in skipped:
+                            for m in word_mappings:
+                                if m.get("english") == s["word"] and m.get("status") != "no_animation":
+                                    m["status"] = "no_animation"
+                                    break
+
+                        if not frames:
+                            print(json.dumps({
+                                "status": "error",
+                                "message": "No renderable frames",
+                                "word_mappings": word_mappings,
+                            }))
+                            sys.stdout.flush()
+                            continue
+
                         print(json.dumps({
                             "status": "ok",
                             "mode": "landmarks",
                             "fps": animator.fps,
-                            "words": english_words,
-                            "arabic_words": arabic_words,
-                            "frames": all_structured_frames,
-                            "word_mappings": word_mappings
+                            "totalFrames": len(frames),
+                            "words": [b["word"] for b in boundaries],
+                            "arabic_words": [b["arabic"] for b in boundaries],
+                            "word_boundaries": boundaries,
+                            "skipped": skipped,
+                            "frames": animator.frames_to_structured(frames),
+                            "word_mappings": word_mappings,
                         }))
                         sys.stdout.flush()
                     else:
-                        animator.animate_sentence(english_words, arabic_words=arabic_words, output_frames_dir=output_frames_dir)
-                        # Check manifest
-                        frames_saved = 0
-                        manifest_fps = 30
-                        if output_frames_dir and (Path(output_frames_dir) / "manifest.json").exists():
-                            with open(Path(output_frames_dir) / "manifest.json", "r", encoding="utf-8") as f:
-                                man = json.load(f)
-                                frames_saved = man.get("totalFrames", 0)
-                                manifest_fps = man.get("fps", 30)
-                        
-                        print(json.dumps({"status": "ok", "totalFrames": frames_saved, "fps": manifest_fps, "word_mappings": word_mappings}))
+                        manifest = animator.animate_sentence(
+                            resolved_words,
+                            arabic_words=resolved_arabic,
+                            output_frames_dir=output_frames_dir,
+                            pre_resolved=True,
+                        )
+                        if not manifest:
+                            print(json.dumps({
+                                "status": "error",
+                                "message": "No renderable frames",
+                                "word_mappings": word_mappings,
+                            }))
+                            sys.stdout.flush()
+                            continue
+
+                        for s in manifest.get("skipped", []):
+                            for m in word_mappings:
+                                if m.get("english") == s["word"] and m.get("status") != "no_animation":
+                                    m["status"] = "no_animation"
+                                    break
+
+                        print(json.dumps({
+                            "status": "ok",
+                            "mode": "sprite",
+                            "totalFrames": manifest["totalFrames"],
+                            "fps": manifest["fps"],
+                            "words": manifest["words"],
+                            "arabic_words": manifest["arabic_words"],
+                            "word_boundaries": manifest["word_boundaries"],
+                            "skipped": manifest["skipped"],
+                            "word_mappings": word_mappings,
+                        }))
                         sys.stdout.flush()
                 else:
-                    print(json.dumps({"status": "error", "message": "No words provided"}))
+                    # Nothing mapped at all. Name the words rather than reporting
+                    # a bare failure, so the browser can list what it did not
+                    # understand instead of blaming the whole sentence.
+                    print(json.dumps({
+                        "status": "error",
+                        "message": (
+                            "No signable words found" if unrecognized
+                            else "No words provided"
+                        ),
+                        "word_mappings": [
+                            {
+                                "input": w,
+                                "english": None,
+                                "arabic": w,
+                                "status": "unknown",
+                                "via": None,
+                            }
+                            for w in unrecognized
+                        ],
+                    }))
             except Exception as e:
                 import traceback
                 print(json.dumps({"status": "error", "message": str(e), "traceback": traceback.format_exc()}))

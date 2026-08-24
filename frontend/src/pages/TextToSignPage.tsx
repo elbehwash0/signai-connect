@@ -1,12 +1,15 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import UserAvatar from '../components/UserAvatar';
 import api from '../api';
+import {
+    drawSkeleton, drawStage, fitBox, labelAtFrame, loadImage,
+    type LandmarkSet, type WordBoundary, type WordMapping,
+} from '../lib/skeleton';
+import { requestSign, fetchAvailableWords, absoluteSignUrl, type SignResponse } from '../lib/signApi';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 interface Conversation { id: string; text: string; timestamp: string; }
-interface Landmark     { x: number; y: number; z: number; }
-interface LandmarkSet  { pose: Landmark[]; left_hand: Landmark[]; right_hand: Landmark[]; }
 
 const AVATARS = [
     'https://lh3.googleusercontent.com/aida-public/AB6AXuBoXDMm72I6ntFIbVa0DYJIhCQ2NF9ibFGOzLMpslL_IgreS77UypFHqMAzWi4gtrN6Jf8ALhBSgyWW19SPhPvanoCN2ZGDd9h5eILJpLgaos-lHbHXs-B-zjPt0LFzOxub7rwa9RGLcSaJBlSmjUXFjCfKIncPXg46coA5gvRLUTRKb4b3RTyUpP_zx_kh7abxCB_D57IEAwx55qnvRZcDFtw_DRfF5QKzw15RTEOC0hs4StG1ASvHRGavVj0J6RXIEvJlATpiBu0',
@@ -14,137 +17,12 @@ const AVATARS = [
     'https://lh3.googleusercontent.com/aida-public/AB6AXuCGvicH-I6HUQskwcVtjYBUiQG9qGTlSIwxxXMQRSvsPePzX5a4GJSIVEGoKuC_0nXeCTrxluEDITHMxBkoIgqcG3hWGcX8yTkc-qu1w8hNbGjzgNaX0HazvTrdiWarMGWnZ19nRGdqDLaKw_XP2JCwuu5QaQ4Lw46Hl-8bmTJAU874jOAyjlO6gRqeHWZW71y8tuqZqzzO7Z_hx8bTAybkRKmsxG1dXMBxts8ZMfVMVs1MuqL2Tf8hyOOB2sqyEcno4xBiBJWUmfg',
 ];
 
-// ─── Skeleton topology ─────────────────────────────────────────────────────────
-const HAND_CONNECTIONS = [
-    [0,1],[1,2],[2,3],[3,4],
-    [0,5],[5,6],[6,7],[7,8],
-    [0,9],[9,10],[10,11],[11,12],
-    [0,13],[13,14],[14,15],[15,16],
-    [0,17],[17,18],[18,19],[19,20],
-    [5,9],[9,13],[13,17],
-];
-const POSE_CONNECTIONS = [
-    [11,12],[11,13],[13,15],[12,14],[14,16],
-    [11,23],[12,24],[23,24],[23,25],[24,26],[25,27],[26,28],
-];
-
-// ─── Draw skeleton on canvas ───────────────────────────────────────────────────
-function drawSkeleton(ctx: CanvasRenderingContext2D, w: number, h: number, lm: LandmarkSet) {
-    ctx.clearRect(0, 0, w, h);
-    if (!lm) return;
-
-    const px = (x: number) => x * w;
-    const py = (y: number) => y * h;
-
-    // Background body silhouette hint
-    if (lm.pose?.length >= 28) {
-        const s = lm.pose;
-        ctx.save();
-        ctx.globalAlpha = 0.07;
-        ctx.fillStyle = '#60a5fa';
-        ctx.beginPath();
-        if (s[11] && s[12] && s[23] && s[24]) {
-            ctx.moveTo(px(s[11].x), py(s[11].y));
-            ctx.lineTo(px(s[12].x), py(s[12].y));
-            ctx.lineTo(px(s[24].x), py(s[24].y));
-            ctx.lineTo(px(s[23].x), py(s[23].y));
-            ctx.closePath();
-            ctx.fill();
-        }
-        ctx.restore();
-    }
-
-    // Pose bones
-    if (lm.pose?.length) {
-        POSE_CONNECTIONS.forEach(([a, b]) => {
-            const la = lm.pose[a]; const lb = lm.pose[b];
-            if (!la || !lb) return;
-            const grad = ctx.createLinearGradient(px(la.x), py(la.y), px(lb.x), py(lb.y));
-            grad.addColorStop(0, 'rgba(99,102,241,0.8)');
-            grad.addColorStop(1, 'rgba(139,92,246,0.8)');
-            ctx.strokeStyle = grad;
-            ctx.lineWidth = 3;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(px(la.x), py(la.y));
-            ctx.lineTo(px(lb.x), py(lb.y));
-            ctx.stroke();
-        });
-        lm.pose.forEach(p => {
-            if (!p) return;
-            ctx.beginPath();
-            ctx.arc(px(p.x), py(p.y), 5, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(167,139,250,0.95)';
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(255,255,255,0.3)';
-            ctx.lineWidth = 1;
-            ctx.stroke();
-        });
-    }
-
-    // Left hand (cyan/teal)
-    if (lm.left_hand?.length) {
-        HAND_CONNECTIONS.forEach(([a, b]) => {
-            const la = lm.left_hand[a]; const lb = lm.left_hand[b];
-            if (!la || !lb) return;
-            ctx.strokeStyle = 'rgba(34,211,238,0.85)';
-            ctx.lineWidth = 2.5;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(px(la.x), py(la.y));
-            ctx.lineTo(px(lb.x), py(lb.y));
-            ctx.stroke();
-        });
-        lm.left_hand.forEach((p, i) => {
-            const isFingerTip = [4,8,12,16,20].includes(i);
-            ctx.beginPath();
-            ctx.arc(px(p.x), py(p.y), isFingerTip ? 5.5 : 3.5, 0, Math.PI * 2);
-            ctx.fillStyle = isFingerTip ? 'rgba(103,232,249,1)' : 'rgba(34,211,238,0.9)';
-            ctx.fill();
-        });
-    }
-
-    // Right hand (orange/amber)
-    if (lm.right_hand?.length) {
-        HAND_CONNECTIONS.forEach(([a, b]) => {
-            const la = lm.right_hand[a]; const lb = lm.right_hand[b];
-            if (!la || !lb) return;
-            ctx.strokeStyle = 'rgba(251,146,60,0.85)';
-            ctx.lineWidth = 2.5;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(px(la.x), py(la.y));
-            ctx.lineTo(px(lb.x), py(lb.y));
-            ctx.stroke();
-        });
-        lm.right_hand.forEach((p, i) => {
-            const isFingerTip = [4,8,12,16,20].includes(i);
-            ctx.beginPath();
-            ctx.arc(px(p.x), py(p.y), isFingerTip ? 5.5 : 3.5, 0, Math.PI * 2);
-            ctx.fillStyle = isFingerTip ? 'rgba(253,186,116,1)' : 'rgba(251,146,60,0.9)';
-            ctx.fill();
-        });
-    }
-}
+// Skeleton topology and drawSkeleton now live in ../lib/skeleton so this page and
+// the dictionary render identically.
 
 // ─── Draw an idle resting pose (matching sign_animator_v2 style) ──────────────
 function drawIdlePose(ctx: CanvasRenderingContext2D, w: number, h: number, t: number) {
-    // Dark gradient background matching v2's bg_top -> bg_bottom
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#0B0F14');
-    grad.addColorStop(1, '#111827');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
-    // Subtle grid (v2 style)
-    ctx.strokeStyle = 'rgba(25,35,45,0.5)';
-    ctx.lineWidth = 0.5;
-    for (let y = 0; y < h; y += 40) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-    }
-    for (let x = 0; x < w; x += 40) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
-    }
+    drawStage(ctx, w, h);
 
     // Radial spotlight behind avatar
     const spotGrad = ctx.createRadialGradient(w/2, h*0.38, 0, w/2, h*0.38, w*0.32);
@@ -291,6 +169,70 @@ function drawIdlePose(ctx: CanvasRenderingContext2D, w: number, h: number, t: nu
     }
 }
 
+// ─── Playback ──────────────────────────────────────────────────────────────────
+type FrameDrawer = (ctx: CanvasRenderingContext2D, cw: number, ch: number, i: number) => void;
+
+/**
+ * Build a per-frame draw function for whichever payload the server returned.
+ *
+ * There used to be two near-identical playback loops here, one per payload shape,
+ * each with its own frame counter and its own end condition. Only the shape of a
+ * single frame actually differs, so that is all this decides.
+ */
+async function buildDrawer(data: SignResponse): Promise<FrameDrawer | null> {
+    // Landmarks — the fast path. Raw joint positions, drawn client-side.
+    if (data.frames && data.frames.length > 0) {
+        const frames = data.frames;
+        return (ctx, cw, ch, i) => {
+            const lm = frames[i];
+            if (!lm) return;
+            drawStage(ctx, cw, ch);
+            drawSkeleton(ctx, cw, ch, lm);
+        };
+    }
+
+    // Sprite sheet — every frame packed into one JPEG grid by Python/OpenCV.
+    if (data.spriteUrl) {
+        const sprite = await loadImage(absoluteSignUrl(data.spriteUrl)!);
+        const fw = data.frameWidth || 800;
+        const fh = data.frameHeight || 600;
+        const cols = data.spriteCols || 6;
+        return (ctx, cw, ch, i) => {
+            const box = fitBox(cw, ch, fw, fh);
+            ctx.clearRect(0, 0, cw, ch);
+            ctx.drawImage(
+                sprite,
+                (i % cols) * fw, Math.floor(i / cols) * fh, fw, fh,
+                box.x, box.y, box.w, box.h,
+            );
+        };
+    }
+
+    // Loose per-frame JPEGs — no longer produced, but old cached sessions have them.
+    if (data.totalFrames > 0 && data.frameBaseUrl) {
+        const base = absoluteSignUrl(data.frameBaseUrl)!;
+        const images = await Promise.all(
+            Array.from({ length: data.totalFrames }, (_, i) =>
+                loadImage(`${base}${String(i).padStart(4, '0')}.jpg`)),
+        );
+        return (ctx, cw, ch, i) => {
+            const img = images[i];
+            if (!img || !img.complete || !img.naturalWidth) return;
+            const box = fitBox(cw, ch, img.naturalWidth, img.naturalHeight);
+            ctx.clearRect(0, 0, cw, ch);
+            ctx.drawImage(img, box.x, box.y, box.w, box.h);
+        };
+    }
+
+    return null;
+}
+
+/** Input words with no sign behind them, for the "not signed" notice. */
+function unsignedWords(mappings: WordMapping[]) {
+    return mappings.filter(m => !m.english && m.status !== 'stop')
+        .concat(mappings.filter(m => m.status === 'no_animation'));
+}
+
 // ─── Component ─────────────────────────────────────────────────────────────────
 export default function TextToSignPage() {
     const navigate = useNavigate();
@@ -310,7 +252,12 @@ export default function TextToSignPage() {
     const [animArabicWords, setAnimArabicWords] = useState<string[]>([]);
     const [animEnglishWords, setAnimEnglishWords] = useState<string[]>([]);
     const [animTotal,    setAnimTotal]    = useState(0);
-    const [animVideoUrl, setAnimVideoUrl] = useState<string | null>(null);
+    // The frame->word map the server sends. The caption used to be guessed by
+    // dividing the elapsed frames by the word count, which only lines up if every
+    // sign is the same length. None of them are.
+    const [animBoundaries, setAnimBoundaries] = useState<WordBoundary[]>([]);
+    // What happened to each word the user typed, including the ones with no sign.
+    const [animMappings, setAnimMappings] = useState<WordMapping[]>([]);
     const framePlayRef = useRef<{ images?: HTMLImageElement[]; frames?: LandmarkSet[]; fps: number; playing: boolean } | null>(null);
     const [availWords,  setAvailWords]  = useState<string[]>([]);
     const [statusMsg,   setStatusMsg]   = useState('');
@@ -387,227 +334,129 @@ export default function TextToSignPage() {
     }, [animState]);
 
     // ── Fetch available words on mount ──────────────────────────────────────────
+    // tier=ready only: these are the suggestion chips, so every one of them must
+    // play immediately. The download tier belongs in the dictionary, badged.
     useEffect(() => {
-        fetch('http://localhost:3001/api/available-words')
-            .then(res => res.json())
+        const ac = new AbortController();
+        fetchAvailableWords({ readyOnly: true, signal: ac.signal })
             .then(data => {
                 if (data.status === 'ok') setAvailWords(data.words);
+                else if (data.message) setStatusMsg(data.message);
             })
-            .catch(err => console.error('Failed to fetch available words', err));
+            .catch(err => {
+                if (err.name !== 'AbortError') console.error('Failed to fetch available words', err);
+            });
 
         return () => {
+            ac.abort();
             if (recognitionRef.current) recognitionRef.current.stop();
         };
     }, []);
 
     // ── Send sentence to API ───────────────────────────────────────────────────
     const animateText = async (text: string) => {
-        if (!text.trim()) return;
+        const sentence = text.trim();
+        if (!sentence) return;
 
         // Save to history
         const newConv: Conversation = {
             id: Date.now().toString(),
-            text: text.trim(),
+            text: sentence,
             timestamp: new Date().toISOString(),
         };
         setConversations(prev => [newConv, ...prev]);
 
+        // Stop whatever is still playing. Two live loops both call setAnimFrame, so
+        // the caption flips between the old sentence and the new one.
+        if (framePlayRef.current) framePlayRef.current.playing = false;
+        framePlayRef.current = null;
+
         setAnimState('generating');
-        setAnimWord(text.trim());
+        setAnimWord(sentence);
         setAnimArabicWords([]);
         setAnimEnglishWords([]);
-        setAnimVideoUrl(null);
+        setAnimBoundaries([]);
+        setAnimMappings([]);
         setAnimFrame(0);
         setAnimTotal(0);
 
+        let data: SignResponse;
         try {
-            const res = await fetch('http://localhost:3001/api/text-to-sign', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sentence: text.trim() })
-            });
-            const data = await res.json();
-
-            const isSprite = data.status === 'ok' && !!data.spriteUrl;
-            const isLandmarks = data.status === 'ok' && data.frames && data.frames.length > 0;
-            const isJpeg = data.status === 'ok' && data.totalFrames > 0;
-
-            if (isSprite || isLandmarks || isJpeg) {
-                setAnimWord(text.trim());
-                setAnimArabicWords(data.arabic_words || []);
-                setAnimEnglishWords(data.words || []);
-                
-                const totalFrames = isSprite ? data.totalFrames : (isLandmarks ? data.frames.length : data.totalFrames);
-                setAnimTotal(totalFrames);
-
-                const fps = data.fps || 30;
-
-                if (isSprite) {
-                    const spriteImg = new Image();
-                    spriteImg.crossOrigin = 'anonymous';
-                    await new Promise<void>((resolve) => {
-                        spriteImg.onload = () => resolve();
-                        spriteImg.onerror = () => resolve();
-                        spriteImg.src = `http://localhost:3001${data.spriteUrl}`;
-                    });
-                    
-                    const canvas = canvasRef.current;
-                    if (canvas) {
-                        setAnimState('animating');
-                        const ctx = canvas.getContext('2d');
-                        if (ctx) {
-                            const fw = data.frameWidth || 800;
-                            const fh = data.frameHeight || 600;
-                            const cols = data.spriteCols || 6;
-                            const playState: any = { fps, playing: true };
-                            framePlayRef.current = playState;
-                            let frameIdx = 0;
-                            let lastTime = performance.now();
-                            const interval = 1000 / fps;
-                            
-                            const playLoop = (now: number) => {
-                                if (!playState.playing) return;
-                                const elapsed = now - lastTime;
-                                if (elapsed >= interval) {
-                                    lastTime = now - (elapsed % interval);
-                                    if (frameIdx < totalFrames) {
-                                        const col = frameIdx % cols;
-                                        const row = Math.floor(frameIdx / cols);
-                                        ctx.clearRect(0, 0, canvas.width, canvas.height);
-                                        
-                                        const cw = canvas.width;
-                                        const ch = canvas.height;
-                                        const imgAspect = fw / fh;
-                                        const canvasAspect = cw / ch;
-                                        let drawW: number, drawH: number, drawX: number, drawY: number;
-                                        if (canvasAspect > imgAspect) {
-                                            drawH = ch; drawW = ch * imgAspect;
-                                            drawX = (cw - drawW) / 2; drawY = 0;
-                                        } else {
-                                            drawW = cw; drawH = cw / imgAspect;
-                                            drawX = 0; drawY = (ch - drawH) / 2;
-                                        }
-                                        
-                                        ctx.drawImage(
-                                            spriteImg,
-                                            col * fw, row * fh, fw, fh,
-                                            drawX, drawY, drawW, drawH
-                                        );
-                                        setAnimFrame(frameIdx);
-                                    }
-                                    frameIdx++;
-                                    if (frameIdx >= totalFrames) {
-                                        playState.playing = false;
-                                        framePlayRef.current = null;
-                                        setTimeout(() => setAnimState('idle'), 800);
-                                        return;
-                                    }
-                                }
-                                requestAnimationFrame(playLoop);
-                            };
-                            requestAnimationFrame(playLoop);
-                        }
-                    }
-                } else {
-                    let images: HTMLImageElement[] = [];
-
-                    if (isJpeg && !isLandmarks) {
-                        let loaded = 0;
-                        const baseUrl = `http://localhost:3001${data.frameBaseUrl}`;
-                        await new Promise<void>((resolve) => {
-                            for (let i = 0; i < data.totalFrames; i++) {
-                                const img = new Image();
-                                img.onload = () => { loaded++; if (loaded === data.totalFrames) resolve(); };
-                                img.onerror = () => { loaded++; if (loaded === data.totalFrames) resolve(); };
-                                img.src = `${baseUrl}${String(i).padStart(4, '0')}.jpg`;
-                                images[i] = img;
-                            }
-                        });
-                    }
-
-                    const canvas = canvasRef.current;
-                    if (canvas) {
-                        setAnimState('animating');
-                        const ctx = canvas.getContext('2d');
-                        if (ctx) {
-                            const playState: any = { fps, playing: true };
-                            if (isLandmarks) playState.frames = data.frames;
-                            else playState.images = images;
-                            
-                            framePlayRef.current = playState;
-                            let frameIdx = 0;
-                            const interval = 1000 / fps;
-                            let lastTime = performance.now();
-
-                            const playLoop = (now: number) => {
-                                if (!playState.playing) return;
-                                const elapsed = now - lastTime;
-                                if (elapsed >= interval) {
-                                    lastTime = now - (elapsed % interval);
-                                    const cw = canvas.width;
-                                    const ch = canvas.height;
-
-                                    if (frameIdx < totalFrames) {
-                                        if (playState.frames && playState.frames[frameIdx]) {
-                                            // Draw background
-                                            const bgGrad = ctx.createLinearGradient(0, 0, 0, ch);
-                                            bgGrad.addColorStop(0, '#0B0F14');
-                                            bgGrad.addColorStop(1, '#111827');
-                                            ctx.fillStyle = bgGrad;
-                                            ctx.fillRect(0, 0, cw, ch);
-                                            
-                                            // Subtle grid
-                                            ctx.strokeStyle = 'rgba(25,35,45,0.5)';
-                                            ctx.lineWidth = 0.5;
-                                            for (let y = 0; y < ch; y += 40) {
-                                                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke();
-                                            }
-                                            for (let x = 0; x < cw; x += 40) {
-                                                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke();
-                                            }
-
-                                            drawSkeleton(ctx, cw, ch, playState.frames[frameIdx]);
-                                        } else if (playState.images && playState.images[frameIdx]?.complete) {
-                                            ctx.clearRect(0, 0, cw, ch);
-                                            const img = playState.images[frameIdx];
-                                            const imgAspect = img.naturalWidth / img.naturalHeight;
-                                            const canvasAspect = cw / ch;
-
-                                            let drawW: number, drawH: number, drawX: number, drawY: number;
-                                            if (canvasAspect > imgAspect) {
-                                                drawH = ch; drawW = ch * imgAspect;
-                                                drawX = (cw - drawW) / 2; drawY = 0;
-                                            } else {
-                                                drawW = cw; drawH = cw / imgAspect;
-                                                drawX = 0; drawY = (ch - drawH) / 2;
-                                            }
-                                            ctx.drawImage(img, drawX, drawY, drawW, drawH);
-                                        }
-                                    }
-                                    setAnimFrame(frameIdx);
-                                    frameIdx++;
-                                    if (frameIdx >= totalFrames) {
-                                        playState.playing = false;
-                                        framePlayRef.current = null;
-                                        setTimeout(() => setAnimState('idle'), 800);
-                                        return;
-                                    }
-                                }
-                                requestAnimationFrame(playLoop);
-                            };
-                            requestAnimationFrame(playLoop);
-                        }
-                    }
-                }
-            } else {
+            // Landmarks mode: the server sends joint positions and the canvas draws
+            // them. Sprite mode makes Python render 800x600 OpenCV frames and pack
+            // them into a JPEG grid first — the same picture, several times slower.
+            data = await requestSign(sentence, { mode: 'landmarks' });
+        } catch (err: any) {
+            const payload: SignResponse | undefined = err?.payload;
+            if (payload) {
+                // The service answered; it just had nothing to sign. Keep the
+                // mappings so the UI can name the words it could not resolve
+                // instead of showing a bare failure.
+                setAnimMappings(payload.word_mappings || []);
                 setAnimState('notfound');
-                setTimeout(() => setAnimState('idle'), 2500);
+                setTimeout(() => setAnimState('idle'), 3000);
+            } else {
+                console.error(err);
+                setStatusMsg('Could not reach the animation service on port 3001.');
+                setAnimState('idle');
             }
-        } catch (err) {
-            console.error(err);
-            setStatusMsg('Failed to connect to API server.');
-            setAnimState('idle');
+            return;
         }
+
+        setAnimMappings(data.word_mappings || []);
+        setAnimArabicWords(data.arabic_words || []);
+        setAnimEnglishWords(data.words || []);
+        setAnimBoundaries(data.word_boundaries || []);
+
+        const drawer = await buildDrawer(data);
+        const canvas = canvasRef.current;
+        const ctx = canvas?.getContext('2d');
+        if (!drawer || !canvas || !ctx) {
+            setAnimState('notfound');
+            setTimeout(() => setAnimState('idle'), 2500);
+            return;
+        }
+
+        // Both counts agree now; if they ever drift again the shorter one is the
+        // safe bound — overrunning it is exactly what drew the blank tail frame.
+        const totalFrames = data.frames
+            ? Math.min(data.frames.length, data.totalFrames || data.frames.length)
+            : data.totalFrames;
+        setAnimTotal(totalFrames);
+
+        const fps = data.fps || 30;
+        const playState = { fps, playing: true, frames: data.frames };
+        framePlayRef.current = playState;
+        setAnimState('animating');
+
+        const interval = 1000 / fps;
+        let frameIdx = 0;
+        let lastTime = performance.now();
+
+        const playLoop = (now: number) => {
+            if (!playState.playing) return;
+            const elapsed = now - lastTime;
+            if (elapsed >= interval) {
+                lastTime = now - (elapsed % interval);
+
+                // Draw, then advance. The old loops incremented first and ran one
+                // tick past the last frame, leaving the stage on a stale or empty
+                // frame at the end of every sentence.
+                drawer(ctx, canvas.width, canvas.height, frameIdx);
+                setAnimFrame(frameIdx);
+
+                frameIdx++;
+                if (frameIdx >= totalFrames) {
+                    playState.playing = false;
+                    framePlayRef.current = null;
+                    // Hold the closing pose for a beat instead of cutting to idle.
+                    setTimeout(() => setAnimState('idle'), 800);
+                    return;
+                }
+            }
+            requestAnimationFrame(playLoop);
+        };
+        requestAnimationFrame(playLoop);
     };
 
     const handleSend = () => {
@@ -850,27 +699,82 @@ export default function TextToSignPage() {
                             </div>
                         )}
 
-                        {animState === 'animating' && animArabicWords.length > 0 && animTotal > 0 && (
+                        {animState === 'animating' && animBoundaries.length > 0 && (
                             <div className="absolute bottom-6 right-6 z-20 text-right">
                                 {(() => {
-                                    const idx = Math.min(Math.floor((animFrame / animTotal) * animArabicWords.length), animArabicWords.length - 1);
-                                    const arabicWord = animArabicWords[idx] || '';
-                                    const englishWord = animEnglishWords[idx] || '';
+                                    // Read the caption straight off the frame->word map the
+                                    // server sent. The previous version divided the frame
+                                    // index by the word count, which assumes every sign
+                                    // lasts the same number of frames — they range from 30
+                                    // to 38, plus 6 transition frames per gap, so the
+                                    // caption drifted further out of step with every word.
+                                    const label = labelAtFrame(animBoundaries, animFrame);
+                                    if (!label) return null;
                                     return (
                                         <>
-                                            <h2 className="font-display-hero text-4xl font-black text-white">{arabicWord}</h2>
-                                            <p className="font-caption-xs text-xs text-[#555568] uppercase tracking-widest mt-1">{englishWord}</p>
+                                            <h2 className={`font-display-hero text-4xl font-black transition-colors ${label.inTransition ? 'text-white/40' : 'text-white'}`}>
+                                                {label.arabic || label.word}
+                                            </h2>
+                                            <p className="font-caption-xs text-xs text-[#555568] uppercase tracking-widest mt-1">
+                                                {label.word}
+                                                <span className="ml-2 text-[#3d3d4d]">
+                                                    {label.index + 1}/{animBoundaries.length}
+                                                </span>
+                                            </p>
+                                            {/* Progress through the current sign */}
+                                            <div className="mt-2 h-[3px] w-28 ml-auto rounded-full bg-white/10 overflow-hidden">
+                                                <div
+                                                    className="h-full bg-[#6C5CE7] rounded-full"
+                                                    style={{ width: `${Math.round(label.progress * 100)}%` }}
+                                                />
+                                            </div>
                                         </>
                                     );
                                 })()}
                             </div>
                         )}
 
+                        {/* Fallback for a response with no boundaries (an old cached
+                            landmarks.json). Show the whole gloss rather than guessing
+                            which word is on screen. */}
+                        {animState === 'animating' && animBoundaries.length === 0 && animEnglishWords.length > 0 && (
+                            <div className="absolute bottom-6 right-6 z-20 text-right">
+                                <h2 className="font-display-hero text-4xl font-black text-white" dir="auto">
+                                    {animArabicWords.join(' ') || animWord}
+                                </h2>
+                                <p className="font-caption-xs text-xs text-[#555568] uppercase tracking-widest mt-1">
+                                    {animEnglishWords.join(' · ')}
+                                </p>
+                            </div>
+                        )}
+
+                        {/* Words the engine could not sign — reported, not silently dropped. */}
+                        {(animState === 'animating' || animState === 'notfound') && unsignedWords(animMappings).length > 0 && (
+                            <div className="absolute bottom-6 left-6 z-20 max-w-[55%]">
+                                <div className="bg-[#0d0d14]/90 backdrop-blur-sm border border-amber-500/25 rounded-xl px-4 py-2.5">
+                                    <p className="text-[10px] text-amber-400/80 uppercase tracking-widest font-bold">
+                                        Not signed
+                                    </p>
+                                    <p className="text-xs text-[#8888A0] mt-1" dir="auto">
+                                        {unsignedWords(animMappings)
+                                            .map(m => m.arabic || m.input)
+                                            .join('، ')}
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+
                         {animState === 'notfound' && (
                             <div className="absolute bottom-6 left-0 right-0 flex justify-center z-10">
-                                <div className="bg-[#0d0d14]/90 backdrop-blur-sm border border-amber-500/30 rounded-2xl px-8 py-4 text-center shadow-2xl">
-                                    <p className="text-sm text-amber-400 font-medium">Word not in dataset yet</p>
-                                    <p className="text-xs text-[#8888A0] mt-1">Try: {availWords.slice(0, 5).join(', ')}</p>
+                                <div className="bg-[#0d0d14]/90 backdrop-blur-sm border border-amber-500/30 rounded-2xl px-8 py-4 text-center shadow-2xl max-w-md">
+                                    <p className="text-sm text-amber-400 font-medium">
+                                        {unsignedWords(animMappings).length > 0
+                                            ? 'No sign for these words yet'
+                                            : 'Nothing signable in that sentence'}
+                                    </p>
+                                    <p className="text-xs text-[#8888A0] mt-1">
+                                        Try: {availWords.slice(0, 5).join(', ')}
+                                    </p>
                                 </div>
                             </div>
                         )}

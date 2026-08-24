@@ -1,0 +1,3520 @@
+{
+ "generatedAt": "2026-08-24T19:05:34+00:00",
+ "counts": {
+  "ready": 220,
+  "fetch": 163,
+  "total": 383
+ },
+ "words": [
+  {
+   "english": "a",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أ",
+    "ا"
+   ],
+   "gloss": "A"
+  },
+  {
+   "english": "about",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "About"
+  },
+  {
+   "english": "act",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Act"
+  },
+  {
+   "english": "action",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "بتعمل ايه"
+   ],
+   "gloss": "Action"
+  },
+  {
+   "english": "add",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يضيف"
+   ],
+   "gloss": "Add"
+  },
+  {
+   "english": "address",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Address"
+  },
+  {
+   "english": "adjective",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "صفة"
+   ],
+   "gloss": "Adjective"
+  },
+  {
+   "english": "adverb",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Adverb"
+  },
+  {
+   "english": "africa",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أفريقيا",
+    "افريقيا"
+   ],
+   "gloss": "Africa"
+  },
+  {
+   "english": "against",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Against"
+  },
+  {
+   "english": "ago",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Ago"
+  },
+  {
+   "english": "agreement",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "اتفاق"
+   ],
+   "gloss": "Agreement"
+  },
+  {
+   "english": "aid",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Aid"
+  },
+  {
+   "english": "aim",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Aim"
+  },
+  {
+   "english": "all",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "الجميع"
+   ],
+   "gloss": "All"
+  },
+  {
+   "english": "allow",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Allow"
+  },
+  {
+   "english": "almost",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Almost"
+  },
+  {
+   "english": "alone",
+   "tier": "ready",
+   "source": "local_video",
+   "arabic": [],
+   "gloss": "Alone"
+  },
+  {
+   "english": "also",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أيضًا"
+   ],
+   "gloss": "Also"
+  },
+  {
+   "english": "amazing",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "مدهش"
+   ],
+   "gloss": "Amazing"
+  },
+  {
+   "english": "and",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "And"
+  },
+  {
+   "english": "angle",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "زاوية"
+   ],
+   "gloss": "Angle"
+  },
+  {
+   "english": "angry",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "غاضب"
+   ],
+   "gloss": "Angry"
+  },
+  {
+   "english": "animal",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "حيوان"
+   ],
+   "gloss": "Animal"
+  },
+  {
+   "english": "annoy",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ضايق"
+   ],
+   "gloss": "Annoy"
+  },
+  {
+   "english": "answer",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "إجابة",
+    "اجابة"
+   ],
+   "gloss": "Answer"
+  },
+  {
+   "english": "any",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أي"
+   ],
+   "gloss": "Any"
+  },
+  {
+   "english": "apple",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "تفاحة"
+   ],
+   "gloss": "Apple"
+  },
+  {
+   "english": "arm",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "ذراع"
+   ],
+   "gloss": "Arm"
+  },
+  {
+   "english": "at",
+   "tier": "ready",
+   "source": "fixed",
+   "arabic": [
+    "في"
+   ],
+   "gloss": "At"
+  },
+  {
+   "english": "attend",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Attend"
+  },
+  {
+   "english": "attention",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "انتباه"
+   ],
+   "gloss": "Attention"
+  },
+  {
+   "english": "august",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أغسطس",
+    "اغسطس"
+   ],
+   "gloss": "August"
+  },
+  {
+   "english": "away",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Away"
+  },
+  {
+   "english": "baby",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Baby"
+  },
+  {
+   "english": "back",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Back"
+  },
+  {
+   "english": "bad",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "سيء",
+    "وحش"
+   ],
+   "gloss": "Bad"
+  },
+  {
+   "english": "bake",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Bake"
+  },
+  {
+   "english": "ball",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "كرة"
+   ],
+   "gloss": "Ball"
+  },
+  {
+   "english": "bank",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "بنك"
+   ],
+   "gloss": "Bank"
+  },
+  {
+   "english": "basement",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "الطابق السفلي"
+   ],
+   "gloss": "Basement"
+  },
+  {
+   "english": "basketball",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "كرة السلة"
+   ],
+   "gloss": "Basketball"
+  },
+  {
+   "english": "bath",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Bath"
+  },
+  {
+   "english": "bathroom",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "حمام",
+    "الحمام",
+    "تواليت"
+   ],
+   "gloss": "Bathroom"
+  },
+  {
+   "english": "bear",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "دُبٌّ",
+    "دب"
+   ],
+   "gloss": "Bear"
+  },
+  {
+   "english": "bet",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "رهان"
+   ],
+   "gloss": "Bet"
+  },
+  {
+   "english": "big",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "كبير"
+   ],
+   "gloss": "Big"
+  },
+  {
+   "english": "bike",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "دراجة"
+   ],
+   "gloss": "Bike"
+  },
+  {
+   "english": "bird",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "طائر"
+   ],
+   "gloss": "Bird"
+  },
+  {
+   "english": "birth",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "الولادة"
+   ],
+   "gloss": "Birth"
+  },
+  {
+   "english": "black",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أسود",
+    "اسود"
+   ],
+   "gloss": "Black"
+  },
+  {
+   "english": "blue",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أزرق",
+    "ازرق"
+   ],
+   "gloss": "Blue"
+  },
+  {
+   "english": "boat",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "قارب"
+   ],
+   "gloss": "Boat"
+  },
+  {
+   "english": "body",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "جسم"
+   ],
+   "gloss": "Body"
+  },
+  {
+   "english": "book",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "كتاب"
+   ],
+   "gloss": "Book"
+  },
+  {
+   "english": "bored",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Bored"
+  },
+  {
+   "english": "both",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "كلاهما"
+   ],
+   "gloss": "Both"
+  },
+  {
+   "english": "bother",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Bother"
+  },
+  {
+   "english": "bottle",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "زجاجة"
+   ],
+   "gloss": "Bottle"
+  },
+  {
+   "english": "bottom",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "قاع"
+   ],
+   "gloss": "Bottom"
+  },
+  {
+   "english": "box",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "صندوق"
+   ],
+   "gloss": "Box"
+  },
+  {
+   "english": "boy",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "ولد"
+   ],
+   "gloss": "Boy"
+  },
+  {
+   "english": "bring",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Bring"
+  },
+  {
+   "english": "broke",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "كسر"
+   ],
+   "gloss": "Broke"
+  },
+  {
+   "english": "brother",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أخ",
+    "اخ"
+   ],
+   "gloss": "Brother"
+  },
+  {
+   "english": "brown",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "بني"
+   ],
+   "gloss": "Brown"
+  },
+  {
+   "english": "burp",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "تجشؤ"
+   ],
+   "gloss": "Burp"
+  },
+  {
+   "english": "busy",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "مشغول"
+   ],
+   "gloss": "Busy"
+  },
+  {
+   "english": "buy",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "يشتري"
+   ],
+   "gloss": "Buy"
+  },
+  {
+   "english": "bye",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "مع السلامة",
+    "باي",
+    "مع السلامه",
+    "الوداع"
+   ],
+   "gloss": "Bye"
+  },
+  {
+   "english": "cake",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "كعكة"
+   ],
+   "gloss": "Cake"
+  },
+  {
+   "english": "can",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يستطيع"
+   ],
+   "gloss": "Can"
+  },
+  {
+   "english": "candy",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "حلوى"
+   ],
+   "gloss": "Candy"
+  },
+  {
+   "english": "car",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "سيارة"
+   ],
+   "gloss": "Car"
+  },
+  {
+   "english": "cards",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "بطاقات"
+   ],
+   "gloss": "Cards"
+  },
+  {
+   "english": "carrot",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "جزرة"
+   ],
+   "gloss": "Carrot"
+  },
+  {
+   "english": "carry",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يحمل"
+   ],
+   "gloss": "Carry"
+  },
+  {
+   "english": "cat",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "قطة"
+   ],
+   "gloss": "Cat"
+  },
+  {
+   "english": "catch",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Catch"
+  },
+  {
+   "english": "ceiling",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "سقف"
+   ],
+   "gloss": "Ceiling"
+  },
+  {
+   "english": "celebrate",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "احتفل"
+   ],
+   "gloss": "Celebrate"
+  },
+  {
+   "english": "cereal",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "رقائق الذرة"
+   ],
+   "gloss": "Cereal"
+  },
+  {
+   "english": "chair",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Chair"
+  },
+  {
+   "english": "chapter",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "الفصل"
+   ],
+   "gloss": "Chapter"
+  },
+  {
+   "english": "character",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Character"
+  },
+  {
+   "english": "cheerleader",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "المشجع"
+   ],
+   "gloss": "Cheerleader"
+  },
+  {
+   "english": "cheese",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "جبن"
+   ],
+   "gloss": "Cheese"
+  },
+  {
+   "english": "chicago",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "شيكاغو"
+   ],
+   "gloss": "Chicago"
+  },
+  {
+   "english": "child",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Child"
+  },
+  {
+   "english": "chocolate",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "شوكولاتة"
+   ],
+   "gloss": "Chocolate"
+  },
+  {
+   "english": "choose",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Choose"
+  },
+  {
+   "english": "chop",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Chop"
+  },
+  {
+   "english": "city",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "مدينة"
+   ],
+   "gloss": "City"
+  },
+  {
+   "english": "class",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Class"
+  },
+  {
+   "english": "coat",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "معطف"
+   ],
+   "gloss": "Coat"
+  },
+  {
+   "english": "color",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "لون"
+   ],
+   "gloss": "Color"
+  },
+  {
+   "english": "come",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يأتي",
+    "ياتي"
+   ],
+   "gloss": "Come"
+  },
+  {
+   "english": "common",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Common"
+  },
+  {
+   "english": "computer",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "حاسوب"
+   ],
+   "gloss": "Computer"
+  },
+  {
+   "english": "cookie",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "ملف تعريف الارتباط"
+   ],
+   "gloss": "Cookie"
+  },
+  {
+   "english": "cool",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Cool"
+  },
+  {
+   "english": "corn",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "حبوب ذرة"
+   ],
+   "gloss": "Corn"
+  },
+  {
+   "english": "cow",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "بقرة"
+   ],
+   "gloss": "Cow"
+  },
+  {
+   "english": "crash",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يتحطم"
+   ],
+   "gloss": "Crash"
+  },
+  {
+   "english": "crush",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "معجب"
+   ],
+   "gloss": "Crush"
+  },
+  {
+   "english": "cuba",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "كوبا"
+   ],
+   "gloss": "Cuba"
+  },
+  {
+   "english": "dad",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Dad"
+  },
+  {
+   "english": "dark",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "مظلم"
+   ],
+   "gloss": "Dark"
+  },
+  {
+   "english": "day",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يوم"
+   ],
+   "gloss": "Day"
+  },
+  {
+   "english": "dead",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ميت"
+   ],
+   "gloss": "Dead"
+  },
+  {
+   "english": "decorate",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "تزيين"
+   ],
+   "gloss": "Decorate"
+  },
+  {
+   "english": "deer",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "عزيزي"
+   ],
+   "gloss": "Deer"
+  },
+  {
+   "english": "delay",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "تأخير",
+    "تاخير"
+   ],
+   "gloss": "Delay"
+  },
+  {
+   "english": "describe",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يصف"
+   ],
+   "gloss": "Describe"
+  },
+  {
+   "english": "different",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "مختلف"
+   ],
+   "gloss": "Different"
+  },
+  {
+   "english": "dig",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "حفر"
+   ],
+   "gloss": "Dig"
+  },
+  {
+   "english": "dirty",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "متسخ"
+   ],
+   "gloss": "Dirty"
+  },
+  {
+   "english": "disgust",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "الاشمئزاز"
+   ],
+   "gloss": "Disgust"
+  },
+  {
+   "english": "disgusted",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "بالاشمئزاز"
+   ],
+   "gloss": "Disgusted"
+  },
+  {
+   "english": "doctor",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "طبيب",
+    "دكتور",
+    "الطبيب",
+    "الدكتور"
+   ],
+   "gloss": "Doctor"
+  },
+  {
+   "english": "dog",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "كلب"
+   ],
+   "gloss": "Dog"
+  },
+  {
+   "english": "doll",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Doll"
+  },
+  {
+   "english": "done",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "منتهي"
+   ],
+   "gloss": "Done"
+  },
+  {
+   "english": "down",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Down"
+  },
+  {
+   "english": "drink",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "شرب",
+    "يشرب",
+    "اشرب"
+   ],
+   "gloss": "Drink"
+  },
+  {
+   "english": "drum",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "طبل"
+   ],
+   "gloss": "Drum"
+  },
+  {
+   "english": "dry",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "جاف"
+   ],
+   "gloss": "Dry"
+  },
+  {
+   "english": "duck",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "بطة"
+   ],
+   "gloss": "Duck"
+  },
+  {
+   "english": "ear",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أذن",
+    "اذن"
+   ],
+   "gloss": "Ear"
+  },
+  {
+   "english": "eat",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "اكل",
+    "أكل",
+    "يأكل",
+    "ياكل"
+   ],
+   "gloss": "Eat"
+  },
+  {
+   "english": "educate",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "تثقيف"
+   ],
+   "gloss": "Educate"
+  },
+  {
+   "english": "egypt",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "مصر"
+   ],
+   "gloss": "Egypt"
+  },
+  {
+   "english": "eight",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ثمانية"
+   ],
+   "gloss": "Eight"
+  },
+  {
+   "english": "eighteen",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ثمانية عشر"
+   ],
+   "gloss": "Eighteen"
+  },
+  {
+   "english": "every",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "كل"
+   ],
+   "gloss": "Every"
+  },
+  {
+   "english": "eye",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "عين"
+   ],
+   "gloss": "Eye"
+  },
+  {
+   "english": "f",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "و"
+   ],
+   "gloss": "F"
+  },
+  {
+   "english": "fact",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Fact"
+  },
+  {
+   "english": "fall in love",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "اقع في الحب"
+   ],
+   "gloss": "Fall In Love"
+  },
+  {
+   "english": "family",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "عائلة",
+    "عيلة",
+    "اسرة"
+   ],
+   "gloss": "Family"
+  },
+  {
+   "english": "farm",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "مزرعة"
+   ],
+   "gloss": "Farm"
+  },
+  {
+   "english": "father",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أب",
+    "اب"
+   ],
+   "gloss": "Father"
+  },
+  {
+   "english": "feel",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يشعر"
+   ],
+   "gloss": "Feel"
+  },
+  {
+   "english": "find",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يجد"
+   ],
+   "gloss": "Find"
+  },
+  {
+   "english": "fish",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "سمكة"
+   ],
+   "gloss": "Fish"
+  },
+  {
+   "english": "fishing",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "صيد السمك"
+   ],
+   "gloss": "Fishing"
+  },
+  {
+   "english": "five",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "خمسة"
+   ],
+   "gloss": "Five"
+  },
+  {
+   "english": "fix",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يصلح"
+   ],
+   "gloss": "Fix"
+  },
+  {
+   "english": "food",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "طعام",
+    "الطعام"
+   ],
+   "gloss": "Food"
+  },
+  {
+   "english": "football",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "كرة القدم"
+   ],
+   "gloss": "Football"
+  },
+  {
+   "english": "for",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ل"
+   ],
+   "gloss": "For"
+  },
+  {
+   "english": "four",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أربعة",
+    "اربعة"
+   ],
+   "gloss": "Four"
+  },
+  {
+   "english": "friend",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "صديق",
+    "صاحب",
+    "صاحبي"
+   ],
+   "gloss": "Friend"
+  },
+  {
+   "english": "friendly",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ودي"
+   ],
+   "gloss": "Friendly"
+  },
+  {
+   "english": "from",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "From"
+  },
+  {
+   "english": "fun",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "هزار"
+   ],
+   "gloss": "Fun"
+  },
+  {
+   "english": "gay",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "مثلي الجنس"
+   ],
+   "gloss": "Gay"
+  },
+  {
+   "english": "get",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يحصل"
+   ],
+   "gloss": "Get"
+  },
+  {
+   "english": "giraffe",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "زرافة"
+   ],
+   "gloss": "Giraffe"
+  },
+  {
+   "english": "girl",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "بنت"
+   ],
+   "gloss": "Girl"
+  },
+  {
+   "english": "give",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يعطي"
+   ],
+   "gloss": "Give"
+  },
+  {
+   "english": "glass",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "زجاج"
+   ],
+   "gloss": "Glass"
+  },
+  {
+   "english": "go",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "اذهب",
+    "روح",
+    "رايح فين",
+    "يلا بينا",
+    "يذهب"
+   ],
+   "gloss": "Go"
+  },
+  {
+   "english": "gone",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ذهب"
+   ],
+   "gloss": "Gone"
+  },
+  {
+   "english": "good",
+   "tier": "ready",
+   "source": "fixed",
+   "arabic": [
+    "جيد",
+    "كويس",
+    "حسن",
+    "صباح الخير",
+    "مساء الخير",
+    "تصبح على خير",
+    "تمام"
+   ],
+   "gloss": "Good"
+  },
+  {
+   "english": "grandma",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "الجدة"
+   ],
+   "gloss": "Grandma"
+  },
+  {
+   "english": "great",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "عظيم"
+   ],
+   "gloss": "Great"
+  },
+  {
+   "english": "green",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أخضر",
+    "اخضر"
+   ],
+   "gloss": "Green"
+  },
+  {
+   "english": "grow",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "ينمو"
+   ],
+   "gloss": "Grow"
+  },
+  {
+   "english": "habit",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "عادة"
+   ],
+   "gloss": "Habit"
+  },
+  {
+   "english": "halloween",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Halloween"
+  },
+  {
+   "english": "happy",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "سعيد",
+    "فرحان"
+   ],
+   "gloss": "Happy"
+  },
+  {
+   "english": "hard",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "صعب"
+   ],
+   "gloss": "Hard"
+  },
+  {
+   "english": "hat",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "قبعة"
+   ],
+   "gloss": "Hat"
+  },
+  {
+   "english": "have",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "يملك"
+   ],
+   "gloss": "Have"
+  },
+  {
+   "english": "head",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "رأس",
+    "راس"
+   ],
+   "gloss": "Head"
+  },
+  {
+   "english": "hello",
+   "tier": "ready",
+   "source": "fixed",
+   "arabic": [
+    "مرحبا",
+    "مرحبًا",
+    "اهلا",
+    "أهلا",
+    "سلام",
+    "صباح الخير",
+    "مساء الخير"
+   ],
+   "gloss": "Hello"
+  },
+  {
+   "english": "help",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "مساعدة",
+    "ساعدني",
+    "يساعد"
+   ],
+   "gloss": "Help"
+  },
+  {
+   "english": "here",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "هنا"
+   ],
+   "gloss": "Here"
+  },
+  {
+   "english": "high school",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "مدرسة ثانوية"
+   ],
+   "gloss": "High School"
+  },
+  {
+   "english": "his",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "له"
+   ],
+   "gloss": "His"
+  },
+  {
+   "english": "home",
+   "tier": "ready",
+   "source": "fixed",
+   "arabic": [
+    "بيت",
+    "البيت",
+    "منزل"
+   ],
+   "gloss": "Home"
+  },
+  {
+   "english": "hot",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "حار"
+   ],
+   "gloss": "Hot"
+  },
+  {
+   "english": "house",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "منزل"
+   ],
+   "gloss": "House"
+  },
+  {
+   "english": "how",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "كيف",
+    "ازاي",
+    "إزاي",
+    "ايه الاخبار",
+    "عامل ايه",
+    "ازيك"
+   ],
+   "gloss": "How"
+  },
+  {
+   "english": "human",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "بشر"
+   ],
+   "gloss": "Human"
+  },
+  {
+   "english": "i",
+   "tier": "ready",
+   "source": "fixed",
+   "arabic": [
+    "انا عايز",
+    "انا محتاج",
+    "انا مش فاهم",
+    "أنا",
+    "انا"
+   ],
+   "gloss": "I"
+  },
+  {
+   "english": "if",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "لو"
+   ],
+   "gloss": "If"
+  },
+  {
+   "english": "important",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "مهم"
+   ],
+   "gloss": "Important"
+  },
+  {
+   "english": "in",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "In"
+  },
+  {
+   "english": "j",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ي"
+   ],
+   "gloss": "J"
+  },
+  {
+   "english": "jacket",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Jacket"
+  },
+  {
+   "english": "jail",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Jail"
+  },
+  {
+   "english": "japan",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "اليابان"
+   ],
+   "gloss": "Japan"
+  },
+  {
+   "english": "journey",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Journey"
+  },
+  {
+   "english": "jump",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "القفز"
+   ],
+   "gloss": "Jump"
+  },
+  {
+   "english": "kangaroo",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "كنغر"
+   ],
+   "gloss": "Kangaroo"
+  },
+  {
+   "english": "kitchen",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "مطبخ"
+   ],
+   "gloss": "Kitchen"
+  },
+  {
+   "english": "land",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أرض",
+    "ارض"
+   ],
+   "gloss": "Land"
+  },
+  {
+   "english": "leader",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "قائد"
+   ],
+   "gloss": "Leader"
+  },
+  {
+   "english": "leaf",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "ورقة"
+   ],
+   "gloss": "Leaf"
+  },
+  {
+   "english": "learn",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "يتعلم"
+   ],
+   "gloss": "Learn"
+  },
+  {
+   "english": "less",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أقل",
+    "اقل"
+   ],
+   "gloss": "Less"
+  },
+  {
+   "english": "lift",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يرفع"
+   ],
+   "gloss": "Lift"
+  },
+  {
+   "english": "light",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ضوء"
+   ],
+   "gloss": "Light"
+  },
+  {
+   "english": "lightning",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "البرق"
+   ],
+   "gloss": "Lightning"
+  },
+  {
+   "english": "like",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "يحب",
+    "بحب"
+   ],
+   "gloss": "Like"
+  },
+  {
+   "english": "limit",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "حد"
+   ],
+   "gloss": "Limit"
+  },
+  {
+   "english": "line",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "خط"
+   ],
+   "gloss": "Line"
+  },
+  {
+   "english": "lipstick",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أحمر الشفاه",
+    "احمر الشفاه"
+   ],
+   "gloss": "Lipstick"
+  },
+  {
+   "english": "love",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "حب",
+    "بحبك",
+    "احبك"
+   ],
+   "gloss": "Love"
+  },
+  {
+   "english": "major",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Major"
+  },
+  {
+   "english": "man",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "رجل"
+   ],
+   "gloss": "Man"
+  },
+  {
+   "english": "many",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Many"
+  },
+  {
+   "english": "maybe",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "ان شاء الله",
+    "ربما"
+   ],
+   "gloss": "Maybe"
+  },
+  {
+   "english": "military",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "جيش"
+   ],
+   "gloss": "Military"
+  },
+  {
+   "english": "mom",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أم",
+    "ام"
+   ],
+   "gloss": "Mom"
+  },
+  {
+   "english": "monkey",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "قرد"
+   ],
+   "gloss": "Monkey"
+  },
+  {
+   "english": "more",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أكثر",
+    "اكثر"
+   ],
+   "gloss": "More"
+  },
+  {
+   "english": "mother",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "الأم",
+    "الام"
+   ],
+   "gloss": "Mother"
+  },
+  {
+   "english": "motor",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "محرك"
+   ],
+   "gloss": "Motor"
+  },
+  {
+   "english": "my",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "لي"
+   ],
+   "gloss": "My"
+  },
+  {
+   "english": "myself",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "نفسي"
+   ],
+   "gloss": "Myself"
+  },
+  {
+   "english": "name",
+   "tier": "ready",
+   "source": "sfix",
+   "arabic": [
+    "اسم",
+    "اسمي",
+    "اسمك"
+   ],
+   "gloss": "Name"
+  },
+  {
+   "english": "need",
+   "tier": "ready",
+   "source": "fixed",
+   "arabic": [
+    "احتاج",
+    "أحتاج",
+    "يحتاج",
+    "محتاج",
+    "محتاج ايه",
+    "انا محتاج"
+   ],
+   "gloss": "Need"
+  },
+  {
+   "english": "negative",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "سلبي"
+   ],
+   "gloss": "Negative"
+  },
+  {
+   "english": "new",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "جديد"
+   ],
+   "gloss": "New"
+  },
+  {
+   "english": "nine",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "تسعة"
+   ],
+   "gloss": "Nine"
+  },
+  {
+   "english": "no",
+   "tier": "ready",
+   "source": "sfix",
+   "arabic": [
+    "لا",
+    "انا مش فاهم",
+    "مش عارف"
+   ],
+   "gloss": "No"
+  },
+  {
+   "english": "none",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "لا أحد",
+    "لا احد"
+   ],
+   "gloss": "None"
+  },
+  {
+   "english": "northwest",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "شمال غرب"
+   ],
+   "gloss": "Northwest"
+  },
+  {
+   "english": "now",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "الآن",
+    "الان"
+   ],
+   "gloss": "Now"
+  },
+  {
+   "english": "ocean",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "محيط"
+   ],
+   "gloss": "Ocean"
+  },
+  {
+   "english": "octopus",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "الأخطبوط",
+    "الاخطبوط"
+   ],
+   "gloss": "Octopus"
+  },
+  {
+   "english": "off",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "عن"
+   ],
+   "gloss": "Off"
+  },
+  {
+   "english": "ok",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ماشي",
+    "حاضر"
+   ],
+   "gloss": "Ok"
+  },
+  {
+   "english": "old",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "قديم"
+   ],
+   "gloss": "Old"
+  },
+  {
+   "english": "on",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "على",
+    "علي"
+   ],
+   "gloss": "On"
+  },
+  {
+   "english": "one",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "واحد"
+   ],
+   "gloss": "One"
+  },
+  {
+   "english": "orange",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "البرتقالي"
+   ],
+   "gloss": "Orange"
+  },
+  {
+   "english": "pain",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "الم",
+    "ألم",
+    "وجع"
+   ],
+   "gloss": "Pain"
+  },
+  {
+   "english": "people",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "الناس"
+   ],
+   "gloss": "People"
+  },
+  {
+   "english": "piano",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "بيانو"
+   ],
+   "gloss": "Piano"
+  },
+  {
+   "english": "pie",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "فطيرة"
+   ],
+   "gloss": "Pie"
+  },
+  {
+   "english": "pig",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "خنزير"
+   ],
+   "gloss": "Pig"
+  },
+  {
+   "english": "pink",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "لون القرنفل"
+   ],
+   "gloss": "Pink"
+  },
+  {
+   "english": "pizza",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "بيتزا"
+   ],
+   "gloss": "Pizza"
+  },
+  {
+   "english": "place",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "مكان"
+   ],
+   "gloss": "Place"
+  },
+  {
+   "english": "play",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "يلعب"
+   ],
+   "gloss": "Play"
+  },
+  {
+   "english": "please",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "من فضلك",
+    "لو سمحت",
+    "رجاء"
+   ],
+   "gloss": "Please"
+  },
+  {
+   "english": "poor",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "فقير"
+   ],
+   "gloss": "Poor"
+  },
+  {
+   "english": "popcorn",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "الفشار"
+   ],
+   "gloss": "Popcorn"
+  },
+  {
+   "english": "pretty",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "جميل"
+   ],
+   "gloss": "Pretty"
+  },
+  {
+   "english": "print",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "مطبعة"
+   ],
+   "gloss": "Print"
+  },
+  {
+   "english": "professional",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "احترافي"
+   ],
+   "gloss": "Professional"
+  },
+  {
+   "english": "pull",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يحذب"
+   ],
+   "gloss": "Pull"
+  },
+  {
+   "english": "purple",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أرجواني",
+    "ارجواني"
+   ],
+   "gloss": "Purple"
+  },
+  {
+   "english": "put",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يضع"
+   ],
+   "gloss": "Put"
+  },
+  {
+   "english": "question",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "سؤال"
+   ],
+   "gloss": "Question"
+  },
+  {
+   "english": "rabbit",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أرنب",
+    "ارنب"
+   ],
+   "gloss": "Rabbit"
+  },
+  {
+   "english": "rake",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أشعل النار",
+    "اشعل النار"
+   ],
+   "gloss": "Rake"
+  },
+  {
+   "english": "really",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "حقًا",
+    "حقا"
+   ],
+   "gloss": "Really"
+  },
+  {
+   "english": "red",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أحمر",
+    "احمر"
+   ],
+   "gloss": "Red"
+  },
+  {
+   "english": "represent",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "يمثل"
+   ],
+   "gloss": "Represent"
+  },
+  {
+   "english": "sad",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "حزين",
+    "زعلان"
+   ],
+   "gloss": "Sad"
+  },
+  {
+   "english": "salt",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "ملح"
+   ],
+   "gloss": "Salt"
+  },
+  {
+   "english": "say",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يقول"
+   ],
+   "gloss": "Say"
+  },
+  {
+   "english": "school",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "مدرسة",
+    "المدرسة"
+   ],
+   "gloss": "School"
+  },
+  {
+   "english": "sea",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "بحر"
+   ],
+   "gloss": "Sea"
+  },
+  {
+   "english": "see",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يرى",
+    "يري"
+   ],
+   "gloss": "See"
+  },
+  {
+   "english": "sell",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يبيع"
+   ],
+   "gloss": "Sell"
+  },
+  {
+   "english": "seven",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "سبعة"
+   ],
+   "gloss": "Seven"
+  },
+  {
+   "english": "shame",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "عار"
+   ],
+   "gloss": "Shame"
+  },
+  {
+   "english": "shape",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "شكل"
+   ],
+   "gloss": "Shape"
+  },
+  {
+   "english": "she",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "هي"
+   ],
+   "gloss": "She"
+  },
+  {
+   "english": "shelf",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "الرف"
+   ],
+   "gloss": "Shelf"
+  },
+  {
+   "english": "sick",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "مريض"
+   ],
+   "gloss": "Sick"
+  },
+  {
+   "english": "since",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "منذ"
+   ],
+   "gloss": "Since"
+  },
+  {
+   "english": "sister",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أخت",
+    "اخت"
+   ],
+   "gloss": "Sister"
+  },
+  {
+   "english": "six",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ستة"
+   ],
+   "gloss": "Six"
+  },
+  {
+   "english": "size",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "مقاس"
+   ],
+   "gloss": "Size"
+  },
+  {
+   "english": "skate",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Skate"
+  },
+  {
+   "english": "skinny",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "نحيف"
+   ],
+   "gloss": "Skinny"
+  },
+  {
+   "english": "sky",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "سماء"
+   ],
+   "gloss": "Sky"
+  },
+  {
+   "english": "slave",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "عبد"
+   ],
+   "gloss": "Slave"
+  },
+  {
+   "english": "sleep",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "نوم",
+    "ينام",
+    "تصبح على خير"
+   ],
+   "gloss": "Sleep"
+  },
+  {
+   "english": "snow",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "ثلج"
+   ],
+   "gloss": "Snow"
+  },
+  {
+   "english": "soda",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "الصودا"
+   ],
+   "gloss": "Soda"
+  },
+  {
+   "english": "soft",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "ناعم"
+   ],
+   "gloss": "Soft"
+  },
+  {
+   "english": "some",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "بعض"
+   ],
+   "gloss": "Some"
+  },
+  {
+   "english": "sometimes",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أحيانا",
+    "احيانا"
+   ],
+   "gloss": "Sometimes"
+  },
+  {
+   "english": "son",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ابن"
+   ],
+   "gloss": "Son"
+  },
+  {
+   "english": "song",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أغنية",
+    "اغنية"
+   ],
+   "gloss": "Song"
+  },
+  {
+   "english": "sorry",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "اسف",
+    "آسف",
+    "اسفة"
+   ],
+   "gloss": "Sorry"
+  },
+  {
+   "english": "soup",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "حساء"
+   ],
+   "gloss": "Soup"
+  },
+  {
+   "english": "special",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "خاص"
+   ],
+   "gloss": "Special"
+  },
+  {
+   "english": "spell",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يتهجى",
+    "يتهجي"
+   ],
+   "gloss": "Spell"
+  },
+  {
+   "english": "spread",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "الانتشار"
+   ],
+   "gloss": "Spread"
+  },
+  {
+   "english": "stop",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "توقف",
+    "قف",
+    "وقف",
+    "خلاص"
+   ],
+   "gloss": "Stop"
+  },
+  {
+   "english": "store",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "محل"
+   ],
+   "gloss": "Store"
+  },
+  {
+   "english": "strange",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Strange"
+  },
+  {
+   "english": "strawberry",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "الفراولة"
+   ],
+   "gloss": "Strawberry"
+  },
+  {
+   "english": "strong",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "قوي"
+   ],
+   "gloss": "Strong"
+  },
+  {
+   "english": "student",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "طالب"
+   ],
+   "gloss": "Student"
+  },
+  {
+   "english": "stupid",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "غبي"
+   ],
+   "gloss": "Stupid"
+  },
+  {
+   "english": "summer",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "صيف"
+   ],
+   "gloss": "Summer"
+  },
+  {
+   "english": "suppose",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يفترض"
+   ],
+   "gloss": "Suppose"
+  },
+  {
+   "english": "sweet",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "حلو"
+   ],
+   "gloss": "Sweet"
+  },
+  {
+   "english": "take",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يأخذ",
+    "ياخذ"
+   ],
+   "gloss": "Take"
+  },
+  {
+   "english": "tale",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "حكاية"
+   ],
+   "gloss": "Tale"
+  },
+  {
+   "english": "tea",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "شاي"
+   ],
+   "gloss": "Tea"
+  },
+  {
+   "english": "teacher",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "مدرس"
+   ],
+   "gloss": "Teacher"
+  },
+  {
+   "english": "tent",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "خيمة"
+   ],
+   "gloss": "Tent"
+  },
+  {
+   "english": "test",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "امتحان"
+   ],
+   "gloss": "Test"
+  },
+  {
+   "english": "thailand",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "تايلاند"
+   ],
+   "gloss": "Thailand"
+  },
+  {
+   "english": "thank you",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "شكرا",
+    "شكرًا",
+    "شكرا لك",
+    "شكرًا لك"
+   ],
+   "gloss": "Thank You"
+  },
+  {
+   "english": "that",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "الذي - التي"
+   ],
+   "gloss": "That"
+  },
+  {
+   "english": "them",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [],
+   "gloss": "Them"
+  },
+  {
+   "english": "therefore",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "لذلك"
+   ],
+   "gloss": "Therefore"
+  },
+  {
+   "english": "thermometer",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ميزان الحرارة"
+   ],
+   "gloss": "Thermometer"
+  },
+  {
+   "english": "thin",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "رفيع"
+   ],
+   "gloss": "Thin"
+  },
+  {
+   "english": "thing",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "شيء"
+   ],
+   "gloss": "Thing"
+  },
+  {
+   "english": "think",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يفكر"
+   ],
+   "gloss": "Think"
+  },
+  {
+   "english": "thirsty",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "عطشان"
+   ],
+   "gloss": "Thirsty"
+  },
+  {
+   "english": "this",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "هذا"
+   ],
+   "gloss": "This"
+  },
+  {
+   "english": "three",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ثلاثة"
+   ],
+   "gloss": "Three"
+  },
+  {
+   "english": "thrill",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "التشويق"
+   ],
+   "gloss": "Thrill"
+  },
+  {
+   "english": "throat",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "حُلقُوم",
+    "حلقوم"
+   ],
+   "gloss": "Throat"
+  },
+  {
+   "english": "tiger",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "نمر"
+   ],
+   "gloss": "Tiger"
+  },
+  {
+   "english": "time",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "وقت"
+   ],
+   "gloss": "Time"
+  },
+  {
+   "english": "to",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "To"
+  },
+  {
+   "english": "toast",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "نخب"
+   ],
+   "gloss": "Toast"
+  },
+  {
+   "english": "today",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "اليوم"
+   ],
+   "gloss": "Today"
+  },
+  {
+   "english": "topic",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "عنوان"
+   ],
+   "gloss": "Topic"
+  },
+  {
+   "english": "tornado",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "اعصار"
+   ],
+   "gloss": "Tornado"
+  },
+  {
+   "english": "torture",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "يعذب"
+   ],
+   "gloss": "Torture"
+  },
+  {
+   "english": "transform",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "تحويل"
+   ],
+   "gloss": "Transform"
+  },
+  {
+   "english": "translate",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "يترجم"
+   ],
+   "gloss": "Translate"
+  },
+  {
+   "english": "travel",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "يسافر"
+   ],
+   "gloss": "Travel"
+  },
+  {
+   "english": "tree",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "شجرة"
+   ],
+   "gloss": "Tree"
+  },
+  {
+   "english": "triangle",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "مثلث"
+   ],
+   "gloss": "Triangle"
+  },
+  {
+   "english": "tv",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "تلفزيون"
+   ],
+   "gloss": "Tv"
+  },
+  {
+   "english": "two",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "اثنين"
+   ],
+   "gloss": "Two"
+  },
+  {
+   "english": "u",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ش"
+   ],
+   "gloss": "U"
+  },
+  {
+   "english": "uncle",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "عم"
+   ],
+   "gloss": "Uncle"
+  },
+  {
+   "english": "unique",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "فريد"
+   ],
+   "gloss": "Unique"
+  },
+  {
+   "english": "up",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أعلى",
+    "اعلي"
+   ],
+   "gloss": "Up"
+  },
+  {
+   "english": "very",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "جداً",
+    "جدا"
+   ],
+   "gloss": "Very"
+  },
+  {
+   "english": "visitor",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "زائر"
+   ],
+   "gloss": "Visitor"
+  },
+  {
+   "english": "voice",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "صوت"
+   ],
+   "gloss": "Voice"
+  },
+  {
+   "english": "wall",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "حائط"
+   ],
+   "gloss": "Wall"
+  },
+  {
+   "english": "want",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "اريد",
+    "أريد",
+    "يريد",
+    "عايز",
+    "عاوز",
+    "عايز ايه",
+    "انا عايز"
+   ],
+   "gloss": "Want"
+  },
+  {
+   "english": "water",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ماء",
+    "ميه",
+    "مياه",
+    "مية"
+   ],
+   "gloss": "Water"
+  },
+  {
+   "english": "watermelon",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "بطيخ"
+   ],
+   "gloss": "Watermelon"
+  },
+  {
+   "english": "we",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "نحن"
+   ],
+   "gloss": "We"
+  },
+  {
+   "english": "weak",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ضعيف"
+   ],
+   "gloss": "Weak"
+  },
+  {
+   "english": "weather",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "طقس"
+   ],
+   "gloss": "Weather"
+  },
+  {
+   "english": "week",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أسبوع",
+    "اسبوع"
+   ],
+   "gloss": "Week"
+  },
+  {
+   "english": "weekly",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أسبوعي",
+    "اسبوعي"
+   ],
+   "gloss": "Weekly"
+  },
+  {
+   "english": "welcome",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "اهلا وسهلا",
+    "عفوا",
+    "مرحباً"
+   ],
+   "gloss": "Welcome"
+  },
+  {
+   "english": "wet",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "مبتل"
+   ],
+   "gloss": "Wet"
+  },
+  {
+   "english": "whale",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "حوت"
+   ],
+   "gloss": "Whale"
+  },
+  {
+   "english": "what",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ماذا",
+    "ايه",
+    "إيه",
+    "بتعمل ايه",
+    "عايز ايه",
+    "محتاج ايه"
+   ],
+   "gloss": "What"
+  },
+  {
+   "english": "when",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "متى",
+    "امتى",
+    "إمتى",
+    "متي"
+   ],
+   "gloss": "When"
+  },
+  {
+   "english": "where",
+   "tier": "ready",
+   "source": "fixed",
+   "arabic": [
+    "اين",
+    "أين",
+    "فين",
+    "رايح فين"
+   ],
+   "gloss": "Where"
+  },
+  {
+   "english": "which",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "أيّ",
+    "اي"
+   ],
+   "gloss": "Which"
+  },
+  {
+   "english": "white",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أبيض",
+    "ابيض"
+   ],
+   "gloss": "White"
+  },
+  {
+   "english": "who",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "من"
+   ],
+   "gloss": "Who"
+  },
+  {
+   "english": "wife",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "زوجة"
+   ],
+   "gloss": "Wife"
+  },
+  {
+   "english": "will",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "سوف"
+   ],
+   "gloss": "Will"
+  },
+  {
+   "english": "wind",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "رياح"
+   ],
+   "gloss": "Wind"
+  },
+  {
+   "english": "window",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "نافذة"
+   ],
+   "gloss": "Window"
+  },
+  {
+   "english": "wish",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يتمنى",
+    "يتمني"
+   ],
+   "gloss": "Wish"
+  },
+  {
+   "english": "with",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "مع"
+   ],
+   "gloss": "With"
+  },
+  {
+   "english": "wolf",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "ذئب"
+   ],
+   "gloss": "Wolf"
+  },
+  {
+   "english": "world",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "عالم"
+   ],
+   "gloss": "World"
+  },
+  {
+   "english": "worm",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "دُودَة",
+    "دودة"
+   ],
+   "gloss": "Worm"
+  },
+  {
+   "english": "wrap",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "طَوّق",
+    "طوق"
+   ],
+   "gloss": "Wrap"
+  },
+  {
+   "english": "write",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "يكتب",
+    "اكتب"
+   ],
+   "gloss": "Write"
+  },
+  {
+   "english": "yellow",
+   "tier": "fetch",
+   "source": "aslbricks",
+   "arabic": [
+    "أصفر",
+    "اصفر"
+   ],
+   "gloss": "Yellow"
+  },
+  {
+   "english": "yes",
+   "tier": "ready",
+   "source": "fixed",
+   "arabic": [
+    "نعم",
+    "ايوه",
+    "أيوه"
+   ],
+   "gloss": "Yes"
+  },
+  {
+   "english": "you",
+   "tier": "ready",
+   "source": "fixed",
+   "arabic": [
+    "أنت",
+    "انت",
+    "ايه الاخبار",
+    "عامل ايه",
+    "ازيك"
+   ],
+   "gloss": "You"
+  },
+  {
+   "english": "zero",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [
+    "صفر"
+   ],
+   "gloss": "Zero"
+  }
+ ]
+}
