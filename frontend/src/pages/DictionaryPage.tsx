@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     drawSkeleton, drawStage, fitBox, idlePose, labelAtFrame, loadImage,
-    createTrails, resetTrails, type WordBoundary,
+    createTrails, resetTrails, createPacer, type WordBoundary,
 } from '../lib/skeleton';
 import { requestSign, fetchDictionaryWords, absoluteSignUrl, type SignResponse } from '../lib/signApi';
 
@@ -92,6 +92,12 @@ export default function DictionaryPage() {
     // seconds, so clicking down the list reliably leaves earlier requests in
     // flight; without this the slower one lands last and plays the wrong word.
     const reqIdRef = useRef(0);
+    // Which rAF loop owns the canvas. Pause-then-play, replay and clicking a new
+    // word each called startPlaybackLoop again while the previous loop was still
+    // scheduled, so two or three loops advanced the same clip on every tick — the
+    // clip ran at 2-3x speed and looked like it was skipping frames. A loop whose
+    // token is stale returns instead of rescheduling.
+    const loopTokenRef = useRef(0);
 
     // ── Load the dictionary, joined against the words that can actually render ──
     useEffect(() => {
@@ -200,6 +206,7 @@ export default function DictionaryPage() {
         setIsPlaying(false);
         setAnimBoundaries([]);
         setAnimFrame(0);
+        loopTokenRef.current++;          // stop whatever is drawing right now
         if (playStateRef.current) playStateRef.current.playing = false;
         playStateRef.current = null;
 
@@ -228,6 +235,9 @@ export default function DictionaryPage() {
         setPending(null);
 
         setAnimBoundaries(data.word_boundaries || []);
+        // The loop reads these synchronously to decide when the caption changes,
+        // so they travel on the ref rather than through React state.
+        const boundaries = data.word_boundaries || [];
 
         if (data.frames && data.frames.length > 0) {
             playStateRef.current = {
@@ -235,6 +245,7 @@ export default function DictionaryPage() {
                 totalFrames: Math.min(data.frames.length, data.totalFrames || data.frames.length),
                 fps: data.fps || 30,
                 playing: true,
+                boundaries,
             };
         } else if (data.spriteUrl) {
             const sprite = await loadImage(absoluteSignUrl(data.spriteUrl)!);
@@ -246,6 +257,7 @@ export default function DictionaryPage() {
                 totalFrames: data.totalFrames,
                 fps: data.fps || 30,
                 playing: true,
+                boundaries,
             };
         } else if (data.totalFrames > 0 && data.frameBaseUrl) {
             // Loose per-frame JPEGs: no longer produced, but old cached sessions have them.
@@ -259,6 +271,7 @@ export default function DictionaryPage() {
                 totalFrames: images.length,
                 fps: data.fps || 30,
                 playing: true,
+                boundaries,
             };
         } else {
             setFailure({ tier: entry.tier, source: entry.source });
@@ -273,14 +286,14 @@ export default function DictionaryPage() {
         startPlaybackLoop();
     };
 
-    const startPlaybackLoop = () => {
+    const startPlaybackLoop = (fromFrame = 0) => {
         const state = playStateRef.current;
         if (!state) return;
 
         state.playing = true;
+        const myToken = ++loopTokenRef.current;
         setIsPlaying(true);
-        let frameIdx = 0;
-        let lastTime = performance.now();
+        let frameIdx = fromFrame;
         // Wrist-trail history for the avatar's hands; cleared when the clip loops
         // so the trail does not streak from the last frame back to the first.
         const trails = createTrails();
@@ -291,59 +304,71 @@ export default function DictionaryPage() {
         if (!ctx) return;
 
         const totalFrames = state.totalFrames || 0;
+        const boundaries: WordBoundary[] = state.boundaries || [];
+        // Only the caption reads animFrame, and a caption changes at a word
+        // boundary — once or twice in a sentence, never in a one-word dictionary
+        // entry. Calling setAnimFrame every frame re-rendered the whole page, list
+        // and all, 30 times a second; that was the stutter.
+        let labelIdx = -1;
+        const pacer = createPacer(state.fps);
 
         const loop = (now: number) => {
-            if (!playStateRef.current || !playStateRef.current.playing) return;
+            const st = playStateRef.current;
+            if (!st || !st.playing || myToken !== loopTokenRef.current) return;
+            requestAnimationFrame(loop);
 
-            const currentSpeed = (window as any).dictionarySpeed || 1.0;
-            const interval = 1000 / (state.fps * currentSpeed);
+            const steps = pacer.tick(now, (window as any).dictionarySpeed || 1.0);
+            if (steps === 0) return;
 
-            const elapsed = now - lastTime;
-            if (elapsed >= interval) {
-                lastTime = now - (elapsed % interval);
+            const cw = canvas.width;
+            const ch = canvas.height;
 
-                const cw = canvas.width;
-                const ch = canvas.height;
-
-                // Draw, then advance. Incrementing first left the canvas showing a
-                // frame past the end of the clip for one tick.
-                if (state.sprite) {
-                    const box = fitBox(cw, ch, state.frameWidth, state.frameHeight);
+            // Draw, then advance. Incrementing first left the canvas showing a
+            // frame past the end of the clip for one tick.
+            if (state.sprite) {
+                const box = fitBox(cw, ch, state.frameWidth, state.frameHeight);
+                ctx.clearRect(0, 0, cw, ch);
+                ctx.drawImage(
+                    state.sprite,
+                    (frameIdx % state.spriteCols) * state.frameWidth,
+                    Math.floor(frameIdx / state.spriteCols) * state.frameHeight,
+                    state.frameWidth, state.frameHeight,
+                    box.x, box.y, box.w, box.h,
+                );
+            } else if (state.frames && state.frames[frameIdx]) {
+                drawStage(ctx, cw, ch);
+                drawSkeleton(ctx, cw, ch, state.frames[frameIdx], { trails });
+            } else if (state.images && state.images[frameIdx]?.complete) {
+                const img = state.images[frameIdx];
+                if (img.naturalWidth) {
+                    const box = fitBox(cw, ch, img.naturalWidth, img.naturalHeight);
                     ctx.clearRect(0, 0, cw, ch);
-                    ctx.drawImage(
-                        state.sprite,
-                        (frameIdx % state.spriteCols) * state.frameWidth,
-                        Math.floor(frameIdx / state.spriteCols) * state.frameHeight,
-                        state.frameWidth, state.frameHeight,
-                        box.x, box.y, box.w, box.h,
-                    );
-                } else if (state.frames && state.frames[frameIdx]) {
-                    drawStage(ctx, cw, ch);
-                    drawSkeleton(ctx, cw, ch, state.frames[frameIdx], { trails });
-                } else if (state.images && state.images[frameIdx]?.complete) {
-                    const img = state.images[frameIdx];
-                    if (img.naturalWidth) {
-                        const box = fitBox(cw, ch, img.naturalWidth, img.naturalHeight);
-                        ctx.clearRect(0, 0, cw, ch);
-                        ctx.drawImage(img, box.x, box.y, box.w, box.h);
-                    }
-                }
-                setAnimFrame(frameIdx);
-
-                frameIdx++;
-                if (frameIdx >= totalFrames) {
-                    if ((window as any).dictionaryIsLooping) {
-                        frameIdx = 0;
-                        resetTrails(trails);
-                    } else {
-                        playStateRef.current.playing = false;
-                        setIsPlaying(false);
-                        setAnimState('idle');
-                        return;
-                    }
+                    ctx.drawImage(img, box.x, box.y, box.w, box.h);
                 }
             }
-            requestAnimationFrame(loop);
+
+            const label = labelAtFrame(boundaries, frameIdx, Math.max(labelIdx, 0));
+            if (label && label.index !== labelIdx) {
+                labelIdx = label.index;
+                setAnimFrame(frameIdx);
+            }
+            state.frameIdx = frameIdx;
+
+            for (let s = 0; s < steps; s++) {
+                frameIdx++;
+                if (frameIdx < totalFrames) continue;
+                if ((window as any).dictionaryIsLooping) {
+                    frameIdx = 0;
+                    labelIdx = -1;
+                    resetTrails(trails);
+                } else {
+                    st.playing = false;
+                    st.frameIdx = 0;
+                    setIsPlaying(false);
+                    setAnimState('idle');
+                    return;
+                }
+            }
         };
         requestAnimationFrame(loop);
     };
@@ -364,12 +389,14 @@ export default function DictionaryPage() {
 
         if (isPlaying) {
             setIsPlaying(false);
+            loopTokenRef.current++;
             if (playStateRef.current) playStateRef.current.playing = false;
         } else {
             if (playStateRef.current) {
-                setIsPlaying(true);
                 setAnimState('animating');
-                startPlaybackLoop();
+                // Resume where it stopped. Passing no frame restarted the clip
+                // from zero, so pause/play was indistinguishable from replay.
+                startPlaybackLoop(playStateRef.current.frameIdx || 0);
             } else {
                 animateWord(selectedEntry);
             }
@@ -378,6 +405,7 @@ export default function DictionaryPage() {
 
     const handleReplay = () => {
         if (!selectedEntry) return;
+        loopTokenRef.current++;
         if (playStateRef.current) {
             playStateRef.current.playing = false;
         }
@@ -386,6 +414,7 @@ export default function DictionaryPage() {
 
     const selectEntry = (entry: DictEntry) => {
         setSelectedEntry(entry);
+        loopTokenRef.current++;
         if (playStateRef.current) playStateRef.current.playing = false;
         playStateRef.current = null;
         setAnimState('idle');

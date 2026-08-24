@@ -691,3 +691,76 @@ export function labelAtFrame(
         inTransition: false,
     };
 }
+
+export interface Pacer {
+    /**
+     * Frames to advance for the real time since the last tick. The caller draws
+     * its current frame when this is > 0, then advances by that many; 0 means the
+     * tick came too early to show anything new, so draw nothing.
+     */
+    tick(nowMs: number, speed?: number): number;
+    /** Forget banked time. Call when playback (re)starts, not on every frame. */
+    reset(nowMs: number): void;
+}
+
+/**
+ * Clip-time bookkeeping for a requestAnimationFrame playback loop.
+ *
+ * Both players used to advance exactly one frame per rAF tick. That silently
+ * stretches the clip: a tick that arrives late still advances one frame, so real
+ * time runs ahead of clip time and never catches up. Under load a 30fps clip
+ * plays at whatever rate rAF happens to deliver, and because the caption is
+ * derived from the frame index while audio/duration are not, the two drift apart
+ * — the "frame dropping" complaint is mostly this drift plus the re-render storm
+ * it was competing with.
+ *
+ * Here, elapsed real time accumulates and is spent in whole frames. A late tick
+ * advances 2 or 3 frames, so the clip keeps its recorded duration and genuinely
+ * drops frames instead of pretending it didn't have to.
+ *
+ * `maxCatchUp` bounds that. A backgrounded tab gets no rAF ticks at all and can
+ * bank minutes; without the cap, the first tick after returning would fast-forward
+ * to the end. Excess banked time is discarded rather than owed.
+ */
+export function createPacer(fps: number, maxCatchUp = 3): Pacer {
+    const safeFps = fps > 0 ? fps : 30;
+    let owed = 0;
+    let last = 0;
+    let started = false;
+
+    return {
+        reset(nowMs: number) {
+            owed = 0;
+            last = nowMs;
+            started = false;
+        },
+        tick(nowMs: number, speed = 1) {
+            if (!started) {
+                // Show the first frame on the very first tick rather than waiting
+                // out an interval first — otherwise every start and every resume
+                // opens with a blank frame time.
+                last = nowMs;
+                started = true;
+                return 1;
+            }
+            const interval = 1000 / (safeFps * (speed > 0 ? speed : 1));
+            owed += nowMs - last;
+            last = nowMs;
+            // Within a hair of a whole frame counts as a whole frame. Neither a
+            // vsync interval nor a frame interval is exactly 1000/fps, so an
+            // exact-cadence display (30fps clip on a 30Hz screen) otherwise lands
+            // a few ulps short every other tick and alternates 0, 2, 0, 2 — steady
+            // in aggregate but visibly uneven.
+            const EPSILON_MS = 1;
+            if (owed + EPSILON_MS < interval) return 0;
+
+            let steps = Math.floor((owed + EPSILON_MS) / interval);
+            owed -= steps * interval;
+            if (steps > maxCatchUp) {
+                steps = maxCatchUp;
+                owed = 0;
+            }
+            return steps;
+        },
+    };
+}

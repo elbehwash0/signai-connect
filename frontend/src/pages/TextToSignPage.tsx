@@ -4,7 +4,7 @@ import UserAvatar from '../components/UserAvatar';
 import api from '../api';
 import {
     drawSkeleton, drawStage, fitBox, idlePose, labelAtFrame, loadImage,
-    createTrails, resetTrails,
+    createTrails, resetTrails, createPacer,
     type LandmarkSet, type WordBoundary, type WordMapping,
 } from '../lib/skeleton';
 import { requestSign, fetchAvailableWords, absoluteSignUrl, type SignResponse } from '../lib/signApi';
@@ -300,32 +300,29 @@ export default function TextToSignPage() {
         framePlayRef.current = playState;
         setAnimState('animating');
 
-        const interval = 1000 / fps;
         let frameIdx = 0;
-        let lastTime = performance.now();
+        const pacer = createPacer(fps);
 
         const playLoop = (now: number) => {
             if (!playState.playing) return;
-            const elapsed = now - lastTime;
-            if (elapsed >= interval) {
-                lastTime = now - (elapsed % interval);
-
-                // Draw, then advance. The old loops incremented first and ran one
-                // tick past the last frame, leaving the stage on a stale or empty
-                // frame at the end of every sentence.
-                drawer(ctx, canvas.width, canvas.height, frameIdx);
-                setAnimFrame(frameIdx);
-
-                frameIdx++;
-                if (frameIdx >= totalFrames) {
-                    playState.playing = false;
-                    framePlayRef.current = null;
-                    // Hold the closing pose for a beat instead of cutting to idle.
-                    setTimeout(() => setAnimState('idle'), 800);
-                    return;
-                }
-            }
             requestAnimationFrame(playLoop);
+
+            const steps = pacer.tick(now);
+            if (steps === 0) return;
+
+            // Draw, then advance. The old loops incremented first and ran one
+            // tick past the last frame, leaving the stage on a stale or empty
+            // frame at the end of every sentence.
+            drawer(ctx, canvas.width, canvas.height, frameIdx);
+            setAnimFrame(frameIdx);
+
+            frameIdx += steps;
+            if (frameIdx >= totalFrames) {
+                playState.playing = false;
+                framePlayRef.current = null;
+                // Hold the closing pose for a beat instead of cutting to idle.
+                setTimeout(() => setAnimState('idle'), 800);
+            }
         };
         requestAnimationFrame(playLoop);
     };
