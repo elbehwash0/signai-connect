@@ -25,10 +25,11 @@ const TIER_LABEL: Record<Tier, string> = {
 
 /**
  * How long a first play of a `fetch` word takes: the server downloads the clip
- * from its source host and runs pose extraction over it. Measured at 2-3 s per
- * word; the number is only used to set the user's expectation while waiting.
+ * from its source host and runs pose extraction over it. Measured 1.8 s on
+ * spreadthesign up to 7 s on aslbricks, which serves multi-megabyte clips — so
+ * the copy gives the range rather than a single number it would often miss.
  */
-const FETCH_HINT_SECONDS = 3;
+const FETCH_HINT = '2-7 seconds';
 
 const TIER_CLASS: Record<Tier, string> = {
     ready: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
@@ -540,7 +541,7 @@ export default function DictionaryPage() {
                                             Downloading this sign{pending.source ? ` from ${pending.source}` : ''}…
                                         </span>
                                         <span className="text-[#8888A0] text-xs mt-1">
-                                            About {FETCH_HINT_SECONDS} seconds the first time. It is cached
+                                            About {FETCH_HINT} the first time. It is cached
                                             afterwards and plays instantly.
                                         </span>
                                     </>
