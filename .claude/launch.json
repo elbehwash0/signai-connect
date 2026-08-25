@@ -18,10 +18,9 @@
     {
       "name": "frontend-verify",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": ["run", "dev", "--", "--port", "5199", "--strictPort"],
       "cwd": "frontend",
-      "port": 5199,
-      "autoPort": true
+      "port": 5199
     }
   ]
 }
