@@ -16,14 +16,30 @@ export default function UserAvatar({
     title
 }: UserAvatarProps) {
     const isClickable = !!onClick;
-    const clickClasses = isClickable ? "cursor-pointer transition-transform active:scale-95 hover:opacity-90" : "";
+    const clickClasses = isClickable ? "cursor-pointer transition-transform duration-200 active:scale-95 hover:opacity-90" : "";
+    // A div with an onClick cannot be reached by Tab and does not fire on Enter.
+    // Where the avatar is the control, make it behave like one.
+    const a11y = isClickable
+        ? {
+            role: 'button' as const,
+            tabIndex: 0,
+            onKeyDown: (e: React.KeyboardEvent) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onClick?.();
+                }
+            },
+        }
+        : {};
 
     if (url) {
         return (
             <div
                 onClick={onClick}
                 title={title}
-                className={`${className} ${clickClasses} rounded-full bg-center bg-cover border border-white/[0.06]/40 flex-shrink-0`}
+                aria-label={isClickable ? (title || name) : undefined}
+                {...a11y}
+                className={`${className} ${clickClasses} rounded-full bg-center bg-cover border border-line flex-shrink-0`}
                 style={{ backgroundImage: `url(${url})` }}
             />
         );
@@ -56,7 +72,9 @@ export default function UserAvatar({
         <div
             onClick={onClick}
             title={title}
-            className={`${className} ${clickClasses} rounded-full flex items-center justify-center font-bold text-center flex-shrink-0 border border-white/[0.06]/40 ${colorClass}`}
+            aria-label={isClickable ? (title || name) : undefined}
+            {...a11y}
+            className={`${className} ${clickClasses} rounded-full flex items-center justify-center font-bold text-center flex-shrink-0 border border-line ${colorClass}`}
         >
             {letter}
         </div>

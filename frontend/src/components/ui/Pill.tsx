@@ -1,0 +1,114 @@
+import type { ReactNode } from 'react';
+import { NavLink } from 'react-router-dom';
+
+/**
+ * The design's rounded surface container — the shape the navbar, toolbars and
+ * segmented controls are all built from.
+ */
+export function Pill({
+    children,
+    className = '',
+    as: Tag = 'div',
+}: {
+    children: ReactNode;
+    className?: string;
+    as?: 'div' | 'nav' | 'ul';
+}) {
+    return (
+        <Tag className={`bg-surface border border-line rounded-xl ${className}`}>
+            {children}
+        </Tag>
+    );
+}
+
+const SEG_BASE =
+    'inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 min-h-10 ' +
+    'text-body-sm font-medium transition-all duration-200 cursor-pointer whitespace-nowrap';
+const SEG_ON = 'bg-accent text-on-accent shadow-sm';
+const SEG_OFF = 'text-ink-3 hover:text-ink hover:bg-surface-hover';
+
+export interface Segment {
+    /** Route to navigate to. */
+    to: string;
+    label: ReactNode;
+}
+
+/**
+ * Segmented control whose segments are routes (Sign-to-Text / Text-to-Sign).
+ *
+ * These are links, not buttons: each mode is its own URL, so it must be
+ * shareable, bookmarkable and reachable with the back button. `aria-current`
+ * comes from NavLink, which is what tells a screen reader which one is active —
+ * the accent fill alone conveys it only to people who can see it.
+ */
+export function SegmentedNav({
+    segments,
+    label,
+    className = '',
+}: {
+    segments: Segment[];
+    /** Names the group, e.g. "Translation mode". */
+    label: string;
+    className?: string;
+}) {
+    return (
+        <nav
+            aria-label={label}
+            className={`inline-flex items-center gap-1 bg-surface border border-line rounded-full p-1 ${className}`}
+        >
+            {segments.map((s) => (
+                <NavLink
+                    key={s.to}
+                    to={s.to}
+                    className={({ isActive }) => `${SEG_BASE} ${isActive ? SEG_ON : SEG_OFF}`}
+                >
+                    {s.label}
+                </NavLink>
+            ))}
+        </nav>
+    );
+}
+
+/**
+ * Segmented control over in-page state (a filter, a view mode).
+ *
+ * `aria-pressed` rather than a tablist, because these do not switch between
+ * tabpanels — announcing them as tabs would promise a panel relationship that
+ * does not exist.
+ */
+export function Segmented<T extends string>({
+    options,
+    value,
+    onChange,
+    label,
+    className = '',
+}: {
+    options: { value: T; label: ReactNode }[];
+    value: T;
+    onChange: (value: T) => void;
+    label: string;
+    className?: string;
+}) {
+    return (
+        <div
+            role="group"
+            aria-label={label}
+            className={`inline-flex items-center gap-1 bg-surface border border-line rounded-full p-1 ${className}`}
+        >
+            {options.map((o) => {
+                const on = o.value === value;
+                return (
+                    <button
+                        key={o.value}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => onChange(o.value)}
+                        className={`${SEG_BASE} ${on ? SEG_ON : SEG_OFF}`}
+                    >
+                        {o.label}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
