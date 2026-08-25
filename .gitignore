@@ -92,3 +92,6 @@ sign_translator/structure.txt
 
 # Generated verification reports
 sign_translator/tools/*_report.txt
+
+# TypeScript incremental build cache
+frontend/tsconfig.tsbuildinfo
