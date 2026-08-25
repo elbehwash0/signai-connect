@@ -1,10 +1,14 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import PageShell from '../components/ui/PageShell';
+import { IconButton } from '../components/ui/Button';
 import {
     drawSkeleton, drawStage, fitBox, idlePose, labelAtFrame, loadImage,
-    createTrails, resetTrails, createPacer, type WordBoundary,
+    createTrails, resetTrails, createPacer, STAGE_BG, type WordBoundary,
 } from '../lib/skeleton';
 import { requestSign, fetchDictionaryWords, absoluteSignUrl, type SignResponse } from '../lib/signApi';
+import {
+    CloudOff, Info, Pause, PlayArrow, ProgressActivity, Replay, Search, Sync, Warning,
+} from '../components/ui/icons';
 
 type Tier = 'ready' | 'fetch' | 'unavailable';
 
@@ -31,10 +35,17 @@ const TIER_LABEL: Record<Tier, string> = {
  */
 const FETCH_HINT = '2-7 seconds';
 
+/**
+ * Tier badges, on page tokens rather than fixed dark-theme values.
+ *
+ * These were `text-emerald-400` / `text-sky-400` on 10% tints, which are legible
+ * on a near-black panel and about 2:1 on a white card. Emerald/sky 700 clear 4.5:1
+ * on the light card and the `dark:` values restore the bright pair.
+ */
 const TIER_CLASS: Record<Tier, string> = {
-    ready: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-    fetch: 'bg-sky-500/10 text-sky-400 border-sky-500/20',
-    unavailable: 'bg-white/[0.04] text-[#6b6b80] border-white/[0.06]',
+    ready: 'bg-emerald-500/10 text-emerald-700 border-emerald-600/25 dark:text-emerald-300 dark:border-emerald-400/25',
+    fetch: 'bg-sky-500/10 text-sky-700 border-sky-600/25 dark:text-sky-300 dark:border-sky-400/25',
+    unavailable: 'bg-surface text-ink-3 border-line',
 };
 
 /**
@@ -55,7 +66,6 @@ function drawIdlePose(ctx: CanvasRenderingContext2D, w: number, h: number, t: nu
 }
 
 export default function DictionaryPage() {
-    const navigate = useNavigate();
     const [searchQuery, setSearchQuery] = useState('');
     const [entries, setEntries] = useState<DictEntry[]>([]);
     const [counts, setCounts] = useState<Partial<Record<Tier, number>>>({});
@@ -440,66 +450,64 @@ export default function DictionaryPage() {
         ? labelAtFrame(animBoundaries, animFrame)
         : null;
 
+    const isSelected = (e: DictEntry) =>
+        !!selectedEntry && selectedEntry.word === e.word && selectedEntry.english === e.english;
+
+    const filters: [typeof tierFilter, string][] = [
+        ['all', `All${entries.length ? ` (${entries.length})` : ''}`],
+        ['ready', `Instant${counts.ready ? ` (${counts.ready})` : ''}`],
+        ['fetch', `Downloads${counts.fetch ? ` (${counts.fetch})` : ''}`],
+        // "No sign" is hidden when nothing falls in it, which is now the normal case.
+        ...(counts.unavailable
+            ? [['unavailable', `No sign (${counts.unavailable})`] as [typeof tierFilter, string]]
+            : []),
+    ];
+
     return (
-        <div className="bg-[#06060b] text-[#F0F0F8] min-h-screen flex flex-col antialiased animate-fade-in">
-            {/* Header */}
-            <header className="sticky top-0 z-40 bg-[#06060b]/80 backdrop-blur-xl border-b border-white/[0.06] w-full h-20 px-6 flex items-center justify-between">
-                <div className="flex-1">
-                    <button onClick={() => navigate('/dashboard')} className="inline-flex items-center gap-2 text-[#8888A0] hover:text-[#6C5CE7] transition-colors py-2 group">
-                        <span className="material-symbols-outlined text-xl group-hover:-translate-x-1 transition-transform">arrow_back</span>
-                        <span className="font-label-bold text-label-bold">Back to Dashboard</span>
-                    </button>
-                </div>
-                
-                <div className="flex-[2] max-w-xl mx-auto">
-                    <div className="relative w-full">
-                        <div className="absolute inset-y-0 flex items-center pointer-events-none text-[#8888A0] left-0 pl-4">
-                            <span className="material-symbols-outlined">search</span>
-                        </div>
+        <PageShell
+            fullHeight
+            footer={false}
+            contained={false}
+            className="flex flex-col lg:flex-row gap-4 px-4 sm:px-6 lg:px-8 pt-3 pb-4 sm:pb-6"
+        >
+            {/* ── Word list ── */}
+            <aside className="flex flex-col shrink-0 w-full lg:w-80 xl:w-96 max-h-[42vh] lg:max-h-none rounded-2xl bg-card border border-line overflow-hidden">
+                <div className="p-3 border-b border-line">
+                    <h1 className="sr-only">Sign dictionary</h1>
+                    <label htmlFor="dict-search" className="sr-only">Search the dictionary</label>
+                    <div className="relative">
+                        <Search
+                            size={16}
+                            aria-hidden="true"
+                            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3 pointer-events-none"
+                        />
                         <input
-                            type="text"
+                            id="dict-search"
+                            type="search"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="block w-full py-2.5 bg-[#0d0d14] border border-white/[0.06] rounded-full text-white focus:ring-2 focus:ring-[#6C5CE7] focus:border-transparent transition-all placeholder:text-[#8888A0] pl-12 pr-4 text-sm"
-                            placeholder="Search sign language dictionary..."
+                            /* text-base, not the 13px body step: iOS Safari zooms the
+                               page when a focused input is under 16px. */
+                            className="w-full rounded-full bg-surface border border-line pl-10 pr-4 min-h-11 text-base text-ink placeholder:text-ink-3 focus:outline-none focus:border-accent/60 transition-colors duration-200"
+                            placeholder="Arabic or English…"
+                            dir="auto"
                         />
-                    </div>
-                </div>
-                <div className="flex-1" />
-            </header>
-
-            {/* Main Stage */}
-            <main className="flex-grow flex flex-col lg:flex-row p-6 w-full max-w-[1280px] mx-auto gap-6">
-                
-                {/* Dictionary Sidebar List */}
-                <div className="w-full lg:w-1/3 bg-[#0d0d14] border border-white/[0.06] rounded-2xl p-4 flex flex-col h-[500px]">
-                    <div className="flex items-baseline justify-between mb-3">
-                        <h3 className="text-white font-bold">Words &amp; Gestures</h3>
-                        <span className="text-[11px] text-[#6b6b80]">
-                            {loading ? 'loading…' : `${filteredData.length} of ${entries.length}`}
-                        </span>
                     </div>
 
                     {/* Availability filter. The counts are the honest ones from the
                         server: how many words can actually be signed, not how many
-                        rows the dictionary file happens to have. "No sign" is hidden
-                        when nothing falls in it, which is now the normal case. */}
-                    <div className="flex gap-1.5 mb-3 flex-wrap">
-                        {([
-                            ['all', `All${entries.length ? ` (${entries.length})` : ''}`],
-                            ['ready', `Instant${counts.ready ? ` (${counts.ready})` : ''}`],
-                            ['fetch', `Downloads${counts.fetch ? ` (${counts.fetch})` : ''}`],
-                            ...(counts.unavailable
-                                ? [['unavailable', `No sign (${counts.unavailable})`]]
-                                : []),
-                        ] as [typeof tierFilter, string][]).map(([value, label]) => (
+                        rows the dictionary file happens to have. */}
+                    <div role="group" aria-label="Filter by availability" className="flex flex-wrap gap-1.5 mt-2.5">
+                        {filters.map(([value, label]) => (
                             <button
                                 key={value}
+                                type="button"
                                 onClick={() => setTierFilter(value)}
-                                className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border transition-colors ${
+                                aria-pressed={tierFilter === value}
+                                className={`rounded-full border px-3.5 min-h-11 text-micro font-semibold transition-colors duration-200 cursor-pointer ${
                                     tierFilter === value
-                                        ? 'bg-[#6C5CE7]/15 text-[#6C5CE7] border-[#6C5CE7]/30'
-                                        : 'text-[#8888A0] border-white/[0.06] hover:text-[#F0F0F8] hover:bg-white/[0.04]'
+                                        ? 'bg-accent text-on-accent border-accent'
+                                        : 'bg-surface text-ink-2 border-line hover:text-ink hover:border-line-strong'
                                 }`}
                             >
                                 {label}
@@ -507,174 +515,238 @@ export default function DictionaryPage() {
                         ))}
                     </div>
 
-                    {loadError && (
-                        <p className="text-amber-400/90 text-xs mb-2">{loadError}</p>
-                    )}
-
-                    <div className="flex-grow overflow-y-auto space-y-1 pr-1">
-                        {loading ? (
-                            <p className="text-[#8888A0] text-sm p-4 text-center">Loading dictionary…</p>
-                        ) : visible.length > 0 ? (
-                            <>
-                                {visible.map((entry, i) => (
-                                    <button
-                                        key={`${entry.english}|${entry.word}|${i}`}
-                                        onClick={() => selectEntry(entry)}
-                                        className={`w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl transition-all ${selectedEntry && selectedEntry.word === entry.word && selectedEntry.english === entry.english ? 'bg-gradient-to-r from-[#6C5CE7] to-[#6C5CE7]/80 text-white' : 'text-[#8888A0] hover:bg-white/[0.04] hover:text-[#F0F0F8]'} ${entry.tier === 'unavailable' ? 'opacity-60' : ''}`}
-                                    >
-                                        <div className="text-left min-w-0">
-                                            <span className="font-bold block truncate" dir="auto">{entry.word || entry.english}</span>
-                                            <span className="text-xs opacity-80 block truncate">{entry.english}</span>
-                                        </div>
-                                        {pending && pending.word === entry.word && pending.english === entry.english ? (
-                                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap bg-sky-500/10 text-sky-400 border-sky-500/20 inline-flex items-center gap-1">
-                                                <span className="material-symbols-outlined animate-spin text-[12px] leading-none">progress_activity</span>
-                                                {entry.tier === 'fetch' ? 'Fetching' : 'Loading'}
-                                            </span>
-                                        ) : (
-                                            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${TIER_CLASS[entry.tier]}`}>
-                                                {TIER_LABEL[entry.tier]}
-                                            </span>
-                                        )}
-                                    </button>
-                                ))}
-                                {filteredData.length > visible.length && (
-                                    <button
-                                        onClick={() => setVisibleCount(c => c + PAGE_SIZE)}
-                                        className="w-full py-2.5 mt-1 text-xs font-semibold text-[#6C5CE7] hover:bg-white/[0.04] rounded-xl transition-colors"
-                                    >
-                                        Show {Math.min(PAGE_SIZE, filteredData.length - visible.length)} more
-                                        <span className="text-[#6b6b80] ml-1">
-                                            ({filteredData.length - visible.length} left)
-                                        </span>
-                                    </button>
-                                )}
-                            </>
-                        ) : (
-                            <p className="text-[#8888A0] text-sm p-4 text-center">No words match your search.</p>
-                        )}
-                    </div>
+                    <p className="mt-2 text-micro text-ink-3 nums" aria-live="polite">
+                        {loading
+                            ? 'Loading the dictionary…'
+                            : `${filteredData.length.toLocaleString('en-US')} of ${entries.length.toLocaleString('en-US')} words`}
+                    </p>
                 </div>
 
-                {/* Animation Stage */}
-                <div className="flex-1 flex flex-col">
-                    <div ref={stageRef} className="relative w-full aspect-video bg-[#06060b] border border-white/[0.06] rounded-2xl overflow-hidden shadow-lg flex flex-col items-center justify-center">
-                        <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
-                        
-                        {animState === 'generating' && (
-                            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40 backdrop-blur-sm z-30">
-                                <span className="material-symbols-outlined animate-spin text-4xl text-transparent bg-clip-text bg-gradient-to-br from-[#6C5CE7] to-[#00CEC9] mb-3">progress_activity</span>
-                                {pending?.tier === 'fetch' ? (
-                                    <>
-                                        <span className="text-white font-semibold">
-                                            Downloading this sign{pending.source ? ` from ${pending.source}` : ''}…
-                                        </span>
-                                        <span className="text-[#8888A0] text-xs mt-1">
-                                            About {FETCH_HINT} the first time. It is cached
-                                            afterwards and plays instantly.
-                                        </span>
-                                    </>
-                                ) : (
-                                    <span className="text-white font-semibold">Building the animation…</span>
-                                )}
-                            </div>
-                        )}
-                        {animState === 'notfound' && (
-                            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 backdrop-blur-sm z-30 px-8 text-center">
-                                <span className="material-symbols-outlined text-4xl text-amber-500 mb-3">
-                                    {failure?.tier === 'fetch' ? 'cloud_off' : 'info'}
-                                </span>
-                                {failure?.tier === 'fetch' ? (
-                                    <>
-                                        <span className="text-white font-semibold">
-                                            Could not download this sign right now.
-                                        </span>
-                                        <span className="text-[#8888A0] text-xs mt-1">
-                                            {failure.source
-                                                ? `${failure.source} did not answer.`
-                                                : 'The source host did not answer.'}{' '}
-                                            Press replay to try again.
-                                        </span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <span className="text-white font-semibold">No sign recorded for this word yet.</span>
-                                        <span className="text-[#8888A0] text-xs mt-1">
-                                            This entry is not in the sign vocabulary, so there is no clip to
-                                            download.
-                                        </span>
-                                    </>
-                                )}
-                            </div>
-                        )}
+                {loadError && (
+                    <div
+                        role="status"
+                        className="flex items-start gap-2 m-3 rounded-xl border border-warn/30 bg-warn/10 px-3 py-2.5 text-body-sm text-warn"
+                    >
+                        <Warning size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+                        <span>{loadError}</span>
+                    </div>
+                )}
 
-                        {/* Arabic & English Overlay */}
-                        <div className="absolute bottom-6 right-6 z-20 text-right">
-                            <h2 className="text-4xl font-black text-white" dir="auto">
-                                {selectedEntry ? (selectedEntry.word || selectedEntry.english) : ''}
-                            </h2>
-                            <p className="font-caption-xs text-xs text-[#8888A0] uppercase tracking-widest mt-1">
-                                {selectedEntry?.english}
-                                {/* A phrase expands to several signs; name the one on screen. */}
-                                {currentLabel && animBoundaries.length > 1 && (
-                                    <span className="ml-2 text-[#6C5CE7]">
-                                        {currentLabel.word} {currentLabel.index + 1}/{animBoundaries.length}
+                <div className="flex-1 min-h-0 overflow-y-auto p-2">
+                    {loading ? (
+                        <p className="p-4 text-center text-body-sm text-ink-3">Loading dictionary…</p>
+                    ) : visible.length > 0 ? (
+                        <>
+                            <ul className="space-y-0.5">
+                                {visible.map((entry, i) => (
+                                    <li key={`${entry.english}|${entry.word}|${i}`}>
+                                        <button
+                                            type="button"
+                                            onClick={() => selectEntry(entry)}
+                                            aria-current={isSelected(entry) ? 'true' : undefined}
+                                            className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 min-h-11 text-left transition-colors duration-200 cursor-pointer ${
+                                                isSelected(entry)
+                                                    ? 'bg-accent text-on-accent'
+                                                    : 'text-ink-2 hover:bg-surface hover:text-ink'
+                                            }`}
+                                        >
+                                            <span className="min-w-0">
+                                                <span className="block truncate font-medium text-nav-lg" dir="auto">
+                                                    {entry.word || entry.english}
+                                                </span>
+                                                <span className={`block truncate text-micro ${isSelected(entry) ? 'opacity-80' : 'text-ink-3'}`}>
+                                                    {entry.english}
+                                                </span>
+                                            </span>
+
+                                            {pending && pending.word === entry.word && pending.english === entry.english ? (
+                                                <span className="inline-flex items-center gap-1 shrink-0 rounded-full border px-2 py-0.5 text-micro font-semibold whitespace-nowrap bg-sky-500/10 text-sky-700 border-sky-600/25 dark:text-sky-300 dark:border-sky-400/25">
+                                                    <ProgressActivity size={11} aria-hidden="true" className="animate-spin" />
+                                                    {entry.tier === 'fetch' ? 'Fetching' : 'Loading'}
+                                                </span>
+                                            ) : (
+                                                <span className={`shrink-0 rounded-full border px-2 py-0.5 text-micro font-semibold whitespace-nowrap ${
+                                                    isSelected(entry)
+                                                        ? 'bg-white/15 text-on-accent border-white/25'
+                                                        : TIER_CLASS[entry.tier]
+                                                }`}>
+                                                    {TIER_LABEL[entry.tier]}
+                                                </span>
+                                            )}
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+
+                            {filteredData.length > visible.length && (
+                                <button
+                                    type="button"
+                                    onClick={() => setVisibleCount(c => c + PAGE_SIZE)}
+                                    className="w-full mt-1.5 rounded-xl min-h-11 text-body-sm font-semibold text-accent hover:bg-accent/10 transition-colors duration-200 cursor-pointer"
+                                >
+                                    Show {Math.min(PAGE_SIZE, filteredData.length - visible.length)} more
+                                    <span className="ml-1 font-normal text-ink-3 nums">
+                                        ({(filteredData.length - visible.length).toLocaleString('en-US')} left)
                                     </span>
-                                )}
-                            </p>
-                            {selectedEntry && (
-                                <span className={`inline-block mt-2 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${TIER_CLASS[selectedEntry.tier]}`}>
-                                    {TIER_LABEL[selectedEntry.tier]}
-                                    {selectedEntry.source ? ` · ${selectedEntry.source}` : ''}
-                                </span>
+                                </button>
+                            )}
+                        </>
+                    ) : (
+                        <p className="p-4 text-center text-body-sm text-ink-3">
+                            No words match “{searchTrimmed}”.
+                        </p>
+                    )}
+                </div>
+            </aside>
+
+            {/* ── Stage + controls ── */}
+            <div className="flex-1 flex flex-col gap-3 min-h-0 min-w-0">
+                {/* Dark on purpose, and taking its colour from the renderer: the
+                    sprite-sheet path draws frames Python rendered against STAGE_BG,
+                    so a light canvas would make the two paths look unrelated. */}
+                <div
+                    ref={stageRef}
+                    className="relative flex-1 min-h-0 rounded-2xl border border-line overflow-hidden"
+                    style={{ backgroundColor: STAGE_BG }}
+                >
+                    <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
+
+                    {animState === 'generating' && (
+                        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-black/45 backdrop-blur-sm px-8 text-center">
+                            <ProgressActivity size={32} aria-hidden="true" className="animate-spin text-white/80" />
+                            {pending?.tier === 'fetch' ? (
+                                <>
+                                    <p className="text-body-sm font-semibold text-white">
+                                        Downloading this sign{pending.source ? ` from ${pending.source}` : ''}…
+                                    </p>
+                                    <p className="text-micro text-white/70 max-w-xs">
+                                        About {FETCH_HINT} the first time. It is cached afterwards and
+                                        plays instantly.
+                                    </p>
+                                </>
+                            ) : (
+                                <p className="text-body-sm font-semibold text-white">Building the animation…</p>
                             )}
                         </div>
+                    )}
 
-                        {/* Playing State Badge */}
-                        <div className="absolute top-4 left-4 z-10 flex items-center gap-2 glass px-3 py-1.5 rounded-full">
-                            <div className={`status-dot ${isPlaying ? 'bg-[#6C5CE7] animate-ping' : 'bg-[#8888A0]'} `} />
-                            <span className="text-[10px] font-bold text-[#F0F0F8] uppercase tracking-wider">{isPlaying ? 'Playing' : 'Paused'}</span>
+                    {animState === 'notfound' && (
+                        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-black/55 backdrop-blur-sm px-8 text-center">
+                            {failure?.tier === 'fetch' ? (
+                                <>
+                                    <CloudOff size={30} aria-hidden="true" className="text-amber-300" />
+                                    <p className="text-body-sm font-semibold text-white">
+                                        Could not download this sign right now.
+                                    </p>
+                                    <p className="text-micro text-white/70 max-w-xs">
+                                        {failure.source
+                                            ? `${failure.source} did not answer.`
+                                            : 'The source host did not answer.'}{' '}
+                                        Press replay to try again.
+                                    </p>
+                                </>
+                            ) : (
+                                <>
+                                    <Info size={30} aria-hidden="true" className="text-amber-300" />
+                                    <p className="text-body-sm font-semibold text-white">
+                                        No sign recorded for this word yet.
+                                    </p>
+                                    <p className="text-micro text-white/70 max-w-xs">
+                                        This entry is not in the sign vocabulary, so there is no clip to
+                                        download.
+                                    </p>
+                                </>
+                            )}
                         </div>
+                    )}
+
+                    {/* Word overlay. Fixed light values, not page tokens: this sits on
+                        the canvas, which is the same dark surface in both themes. */}
+                    <div className="absolute bottom-5 right-5 z-20 text-right max-w-[70%]">
+                        <p className="text-3xl sm:text-4xl font-semibold text-white" dir="auto">
+                            {selectedEntry ? (selectedEntry.word || selectedEntry.english) : ''}
+                        </p>
+                        <p className="mt-1 text-micro font-semibold uppercase tracking-wider text-white/65">
+                            {selectedEntry?.english}
+                            {/* A phrase expands to several signs; name the one on screen. */}
+                            {currentLabel && animBoundaries.length > 1 && (
+                                <span className="ml-2 text-white nums">
+                                    {currentLabel.word} {currentLabel.index + 1}/{animBoundaries.length}
+                                </span>
+                            )}
+                        </p>
+                        {selectedEntry && (
+                            <span className="inline-block mt-2 rounded-full bg-black/50 px-2.5 py-0.5 text-micro font-semibold text-white/85">
+                                {TIER_LABEL[selectedEntry.tier]}
+                                {selectedEntry.source ? ` · ${selectedEntry.source}` : ''}
+                            </span>
+                        )}
                     </div>
 
-                    {/* Controls Bar */}
-                    <div className="w-full mt-4 bg-[#0d0d14] border border-white/[0.06] rounded-xl p-4 flex items-center justify-between shadow-sm">
-                        <div className="flex items-center gap-4">
-                            <button onClick={handlePlayPause} className="w-12 h-12 bg-gradient-to-r from-[#6C5CE7] to-[#00CEC9] shadow-[0_0_15px_rgba(108,92,231,0.5)] text-white rounded-full flex items-center justify-center hover:scale-105 transition-all">
-                                <span className="material-symbols-outlined text-2xl">
-                                    {isPlaying ? 'pause' : 'play_arrow'}
-                                </span>
-                            </button>
-                            <button onClick={handleReplay} className="w-10 h-10 text-[#8888A0] hover:text-[#F0F0F8] hover:bg-white/[0.04] rounded-full flex items-center justify-center transition-colors" title="Replay">
-                                <span className="material-symbols-outlined text-xl">replay</span>
-                            </button>
-                            <div className="w-px h-6 bg-white/[0.06] mx-2" />
-                            <button
-                                onClick={() => setIsLooping(!isLooping)}
-                                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors ${isLooping ? 'bg-[#6C5CE7]/15 text-[#6C5CE7]' : 'text-[#8888A0] hover:text-[#F0F0F8] hover:bg-white/[0.04]'} `}
-                            >
-                                <span className="material-symbols-outlined text-base">sync</span>
-                                <span className="text-xs font-semibold">Loop</span>
-                            </button>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                            <select
-                                value={speed}
-                                onChange={(e) => {
-                                    setSpeed(parseFloat(e.target.value));
-                                    (window as any).dictionarySpeed = parseFloat(e.target.value);
-                                }}
-                                className="appearance-none bg-[#06060b] border border-white/[0.06] text-[#F0F0F8] text-xs font-semibold rounded-lg pl-3 pr-8 py-2 focus:ring-[#6C5CE7] focus:border-[#6C5CE7] cursor-pointer"
-                            >
-                                <option value="1.0">1.0x Speed</option>
-                                <option value="0.75">0.75x Speed</option>
-                                <option value="0.5">0.5x Speed</option>
-                            </select>
-                        </div>
+                    <div className="absolute top-3 left-3 z-10 flex items-center gap-2 rounded-full bg-black/45 backdrop-blur-sm px-3 py-1.5">
+                        <span
+                            aria-hidden="true"
+                            className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-emerald-400' : 'bg-white/40'}`}
+                        />
+                        <span className="text-micro font-semibold uppercase tracking-wider text-white/85">
+                            {isPlaying ? 'Playing' : 'Paused'}
+                        </span>
                     </div>
                 </div>
-            </main>
-        </div>
+
+                {/* ── Controls ── */}
+                <div className="shrink-0 flex items-center justify-between gap-3 rounded-2xl bg-card border border-line p-2.5">
+                    <div className="flex items-center gap-1.5">
+                        <button
+                            type="button"
+                            onClick={handlePlayPause}
+                            aria-label={isPlaying ? 'Pause' : 'Play'}
+                            className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-accent text-on-accent hover:bg-accent-hover transition-colors duration-200 cursor-pointer"
+                        >
+                            {isPlaying
+                                ? <Pause size={20} aria-hidden="true" />
+                                : <PlayArrow size={20} aria-hidden="true" />}
+                        </button>
+
+                        <IconButton label="Replay from the start" onClick={handleReplay}>
+                            <Replay size={18} aria-hidden="true" />
+                        </IconButton>
+
+                        <span aria-hidden="true" className="w-px h-6 bg-line mx-1" />
+
+                        <button
+                            type="button"
+                            onClick={() => setIsLooping(!isLooping)}
+                            aria-pressed={isLooping}
+                            className={`inline-flex items-center gap-2 rounded-full px-3.5 min-h-11 text-body-sm font-medium transition-colors duration-200 cursor-pointer ${
+                                isLooping
+                                    ? 'bg-accent/10 text-accent'
+                                    : 'text-ink-2 hover:bg-surface hover:text-ink'
+                            }`}
+                        >
+                            <Sync size={16} aria-hidden="true" />
+                            Loop
+                        </button>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <label htmlFor="speed" className="sr-only">Playback speed</label>
+                        <select
+                            id="speed"
+                            value={speed}
+                            onChange={(e) => {
+                                setSpeed(parseFloat(e.target.value));
+                                (window as any).dictionarySpeed = parseFloat(e.target.value);
+                            }}
+                            className="rounded-full bg-surface border border-line px-3.5 min-h-11 text-body-sm font-medium text-ink focus:outline-none focus:border-accent/60 transition-colors duration-200 cursor-pointer"
+                        >
+                            <option value="1.0">1.0× speed</option>
+                            <option value="0.75">0.75× speed</option>
+                            <option value="0.5">0.5× speed</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </PageShell>
     );
 }

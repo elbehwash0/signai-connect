@@ -91,6 +91,7 @@ export {
     TriangleAlert as Warning,
     CircleCheck as CheckCircle,
     Info,
+    CloudOff,
     Bell as Notifications,
     Zap as Bolt,
     Flame as LocalFireDepartment,
