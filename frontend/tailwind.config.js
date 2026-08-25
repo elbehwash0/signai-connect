@@ -1,4 +1,19 @@
 /** @type {import('tailwindcss').Config} */
+
+/*
+ * Colours are declared as `rgb(var(--token) / <alpha-value>)` rather than hex so
+ * that a single `.dark` class on <html> reskins the whole app and Tailwind's
+ * opacity modifiers (bg-card/70, border-line/40) still compose. The variables
+ * themselves live in src/index.css.
+ *
+ * The block marked LEGACY maps the old dark-theme key names onto the new tokens.
+ * Roughly 8,900 lines of page markup still reference them; keeping them as
+ * aliases means every page compiles *and* picks up the new theme while the
+ * pages are converted one at a time, instead of the site being broken between
+ * the first page and the last. They are deleted once nothing references them.
+ */
+const token = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+
 export default {
     content: [
         "./index.html",
@@ -8,81 +23,100 @@ export default {
     theme: {
         extend: {
             colors: {
-                /* ── SignAI v2 Palette ── */
-                "bg": "#06060b",
-                "surface": "#0d0d14",
-                "surface-elevated": "#14141f",
-                "surface-hover": "#1a1a28",
-                
-                /* Accents */
-                "accent": "#6C5CE7",
-                "accent-secondary": "#00CEC9",
-                "accent-soft": "rgba(108, 92, 231, 0.15)",
-                
-                /* Text */
-                "text-primary": "#F0F0F8",
-                "text-secondary": "#8888A0",
-                "text-muted": "#555568",
-                
-                /* Borders */
-                "border-subtle": "rgba(255, 255, 255, 0.06)",
-                "border-hover": "rgba(255, 255, 255, 0.12)",
+                /* ── SignAI v3 semantic tokens ── */
+                page: token("page"),
+                surface: token("surface"),
+                "surface-hover": token("surface-hover"),
+                card: token("card"),
+                line: token("line"),
+                "line-strong": token("line-strong"),
 
-                /* Semantic */
-                "success": "#34D399",
-                "warning": "#FBBF24",
-                "danger": "#F87171",
-                "info": "#60A5FA",
-                
-                /* ── Legacy tokens (for backward compatibility) ── */
-                "primary": "#6C5CE7",
-                "primary-container": "#6C5CE7",
-                "on-primary": "#ffffff",
-                "on-primary-container": "#ffffff",
-                "secondary": "#00CEC9",
-                "on-secondary": "#003913",
-                "background": "#06060b",
-                "on-background": "#F0F0F8",
-                "on-surface": "#F0F0F8",
-                "on-surface-variant": "#8888A0",
-                "surface-container": "#14141f",
-                "surface-container-high": "#1a1a28",
-                "surface-container-highest": "#222230",
-                "surface-container-low": "#0d0d14",
-                "surface-container-lowest": "#06060b",
-                "outline": "#555568",
-                "outline-variant": "rgba(255, 255, 255, 0.08)",
-                "error": "#F87171",
-                "surface-variant": "#1a1a28",
-                "surface-dim": "#06060b",
-                "surface-bright": "#2a2a3a",
-                "surface-tint": "#6C5CE7",
-                "background-light": "#f6f6f8",
-                "background-dark": "#06060b",
-                "surface-dark": "#0d0d14",
-                "surface-light": "#ffffff",
+                ink: token("ink"),
+                "ink-2": token("ink-2"),
+                "ink-3": token("ink-3"),
+                "ink-faint": token("ink-faint"),
+
+                accent: token("accent"),
+                "accent-hover": token("accent-hover"),
+                "accent-soft": token("accent-soft"),
+                "on-accent": token("on-accent"),
+
+                success: token("success"),
+                warn: token("warn"),
+                danger: token("danger"),
+                info: token("info"),
+
+                /* ── LEGACY aliases → new tokens (removed in the cleanup pass) ── */
+                bg: token("page"),
+                "surface-elevated": token("card"),
+                "accent-secondary": token("accent"),
+                "text-primary": token("ink"),
+                "text-secondary": token("ink-3"),
+                "text-muted": token("ink-faint"),
+                "border-subtle": token("line"),
+                "border-hover": token("line-strong"),
+                warning: token("warn"),
+                primary: token("accent"),
+                "primary-container": token("accent-soft"),
+                "on-primary": token("on-accent"),
+                "on-primary-container": token("accent"),
+                secondary: token("accent"),
+                "on-secondary": token("on-accent"),
+                background: token("page"),
+                "on-background": token("ink"),
+                "on-surface": token("ink"),
+                "on-surface-variant": token("ink-3"),
+                "surface-container": token("surface"),
+                "surface-container-high": token("surface-hover"),
+                "surface-container-highest": token("line"),
+                "surface-container-low": token("surface"),
+                "surface-container-lowest": token("page"),
+                outline: token("line-strong"),
+                "outline-variant": token("line"),
+                error: token("danger"),
+                "surface-variant": token("surface"),
+                "surface-dim": token("page"),
+                "surface-bright": token("card"),
+                "surface-tint": token("accent"),
+                "background-light": token("page"),
+                "background-dark": token("page"),
+                "surface-dark": token("surface"),
+                "surface-light": token("card"),
             },
             fontFamily: {
-                "sans": ["Inter", "system-ui", "-apple-system", "sans-serif"],
-                "display": ["Inter", "sans-serif"],
-                "display-hero": ["Inter"],
-                "headline-section": ["Inter"],
-                "body-lg": ["Inter"],
-                "body-base": ["Inter"],
-                "label-bold": ["Inter"],
-                "caption-xs": ["Inter"],
+                sans: ["Figtree", "system-ui", "-apple-system", "sans-serif"],
+                display: ["Figtree", "system-ui", "sans-serif"],
+                arabic: ["'Noto Sans Arabic'", "Figtree", "system-ui", "sans-serif"],
+                /* LEGACY aliases */
+                "display-hero": ["Figtree", "sans-serif"],
+                "headline-section": ["Figtree", "sans-serif"],
+                "body-lg": ["Figtree", "sans-serif"],
+                "body-base": ["Figtree", "sans-serif"],
+                "label-bold": ["Figtree", "sans-serif"],
+                "caption-xs": ["Figtree", "sans-serif"],
             },
             fontSize: {
-                "display-hero": ["2.5rem", { lineHeight: "3rem", fontWeight: "800", letterSpacing: "-0.025em" }],
-                "headline-section": ["1.5rem", { lineHeight: "2rem", fontWeight: "700", letterSpacing: "-0.01em" }],
-                "body-lg": ["1.125rem", { lineHeight: "1.75rem", fontWeight: "400" }],
-                "body-base": ["0.9375rem", { lineHeight: "1.5rem", fontWeight: "400" }],
+                /* The design's exact steps, as named utilities so the odd sizes
+                   (11.5px, 13px) are not retyped as arbitrary values per page. */
+                micro: ["11.5px", { lineHeight: "1.4" }],
+                nav: ["12px", { lineHeight: "1.4" }],
+                "nav-lg": ["14px", { lineHeight: "1.4" }],
+                "body-sm": ["13px", { lineHeight: "1.5" }],
+                hero: ["1.5rem", { lineHeight: "1.15", letterSpacing: "-0.02em" }],
+                "hero-lg": ["1.75rem", { lineHeight: "1.15", letterSpacing: "-0.02em" }],
+                "hero-xl": ["2.25rem", { lineHeight: "1.1", letterSpacing: "-0.025em" }],
+
+                /* LEGACY named steps */
+                "display-hero": ["2.25rem", { lineHeight: "1.1", fontWeight: "600", letterSpacing: "-0.025em" }],
+                "headline-section": ["1.5rem", { lineHeight: "1.2", fontWeight: "600", letterSpacing: "-0.02em" }],
+                "body-lg": ["1.0625rem", { lineHeight: "1.6", fontWeight: "400" }],
+                "body-base": ["0.9375rem", { lineHeight: "1.6", fontWeight: "400" }],
                 "label-bold": ["0.8125rem", { lineHeight: "1.25rem", fontWeight: "600" }],
                 "caption-xs": ["0.75rem", { lineHeight: "1rem", fontWeight: "500" }],
             },
             spacing: {
                 "container-max": "1280px",
-                "gutter": "1.5rem",
+                gutter: "1.5rem",
                 "section-gap": "2.5rem",
                 "card-padding": "1.5rem",
                 "element-gap": "1rem",
@@ -96,19 +130,29 @@ export default {
                 full: "9999px",
             },
             boxShadow: {
-                'glow': '0 0 30px rgba(108, 92, 231, 0.15)',
-                'glow-lg': '0 0 60px rgba(108, 92, 231, 0.25)',
-                'glow-accent': '0 0 20px rgba(108, 92, 231, 0.3)',
-                'card': '0 4px 12px rgba(0, 0, 0, 0.4)',
-                'card-hover': '0 8px 30px rgba(0, 0, 0, 0.5)',
+                sm: "var(--shadow-sm)",
+                DEFAULT: "var(--shadow-sm)",
+                md: "var(--shadow-md)",
+                lg: "var(--shadow-lg)",
+                /* LEGACY: the old purple glows become plain elevation — a flat
+                   light theme has no glow, but the class names are still in use. */
+                glow: "var(--shadow-sm)",
+                "glow-lg": "var(--shadow-md)",
+                "glow-accent": "var(--shadow-sm)",
+                card: "var(--shadow-sm)",
+                "card-hover": "var(--shadow-md)",
+            },
+            transitionDuration: {
+                DEFAULT: "200ms",
             },
             animation: {
-                'float': 'float 3s ease-in-out infinite',
-                'fade-in': 'fade-in 0.4s ease-out both',
-                'fade-in-scale': 'fade-in-scale 0.3s ease-out both',
-                'slide-up': 'slide-up 0.5s ease-out both',
-                'gradient': 'gradient-shift 3s ease infinite',
-                'shimmer': 'shimmer 1.5s ease-in-out infinite',
+                "fade-in": "fade-in 0.4s ease-out both",
+                "fade-in-scale": "fade-in-scale 0.3s ease-out both",
+                "slide-up": "slide-up 0.5s ease-out both",
+                shimmer: "shimmer 1.5s ease-in-out infinite",
+                /* LEGACY */
+                float: "fade-in 0.4s ease-out both",
+                gradient: "fade-in 0.4s ease-out both",
             },
         },
     },

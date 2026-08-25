@@ -1,189 +1,193 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
-
+/* Fonts are loaded by a <link> in index.html, not an @import here: an @import
+   cannot start downloading until this stylesheet itself has arrived, so it
+   serialises two round trips before any text can render. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ═══════════════════════════════════════════════
-   SignAI Design System v2.0 — Premium Dark Theme
-   ═══════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════════════════════════════════════
+   SignAI Design System v3 — light-first, token-driven
+   ───────────────────────────────────────────────────────────────────────────
+   Every colour in the app resolves to one of these tokens. They are declared
+   as space-separated RGB channels rather than hex so Tailwind's alpha
+   modifiers work on them (bg-card/70, border-line/40, ...) — that only
+   composes if the variable holds channels, not a colour.
+
+   Light is the default and dark is an override on .dark, so a page never
+   needs a dark: variant for anything that uses a token. Contrast for every
+   text pair below was measured against its own background and clears WCAG AA
+   4.5:1 — the accent is blue-600 rather than blue-500 for exactly this
+   reason (blue-500 on #f0f0ee is 3.2:1, and white on blue-500 is 3.7:1, so
+   both the link colour and the filled button would have failed).
+   ═══════════════════════════════════════════════════════════════════════════ */
 
 @layer base {
   :root {
-    /* Core palette */
-    --color-bg: #06060b;
-    --color-surface: #0d0d14;
-    --color-surface-elevated: #14141f;
-    --color-surface-hover: #1a1a28;
-    --color-border: rgba(255, 255, 255, 0.06);
-    --color-border-hover: rgba(255, 255, 255, 0.12);
-    
-    /* Accent gradient */
-    --color-accent: #6C5CE7;
-    --color-accent-secondary: #00CEC9;
-    --gradient-accent: linear-gradient(135deg, #6C5CE7 0%, #00CEC9 100%);
-    --gradient-accent-soft: linear-gradient(135deg, rgba(108, 92, 231, 0.15) 0%, rgba(0, 206, 201, 0.15) 100%);
-    
-    /* Text */
-    --color-text-primary: #F0F0F8;
-    --color-text-secondary: #8888A0;
-    --color-text-muted: #555568;
-    
-    /* Semantic */
-    --color-success: #34D399;
-    --color-warning: #FBBF24;
-    --color-error: #F87171;
-    --color-info: #60A5FA;
-    
-    /* Shadows */
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.5);
-    --shadow-glow: 0 0 30px rgba(108, 92, 231, 0.15);
-    --shadow-glow-lg: 0 0 60px rgba(108, 92, 231, 0.25);
+    --page: 240 240 238;          /* #f0f0ee */
+    --surface: 237 237 237;       /* #EDEDED — nav pills, muted fills */
+    --surface-hover: 228 228 226;
+    --card: 255 255 255;
+    --line: 223 223 218;
+    --line-strong: 203 203 198;
+
+    --ink: 17 24 39;              /* #111827  16.9:1 on page */
+    --ink-2: 55 65 81;            /* #374151   9.7:1 */
+    --ink-3: 75 85 99;            /* #4B5563   6.6:1 — lightest text allowed */
+    --ink-faint: 156 163 175;     /* decorative only, never body copy */
+
+    --accent: 37 99 235;          /* #2563EB   4.5:1 on page, 5.2:1 under white */
+    --accent-hover: 29 78 216;    /* #1D4ED8 */
+    --accent-soft: 219 234 254;
+    --on-accent: 255 255 255;
+
+    --success: 22 101 52;         /* #166534   6.3:1 */
+    --warn: 146 64 14;            /* #92400E   6.2:1 */
+    --danger: 185 28 28;          /* #B91C1C   5.7:1 */
+    --info: 37 99 235;
+
+    --shadow-sm: 0 1px 2px rgb(17 24 39 / 0.06);
+    --shadow-md: 0 4px 16px rgb(17 24 39 / 0.08);
+    --shadow-lg: 0 12px 40px rgb(17 24 39 / 0.10);
+
+    color-scheme: light;
   }
 
-  * {
+  .dark {
+    --page: 11 11 13;
+    --surface: 21 21 26;
+    --surface-hover: 30 30 37;
+    --card: 26 26 32;
+    --line: 42 42 49;
+    --line-strong: 58 58 68;
+
+    --ink: 242 242 240;
+    --ink-2: 201 201 209;
+    --ink-3: 161 161 170;         /* 7.4:1 on #0B0B0D */
+    --ink-faint: 113 113 122;
+
+    --accent: 96 165 250;         /* #60A5FA — light-on-dark needs the lighter step */
+    --accent-hover: 147 197 253;
+    --accent-soft: 30 41 71;
+    --on-accent: 11 11 13;
+
+    --success: 74 222 128;
+    --warn: 251 191 36;
+    --danger: 248 113 113;
+    --info: 96 165 250;
+
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 4px 16px rgb(0 0 0 / 0.5);
+    --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.6);
+
+    color-scheme: dark;
+  }
+
+  html {
     scroll-behavior: smooth;
   }
 
   body {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    background: var(--color-bg);
-    color: var(--color-text-primary);
+    font-family: 'Figtree', system-ui, -apple-system, sans-serif;
+    background: rgb(var(--page));
+    color: rgb(var(--ink));
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Arabic runs in a face that actually has the glyphs. The app renders
+     Arabic word labels everywhere (dictionary glosses, caption text), and
+     Figtree has no Arabic coverage, so without this they hit a fallback. */
+  :lang(ar),
+  [dir='rtl'] {
+    font-family: 'Noto Sans Arabic', 'Figtree', system-ui, sans-serif;
+  }
+
+  /* Never remove the focus ring — replace it with a better one. */
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.25);
+    color: rgb(var(--ink));
+  }
+}
+
+/* Motion is opt-out at the root so no individual component has to remember.
+   Transforms are neutralised rather than durations zeroed, because a 0.01ms
+   transition still fires transitionend handlers that some components wait on. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
 /* ── Scrollbar ── */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--line-strong));
   border-radius: 9999px;
+  border: 3px solid rgb(var(--page));
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgb(var(--ink-faint));
 }
 
-/* ── Glass morphism utility ── */
 @layer components {
+  /* Frosted panel, used over the hero video and as a sticky app bar. */
   .glass {
-    background: rgba(13, 13, 20, 0.7);
+    background: rgb(var(--page) / 0.72);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    border: 1px solid var(--color-border);
+    border: 1px solid rgb(var(--line) / 0.8);
   }
-
   .glass-elevated {
-    background: rgba(20, 20, 31, 0.8);
+    background: rgb(var(--card) / 0.85);
     backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
-    border: 1px solid var(--color-border);
+    border: 1px solid rgb(var(--line));
   }
 
-  /* Gradient border trick */
-  .gradient-border {
-    position: relative;
-    background: var(--color-surface);
-    border-radius: inherit;
+  /* Segmented control (Sign-to-Text / Text-to-Sign). */
+  .pill-nav {
+    display: flex;
+    background: rgb(var(--surface));
+    border-radius: 9999px;
+    padding: 3px;
+    border: 1px solid rgb(var(--line));
   }
-  .gradient-border::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: var(--gradient-accent);
-    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    mask-composite: exclude;
-    -webkit-mask-composite: xor;
-    pointer-events: none;
-    opacity: 0.3;
-    transition: opacity 0.3s ease;
-  }
-  .gradient-border:hover::before {
-    opacity: 0.6;
-  }
-
-  /* Accent button */
-  .btn-accent {
-    background: var(--gradient-accent);
-    color: white;
+  .pill-nav-item {
+    padding: 0.5rem 1.25rem;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
     font-weight: 600;
-    border: none;
-    border-radius: 0.75rem;
-    padding: 0.625rem 1.5rem;
-    transition: all 0.2s ease;
-    box-shadow: 0 0 20px rgba(108, 92, 231, 0.3);
+    color: rgb(var(--ink-3));
+    transition: color 0.2s ease, background-color 0.2s ease;
+    cursor: pointer;
   }
-  .btn-accent:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 0 30px rgba(108, 92, 231, 0.5);
+  .pill-nav-item:hover {
+    color: rgb(var(--ink));
   }
-  .btn-accent:active {
-    transform: translateY(0);
+  .pill-nav-item.active {
+    background: rgb(var(--accent));
+    color: rgb(var(--on-accent));
   }
 
-  /* Ghost button */
-  .btn-ghost {
-    background: transparent;
-    color: var(--color-text-secondary);
-    font-weight: 500;
-    border: 1px solid var(--color-border);
-    border-radius: 0.75rem;
-    padding: 0.625rem 1.5rem;
-    transition: all 0.2s ease;
-  }
-  .btn-ghost:hover {
-    color: var(--color-text-primary);
-    border-color: var(--color-border-hover);
-    background: var(--color-surface-hover);
-  }
-
-  /* Card */
-  .card {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 1rem;
-    transition: all 0.3s ease;
-  }
-  .card:hover {
-    border-color: var(--color-border-hover);
-    box-shadow: var(--shadow-md);
-  }
-  .card-elevated {
-    background: var(--color-surface-elevated);
-    border: 1px solid var(--color-border);
-    border-radius: 1rem;
-  }
-
-  /* Input field */
-  .input-field {
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: 0.75rem;
-    color: var(--color-text-primary);
-    padding: 0.75rem 1rem;
-    font-size: 0.875rem;
-    transition: all 0.2s ease;
-  }
-  .input-field::placeholder {
-    color: var(--color-text-muted);
-  }
-  .input-field:focus {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.15);
-  }
-
-  /* Chip / tag */
   .chip {
     display: inline-flex;
     align-items: center;
@@ -192,53 +196,44 @@
     border-radius: 9999px;
     font-size: 0.75rem;
     font-weight: 500;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text-secondary);
+    border: 1px solid rgb(var(--line));
+    background: rgb(var(--surface));
+    color: rgb(var(--ink-2));
     transition: all 0.2s ease;
     cursor: pointer;
   }
   .chip:hover {
-    color: var(--color-text-primary);
-    border-color: rgba(108, 92, 231, 0.4);
-    background: rgba(108, 92, 231, 0.08);
+    color: rgb(var(--accent));
+    border-color: rgb(var(--accent) / 0.45);
+    background: rgb(var(--accent-soft));
   }
 
-  /* Pill nav */
-  .pill-nav {
-    display: flex;
-    background: var(--color-surface);
-    border-radius: 9999px;
-    padding: 3px;
-    border: 1px solid var(--color-border);
-  }
-  .pill-nav-item {
-    padding: 0.5rem 1.25rem;
-    border-radius: 9999px;
-    font-size: 0.8125rem;
+  .btn-accent {
+    background: rgb(var(--accent));
+    color: rgb(var(--on-accent));
     font-weight: 600;
-    color: var(--color-text-secondary);
+    border: 1px solid rgb(var(--accent));
+    border-radius: 9999px;
+    padding: 0.625rem 1.5rem;
     transition: all 0.2s ease;
+    cursor: pointer;
   }
-  .pill-nav-item:hover {
-    color: var(--color-text-primary);
-  }
-  .pill-nav-item.active {
-    background: var(--gradient-accent);
-    color: white;
-    box-shadow: 0 0 15px rgba(108, 92, 231, 0.3);
+  .btn-accent:hover {
+    background: rgb(var(--accent-hover));
+    border-color: rgb(var(--accent-hover));
   }
 
-  /* Status indicator */
+  /* Live/recording indicator. The ring is decorative, so it is the one thing
+     that stops entirely under reduced motion (handled by the global rule). */
   .status-dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
     position: relative;
+    background: rgb(var(--ink-faint));
   }
   .status-dot.active {
-    background: var(--color-success);
-    box-shadow: 0 0 8px var(--color-success);
+    background: rgb(var(--success));
   }
   .status-dot.active::after {
     content: '';
@@ -249,94 +244,59 @@
     opacity: 0.4;
     animation: pulse-ring 2s ease-out infinite;
   }
-
-  /* Shimmer loading */
-  .shimmer {
-    background: linear-gradient(
-      90deg,
-      var(--color-surface) 0%,
-      var(--color-surface-elevated) 50%,
-      var(--color-surface) 100%
-    );
-    background-size: 200% 100%;
-    animation: shimmer 1.5s ease-in-out infinite;
-  }
 }
 
 /* ── Animations ── */
+@keyframes pulse-ring {
+  0% { transform: scale(1); opacity: 0.4; }
+  100% { transform: scale(2.5); opacity: 0; }
+}
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in-scale {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 @keyframes shimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
 
-@keyframes pulse-ring {
-  0% { transform: scale(1); opacity: 0.4; }
-  100% { transform: scale(2.5); opacity: 0; }
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
-
-@keyframes fade-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes fade-in-scale {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes slide-up {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes gradient-shift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-@keyframes wave {
-  0%, 100% { transform: scaleY(0.5); }
-  50% { transform: scaleY(1); }
-}
-
-/* ── Utility classes ── */
 @layer utilities {
-  .animate-float {
-    animation: float 3s ease-in-out infinite;
+  .animate-fade-in { animation: fade-in 0.4s ease-out both; }
+  .animate-fade-in-scale { animation: fade-in-scale 0.3s ease-out both; }
+  .animate-slide-up { animation: slide-up 0.5s ease-out both; }
+
+  .shimmer {
+    background: linear-gradient(
+      90deg,
+      rgb(var(--surface)) 0%,
+      rgb(var(--surface-hover)) 50%,
+      rgb(var(--surface)) 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.5s ease-in-out infinite;
   }
-  .animate-fade-in {
-    animation: fade-in 0.4s ease-out both;
-  }
-  .animate-fade-in-scale {
-    animation: fade-in-scale 0.3s ease-out both;
-  }
-  .animate-slide-up {
-    animation: slide-up 0.5s ease-out both;
-  }
-  .animate-gradient {
-    background-size: 200% 200%;
-    animation: gradient-shift 3s ease infinite;
-  }
+
+  /* Flat design has no gradient text; the old theme's .text-gradient is kept
+     as a plain accent so nothing that still references it goes invisible. */
   .text-gradient {
-    background: var(--gradient-accent);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    color: rgb(var(--accent));
   }
+
   .bg-mesh {
-    background-image: 
-      radial-gradient(at 20% 80%, rgba(108, 92, 231, 0.08) 0px, transparent 50%),
-      radial-gradient(at 80% 20%, rgba(0, 206, 201, 0.06) 0px, transparent 50%),
-      radial-gradient(at 50% 50%, rgba(108, 92, 231, 0.03) 0px, transparent 50%);
+    background-image:
+      radial-gradient(at 18% 82%, rgb(var(--accent) / 0.06) 0px, transparent 55%),
+      radial-gradient(at 82% 18%, rgb(var(--accent) / 0.04) 0px, transparent 55%);
   }
-  .border-glow {
-    box-shadow: 0 0 1px rgba(108, 92, 231, 0.4), 
-                inset 0 0 1px rgba(108, 92, 231, 0.2);
-  }
+
+  /* Tabular figures for counters that tick (frame numbers, word counts) so
+     the layout does not jitter as digits change width. */
+  .nums { font-variant-numeric: tabular-nums; }
 }

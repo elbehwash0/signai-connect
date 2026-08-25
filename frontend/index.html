@@ -1,17 +1,42 @@
 <!DOCTYPE html>
-<html class="dark" lang="en">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Arabic SignAI — Sign Language Assistant</title>
-    <meta name="description" content="Bridging communication gaps with advanced, real-time AI Arabic sign language translation." />
+    <title>SignAI — Arabic &amp; English text to sign language</title>
+    <meta name="description" content="SignAI turns Arabic and English text into sign language animations, and reads signs back from your camera." />
+    <meta name="theme-color" content="#f0f0ee" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)" />
+
+    <!-- Apply the saved theme before first paint. Doing this from React instead
+         would paint the light theme, mount, then flip to dark — a visible flash
+         on every load for anyone who chose dark. Kept inline and tiny for that
+         reason; the same logic lives in src/lib/theme.ts for runtime toggling. -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('theme');
+          var dark = saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) {
+          /* private mode blocks localStorage; light default is fine */
+        }
+      })();
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Material Symbols is still referenced by pages that have not been converted
+         to lucide icons yet; without it their icon spans render as literal words.
+         Removed in the cleanup pass, once no page references the class. -->
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
   </head>
-  <body class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 min-h-screen">
+  <body class="min-h-screen font-sans">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
