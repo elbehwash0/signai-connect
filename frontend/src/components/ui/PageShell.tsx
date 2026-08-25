@@ -10,6 +10,13 @@ interface PageShellProps {
     footer?: boolean;
     /** Constrain and pad the main column. Off for pages that manage their own. */
     contained?: boolean;
+    /**
+     * Pin the page to the viewport so `<main>` scrolls internally instead of the
+     * document. For app views with their own scrolling regions — the translator's
+     * history list, the camera transcript — where a document-level scrollbar
+     * would drag the whole layout, canvas and all.
+     */
+    fullHeight?: boolean;
     className?: string;
 }
 
@@ -24,15 +31,25 @@ export default function PageShell({
     transparentHeader = false,
     footer = true,
     contained = true,
+    fullHeight = false,
     className = '',
 }: PageShellProps) {
     return (
-        <div className="relative min-h-screen flex flex-col bg-page text-ink">
+        <div
+            className={[
+                'relative flex flex-col bg-page text-ink',
+                fullHeight ? 'h-screen overflow-hidden' : 'min-h-screen',
+            ].join(' ')}
+        >
             <SiteHeader transparent={transparentHeader} />
             <main
                 id="main"
                 className={[
                     'flex-1',
+                    // min-h-0 lets a flex child shrink below its content, which is
+                    // what allows an inner list to scroll instead of pushing the
+                    // page taller than the viewport.
+                    fullHeight ? 'min-h-0' : '',
                     contained ? 'w-full mx-auto max-w-container-max px-6 sm:px-12 lg:px-20 py-10 sm:py-14' : '',
                     className,
                 ].filter(Boolean).join(' ')}
