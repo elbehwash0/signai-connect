@@ -103,8 +103,6 @@
 
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 1.5rem;
-    scrollbar-gutter: stable;
   }
 
   body {
@@ -191,13 +189,6 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* Programmatic scrolling inside a fixed-height panel should use the same
-   smooth landing as document anchors. Wheel/touch input remains native. */
-.scroll-smooth-region {
-  scroll-behavior: smooth;
-  scrollbar-gutter: stable;
 }
 
 /* ── Scrollbar ── */

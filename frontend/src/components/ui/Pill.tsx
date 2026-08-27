@@ -25,7 +25,7 @@ export function Pill({
 
 const SEG_BASE =
     'relative inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 min-h-11 ' +
-    'text-body-sm font-medium transition-colors duration-200 cursor-pointer whitespace-nowrap overflow-hidden';
+    'text-body-sm font-medium transition-colors duration-200 cursor-pointer whitespace-nowrap';
 const SEG_ON = 'text-on-accent';
 const SEG_OFF = 'text-ink-3 hover:text-ink';
 
@@ -72,7 +72,6 @@ export function SegmentedNav({
     label: string;
     className?: string;
 }) {
-    const m = useMotion();
     // Per instance, so two segmented controls on one page do not share a thumb
     // and animate it flying across the layout between them.
     const thumbId = `seg-nav-${useId()}`;
@@ -90,13 +89,7 @@ export function SegmentedNav({
                     {({ isActive }) => (
                         <>
                             {isActive && <Thumb id={thumbId} />}
-                            <motion.span
-                                className="relative z-10 inline-flex items-center gap-2"
-                                animate={{ scale: isActive ? 1 : 0.98 }}
-                                transition={m.reduced ? { duration: 0 } : spring('snap')}
-                            >
-                                {s.label}
-                            </motion.span>
+                            <span className="relative z-10 inline-flex items-center gap-2">{s.label}</span>
                         </>
                     )}
                 </NavLink>

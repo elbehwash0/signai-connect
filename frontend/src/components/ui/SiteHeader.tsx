@@ -42,7 +42,6 @@ interface NavItem {
    both behind ProtectedRoute, so for a signed-out visitor they were four-fifths
    of the nav pointing at the sign-in form. These four all render something. */
 const PUBLIC_LINKS: NavItem[] = [
-    { to: '/', label: 'Home' },
     { hash: 'features', label: 'How it works' },
     { hash: 'about', label: 'About' },
     { to: '/team', label: 'Team' },
@@ -50,15 +49,31 @@ const PUBLIC_LINKS: NavItem[] = [
 ];
 
 const APP_LINKS: NavItem[] = [
-    { to: '/dashboard', label: 'Dashboard' },
     { to: '/text-to-sign', label: 'Translate' },
     { to: '/dictionary', label: 'Dictionary' },
     { to: '/lessons', label: 'Lessons' },
     { to: '/community', label: 'Community' },
 ];
 
+/**
+ * Pages that get the minimal header: the logo and the account menu, nothing else.
+ *
+ * These are the working screens — a camera feed, a player, a lesson, a feed —
+ * where a second row of pills competes with the page's own controls for the same
+ * strip of screen. The links are not lost: the account menu carries all of them,
+ * and the logo goes to the dashboard.
+ */
+const FOCUS_PATHS = new Set([
+    '/translation',
+    '/text-to-sign',
+    '/dictionary',
+    '/lessons',
+    '/lesson-play',
+    '/community',
+]);
+
 const LINK_BASE =
-    'relative text-nav sm:text-nav-lg font-medium transition-[color,transform] duration-200 ease-soft whitespace-nowrap py-1';
+    'relative text-nav sm:text-nav-lg font-medium transition-colors duration-200 whitespace-nowrap py-1';
 
 export default function SiteHeader({ transparent = false }: { transparent?: boolean }) {
     const { isLoggedIn, isAdmin, name, userId, avatarUrl, logout } = useAuth();
@@ -67,7 +82,9 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
     const location = useLocation();
     const m = useMotion();
 
+    const focus = FOCUS_PATHS.has(location.pathname);
     const links = isLoggedIn ? APP_LINKS : PUBLIC_LINKS;
+    const showLinks = !focus;
 
     useFocusTrap(sheetRef, sheetOpen);
     useDismiss(sheetRef, sheetOpen, () => setSheetOpen(false));
@@ -129,7 +146,8 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
                 </Link>
 
                 {/* Desktop: the link pill. */}
-                <div className={`hidden sm:flex items-center gap-4 sm:gap-10 rounded-xl px-4 sm:px-8 py-2.5 sm:py-3 ${pill}`}>
+                {showLinks && (
+                    <div className={`hidden sm:flex items-center gap-4 sm:gap-10 rounded-xl px-4 sm:px-8 py-2.5 sm:py-3 ${pill}`}>
                         {links.map((l) =>
                             l.hash ? (
                                 <HashLink key={l.hash} id={l.hash} className={`${LINK_BASE} text-ink-2 hover:text-ink`}>
@@ -138,22 +156,26 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
                             ) : (
                                 <NavLink key={l.to} to={l.to!} className={LINK_BASE}>
                                     {({ isActive }) => (
-                                        <span className={`relative inline-flex items-center rounded-full px-2 py-1 ${isActive ? 'text-accent' : 'text-ink-2 hover:text-ink'}`}>
+                                        <span className={isActive ? 'text-accent' : 'text-ink-2 hover:text-ink transition-colors duration-200'}>
+                                            {l.label}
+                                            {/* Slides between links rather than
+                                                cutting, so the eye can follow which
+                                                page it moved to. */}
                                             {isActive && (
                                                 <motion.span
-                                                    layoutId="nav-active-tab"
+                                                    layoutId="nav-underline"
                                                     aria-hidden="true"
-                                                    className="absolute inset-0 -z-0 rounded-full bg-accent/10"
+                                                    className="absolute -bottom-0.5 left-0 right-0 h-0.5 rounded-full bg-accent"
                                                     transition={m.reduced ? { duration: 0 } : spring('snap')}
                                                 />
                                             )}
-                                            <span className="relative z-10">{l.label}</span>
                                         </span>
                                     )}
                                 </NavLink>
                             ),
                         )}
                     </div>
+                )}
 
                 <div className={`flex items-center gap-1 rounded-full p-0.5 sm:p-1 ${pill}`}>
                     <ThemeToggle />
@@ -178,23 +200,27 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
                         </Link>
                     )}
 
-                    {/* Mobile: one labelled control that opens the same route map as
-                        the desktop pill, including on working screens. */}
-                    <button
-                        type="button"
-                        onClick={() => setSheetOpen((v) => !v)}
-                        aria-expanded={sheetOpen}
-                        aria-controls="nav-sheet"
-                        aria-label={sheetOpen ? 'Close menu' : 'Open menu'}
-                        className="sm:hidden inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-full text-ink-2 hover:text-ink hover:bg-surface-hover transition-colors duration-200 cursor-pointer"
-                    >
-                        {sheetOpen ? <Close size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
-                    </button>
+                    {/* Mobile: one labelled control that opens the sheet. The design
+                        has no small-screen story, and a 4-link pill overflows below
+                        about 380px. On the working screens there is no link pill to
+                        collapse, so there is nothing for this to open. */}
+                    {showLinks && (
+                        <button
+                            type="button"
+                            onClick={() => setSheetOpen((v) => !v)}
+                            aria-expanded={sheetOpen}
+                            aria-controls="nav-sheet"
+                            aria-label={sheetOpen ? 'Close menu' : 'Open menu'}
+                            className="sm:hidden inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-full text-ink-2 hover:text-ink hover:bg-surface-hover transition-colors duration-200 cursor-pointer"
+                        >
+                            {sheetOpen ? <Close size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+                        </button>
+                    )}
                 </div>
             </nav>
 
             <AnimatePresence>
-                {sheetOpen && (
+                {sheetOpen && showLinks && (
                     <motion.div
                         id="nav-sheet"
                         ref={sheetRef}
