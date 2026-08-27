@@ -11,6 +11,15 @@
         "skipLibCheck": true,
         "moduleResolution": "bundler",
         "allowImportingTsExtensions": true,
+        "baseUrl": ".",
+        "paths": {
+            "motion/react": [
+                "./node_modules/framer-motion/dist/index.d.ts"
+            ],
+            "motion": [
+                "./node_modules/framer-motion/dist/index.d.ts"
+            ]
+        },
         "isolatedModules": true,
         "moduleDetection": "force",
         "noEmit": true,

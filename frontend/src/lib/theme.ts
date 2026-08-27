@@ -11,6 +11,27 @@ export type Theme = 'light' | 'dark';
 
 const STORAGE_KEY = 'theme';
 
+/**
+ * The wide colour transition in `index.css` is gated on this attribute so it
+ * only runs while the theme is actually switching. Left always-on, it sits on
+ * `body`, every heading, link and card and fights each component's own hover
+ * colour transitions; here it is armed for one switch and then removed.
+ */
+const THEME_TRANSITION_MS = 280;
+let themeTransitionTimer: ReturnType<typeof setTimeout> | undefined;
+
+function markThemeChanging() {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    root.setAttribute('data-theme-changing', '');
+    if (themeTransitionTimer) clearTimeout(themeTransitionTimer);
+    // Clear a touch after the transition so it completes, but is not left armed.
+    themeTransitionTimer = setTimeout(() => {
+        root.removeAttribute('data-theme-changing');
+        themeTransitionTimer = undefined;
+    }, THEME_TRANSITION_MS + 80);
+}
+
 /** Tracks whether the user has made an explicit choice, vs. following the OS. */
 function storedTheme(): Theme | null {
     try {
@@ -37,6 +58,7 @@ export function currentTheme(): Theme {
 }
 
 export function applyTheme(theme: Theme) {
+    markThemeChanging();
     document.documentElement.classList.toggle('dark', theme === 'dark');
     try {
         localStorage.setItem(STORAGE_KEY, theme);
@@ -61,6 +83,7 @@ export function useTheme(): [Theme, () => void] {
         const onSystem = (e: MediaQueryListEvent) => {
             if (storedTheme()) return;
             const next: Theme = e.matches ? 'dark' : 'light';
+            markThemeChanging();
             document.documentElement.classList.toggle('dark', next === 'dark');
             setTheme(next);
         };

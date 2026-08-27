@@ -23,21 +23,28 @@
 
 @layer base {
   :root {
-    --page: 240 240 238;          /* #f0f0ee */
-    --surface: 237 237 237;       /* #EDEDED — nav pills, muted fills */
-    --surface-hover: 228 228 226;
+    --page: 247 249 252;          /* #F7F9FC */
+    --surface: 237 241 247;       /* nav pills, muted fills */
+    --surface-hover: 228 234 243;
     --card: 255 255 255;
-    --line: 223 223 218;
-    --line-strong: 203 203 198;
+    --card-alpha: 0.78;           /* the translucency the glass surfaces use */
+    /* rgba(15,35,63,0.08) and 0.16, resolved against the page. Kept solid
+       because Tailwind's alpha modifiers (`border-line/40`) only compose when
+       the variable holds bare channels. */
+    --line: 229 233 239;
+    --line-strong: 211 217 226;
 
-    --ink: 17 24 39;              /* #111827  16.9:1 on page */
-    --ink-2: 55 65 81;            /* #374151   9.7:1 */
-    --ink-3: 75 85 99;            /* #4B5563   6.6:1 — lightest text allowed */
-    --ink-faint: 156 163 175;     /* decorative only, never body copy */
+    --ink: 16 35 63;              /* #10233F  14.9:1 on page */
+    --ink-2: 82 100 122;          /* #52647A   6.0:1 */
+    --ink-3: 82 100 122;          /* body copy never goes lighter than this */
+    --ink-faint: 122 137 154;     /* #7A899A  3.5:1 — decorative only */
 
-    --accent: 37 99 235;          /* #2563EB   4.5:1 on page, 5.2:1 under white */
+    --accent: 37 99 235;          /* #2563EB   4.6:1 on page, 5.2:1 under white */
     --accent-hover: 29 78 216;    /* #1D4ED8 */
-    --accent-soft: 219 234 254;
+    --accent-bright: 59 130 246;  /* #3B82F6 — glows and gradient ends, never text */
+    --accent-soft: 219 234 254;   /* #DBEAFE */
+    --lavender: 139 124 246;      /* #8B7CF6 */
+    --mint: 184 232 212;          /* #B8E8D4 */
     --on-accent: 255 255 255;
 
     --success: 22 101 52;         /* #166534   6.3:1 */
@@ -45,39 +52,51 @@
     --danger: 185 28 28;          /* #B91C1C   5.7:1 */
     --info: 37 99 235;
 
-    --shadow-sm: 0 1px 2px rgb(17 24 39 / 0.06);
-    --shadow-md: 0 4px 16px rgb(17 24 39 / 0.08);
-    --shadow-lg: 0 12px 40px rgb(17 24 39 / 0.10);
+    --shadow-sm: 0 1px 2px rgb(30 64 175 / 0.05);
+    --shadow-md: 0 10px 40px rgb(30 64 175 / 0.06);
+    --shadow-lg: 0 18px 60px rgb(30 64 175 / 0.1);
+    /* For the large media panels. Two layers: a tight contact shadow that reads
+       as the panel touching the page, and a wide soft one that lifts it. */
+    --shadow-panel: 0 2px 4px rgb(30 64 175 / 0.05), 0 24px 60px -20px rgb(30 64 175 / 0.18);
 
     color-scheme: light;
   }
 
   .dark {
-    --page: 11 11 13;
-    --surface: 21 21 26;
-    --surface-hover: 30 30 37;
-    --card: 26 26 32;
-    --line: 42 42 49;
-    --line-strong: 58 58 68;
+    --page: 7 17 31;              /* #07111F */
+    --surface: 11 23 40;          /* #0B1728 */
+    --surface-hover: 19 34 55;
+    --card: 15 29 48;             /* #0F1D30 */
+    --card-alpha: 0.82;
+    /* rgba(148,163,184,0.12) and 0.22 over the page. */
+    --line: 28 38 52;
+    --line-strong: 42 54 72;
 
-    --ink: 242 242 240;
-    --ink-2: 201 201 209;
-    --ink-3: 161 161 170;         /* 7.4:1 on #0B0B0D */
-    --ink-faint: 113 113 122;
+    --ink: 244 248 255;           /* #F4F8FF */
+    --ink-2: 169 184 204;         /* #A9B8CC */
+    --ink-3: 169 184 204;
+    --ink-faint: 113 131 154;     /* #71839A */
 
     --accent: 96 165 250;         /* #60A5FA — light-on-dark needs the lighter step */
     --accent-hover: 147 197 253;
-    --accent-soft: 30 41 71;
-    --on-accent: 11 11 13;
+    --accent-bright: 59 130 246;  /* #3B82F6 */
+    --accent-soft: 30 48 82;
+    --lavender: 167 139 250;      /* #A78BFA */
+    --mint: 110 231 183;          /* #6EE7B7 */
+    --on-accent: 7 17 31;
 
-    --success: 74 222 128;
+    --success: 110 231 183;
     --warn: 251 191 36;
     --danger: 248 113 113;
-    --info: 96 165 250;
+    --info: 103 232 249;          /* #67E8F9 */
 
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-md: 0 4px 16px rgb(0 0 0 / 0.5);
-    --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.6);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+    --shadow-md: 0 20px 60px rgb(0 0 0 / 0.28);
+    --shadow-lg: 0 24px 70px rgb(0 0 0 / 0.4);
+    /* Dark theme cannot cast a visible shadow onto a near-black page, so the
+       panel's separation comes from its border instead; this stays subtle and
+       only deepens the seat. */
+    --shadow-panel: 0 2px 4px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.6);
 
     color-scheme: dark;
   }
@@ -92,6 +111,47 @@
     color: rgb(var(--ink));
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Theme switching is a colour change, so colour is all that moves. Layout
+     properties are deliberately absent: a card that animates its dimensions on
+     a theme toggle reflows the page under the pointer. 280ms is long enough to
+     read as a crossfade and short enough not to feel like a wait.
+
+     Gated on `html[data-theme-changing]` (armed by `applyTheme` in `theme.ts`,
+     for ~280ms) so it runs only during a switch. Left always-on it fought every
+     component's own hover colour transition; scoped, each component owns its
+     hover timing and this owns only the theme crossfade. Still scoped to the
+     elements that carry theme colour rather than `*`. */
+  html[data-theme-changing] body,
+  html[data-theme-changing] header,
+  html[data-theme-changing] main,
+  html[data-theme-changing] footer,
+  html[data-theme-changing] section,
+  html[data-theme-changing] aside,
+  html[data-theme-changing] nav,
+  html[data-theme-changing] h1,
+  html[data-theme-changing] h2,
+  html[data-theme-changing] h3,
+  html[data-theme-changing] h4,
+  html[data-theme-changing] p,
+  html[data-theme-changing] span,
+  html[data-theme-changing] a,
+  html[data-theme-changing] li,
+  html[data-theme-changing] label,
+  html[data-theme-changing] small,
+  html[data-theme-changing] strong,
+  html[data-theme-changing] button,
+  html[data-theme-changing] input,
+  html[data-theme-changing] textarea,
+  html[data-theme-changing] select,
+  html[data-theme-changing] [class*='bg-card'],
+  html[data-theme-changing] [class*='bg-surface'],
+  html[data-theme-changing] [class*='bg-page'] {
+    transition-property: background-color, border-color, color, fill, stroke,
+      box-shadow;
+    transition-duration: 280ms;
+    transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
   }
 
   /* Arabic runs in a face that actually has the glyphs. The app renders
@@ -149,6 +209,128 @@
 }
 
 @layer components {
+  /* ── Aurora layer ───────────────────────────────────────────────────────────
+     The background sits under the whole page and must never take an event, so
+     `pointer-events: none` is on the layer as well as on the canvas inside it:
+     a click, a text selection and a scroll all have to pass straight through.
+
+     It is faded out towards the bottom because the aurora's own gradient has a
+     hard end, and a horizontal edge across the page reads as a band rather than
+     as light. The top is where the curtain lives, so that is where it is
+     strongest. */
+  .aurora-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    /* The component draws a dense curtain — measured at alpha 247/255 near the
+       top. At full strength that is a wallpaper competing with the cards, so the
+       layer itself is what holds it back to ambient light. 0.42 is a step up
+       from the 0.3 this started at: the light page loses cool mid-tones against
+       #F7F9FC far more readily than the dark one loses anything, so it needs the
+       extra alpha to register as motion at all. Body copy is unaffected — the
+       cards sit above this at 0.78 opacity. */
+    opacity: 0.42;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 88%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 88%);
+  }
+  .dark .aurora-layer {
+    /* The dark page has nothing to lose the light against, so the same alpha
+       reads considerably brighter there — but the brief asks for a slightly
+       stronger glow in dark, so this sits just under the light value rather
+       than well below it. */
+    opacity: 0.55;
+  }
+
+
+  /* ── Glass surface ──────────────────────────────────────────────────────────
+     What makes the aurora visible without putting it behind the text: the card
+     is translucent enough to tint with whatever passes under it, and opaque
+     enough that body copy keeps its measured contrast. 0.78 in light and 0.82
+     in dark are the floors for that — below them `ink-3` stops clearing 4.5:1
+     over the brightest part of the curtain.
+
+     `backdrop-filter` is the expensive property here, so it is only ever on
+     these panels and never on a list row. */
+  .glass-card {
+    background: rgb(var(--card) / var(--card-alpha));
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    border: 1px solid rgb(var(--line));
+    box-shadow: var(--shadow-md);
+  }
+  .dark .glass-card {
+    backdrop-filter: blur(24px) saturate(1.2);
+    -webkit-backdrop-filter: blur(24px) saturate(1.2);
+    /* A luminous top edge instead of a heavier border: on a dark page a border
+       that is strong enough to separate the card also boxes it in. */
+    box-shadow: var(--shadow-md), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+
+  /* Browsers without backdrop-filter would otherwise show a see-through card
+     with the aurora running through the text. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-card {
+      background: rgb(var(--card));
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .glass-card-hover {
+      transition:
+        transform 220ms cubic-bezier(0.23, 1, 0.32, 1),
+        box-shadow 220ms cubic-bezier(0.23, 1, 0.32, 1),
+        border-color 220ms cubic-bezier(0.23, 1, 0.32, 1);
+    }
+    .glass-card-hover:hover {
+      transform: translateY(-2px);
+      border-color: rgb(var(--accent) / 0.28);
+      box-shadow: var(--shadow-lg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .glass-card-hover:hover {
+      transform: none;
+    }
+  }
+
+  /* ── Hero clip ──────────────────────────────────────────────────────────────
+     The clip is a black hand on a near-white ground. The light theme leaves it
+     alone: that ground already *is* the page colour.
+
+     The dark theme used to invert it, which did make the ground dark — and made
+     the hand white. A photo negative of the one image both themes share, and the
+     hand is the subject. So it is dimmed instead. `brightness` is a multiply, so
+     the near-white ground lands on a mid grey while the black hand stays black
+     and every shade inside it keeps its order: a dark hand on grey, the clip as
+     it was shot.
+
+     Dimmed grey then has to reach a near-black page somewhere, or the clip is a
+     lit rectangle stapled to the layout. Only the bottom edge needs it — left,
+     right and top are the viewport's own edges — so the mask fades the last
+     eighth and nothing else. The hand's reflection ends well above that, which
+     is the point: no part of this touches the subject. */
+  .dark .hero-clip {
+    filter: brightness(0.5);
+    -webkit-mask-image: linear-gradient(to bottom, #000 87%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 87%, transparent 100%);
+  }
+
+  /* Legibility for copy sitting in the bottom-left corner of the clip, in the
+     dark theme only — light ink on mid grey is about 3:1, which is not enough
+     for the 13px subtext. Anchored in the corner and deliberately too small to
+     reach the hand: it stops at 38% of the width, and the hand starts at 37% of
+     a frame whose bottom is already outside the ellipse. The light theme gets
+     nothing, because there it would be exactly the faded area that had to go. */
+  .dark .hero-scrim {
+    background: radial-gradient(
+      38% 78% at 0% 100%,
+      rgb(var(--page)) 0%,
+      rgb(var(--page) / 0.74) 38%,
+      rgb(var(--page) / 0.3) 70%,
+      transparent 100%
+    );
+  }
+
   /* Frosted panel, used over the hero video and as a sticky app bar. */
   .glass {
     background: rgb(var(--page) / 0.72);
@@ -221,6 +403,447 @@
   .btn-accent:hover {
     background: rgb(var(--accent-hover));
     border-color: rgb(var(--accent-hover));
+  }
+
+  /* ── Tile ───────────────────────────────────────────────────────────────────
+     One card vocabulary, shared by every clickable panel on the dashboard so
+     the top of the page and the bottom of it are the same object at two sizes.
+
+     Written as CSS rather than a Tailwind class list because of the media
+     query. Tailwind's `hover:` compiles to a bare `:hover`, which on a
+     touchscreen fires on tap and then stays applied until you tap somewhere
+     else — a lifted card that never comes back down. Gating on
+     `(hover: hover) and (pointer: fine)` removes the effect from devices that
+     cannot hover instead of leaving it stuck there.
+
+     Only transform, border-color and box-shadow move, and the curve is the same
+     deceleration the entry variants use, so a card still fading in and a card
+     being hovered travel on one curve rather than two. 180ms: a hover response
+     has to feel like a consequence of the pointer, not an animation. */
+  .tile {
+    transition:
+      transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
+      border-color 180ms cubic-bezier(0.23, 1, 0.32, 1),
+      box-shadow 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .tile-medal,
+  .tile-arrow {
+    transition:
+      transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
+      color 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  /* The render inside a tile. It scales a little further than the card does, so
+     the two together read as parallax rather than as one flat sheet sliding up.
+     1.04 is deliberately small: these are photographic renders, and anything
+     past about 1.05 resamples visibly on a 480px source. */
+  .tile-art {
+    transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  /* ── Grounding a cut-out render ─────────────────────────────────────────────
+     A render with nothing under it reads as a sticker pasted onto the card. Two
+     things put it on the surface, and they are separate because either alone is
+     unreliable:
+
+     1. `drop-shadow`, which follows the silhouette rather than a box. It only
+        works if the file's background is genuinely transparent — a render
+        exported onto opaque white gets a rectangle instead, offset downwards,
+        which is worse than no shadow. That is the likely reason the first attempt
+        at this looked like it had not applied at all.
+     2. `.art-shadow`, a blurred ellipse painted behind the image. It does not
+        care what the file's alpha channel holds, so it is the one that guarantees
+        something is under the object.
+
+     Fixed dark, not the ink token: `ink` inverts, and a near-white shadow under
+     an object is a glow. A shadow is always darker than what it falls on. */
+  .tile-art-grounded {
+    filter: drop-shadow(0 10px 12px rgb(15 35 63 / 0.22))
+      drop-shadow(0 26px 30px rgb(15 35 63 / 0.14));
+  }
+  .dark .tile-art-grounded {
+    filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.6))
+      drop-shadow(0 26px 34px rgb(0 0 0 / 0.4));
+  }
+
+  .art-shadow {
+    background: radial-gradient(
+      closest-side ellipse at 50% 50%,
+      rgb(15 35 63 / 0.2) 0%,
+      rgb(15 35 63 / 0.1) 45%,
+      transparent 100%
+    );
+    filter: blur(6px);
+  }
+  .dark .art-shadow {
+    background: radial-gradient(
+      closest-side ellipse at 50% 50%,
+      rgb(0 0 0 / 0.55) 0%,
+      rgb(0 0 0 / 0.28) 45%,
+      transparent 100%
+    );
+  }
+
+  /* A cool halo behind the render, so it belongs to the aurora rather than
+     sitting on the card in front of it. Decorative, and behind everything. */
+  .art-glow {
+    background: radial-gradient(
+      closest-side circle at 50% 50%,
+      rgb(var(--accent) / 0.16) 0%,
+      rgb(var(--lavender) / 0.1) 55%,
+      transparent 100%
+    );
+    filter: blur(18px);
+  }
+
+  /* Concentric rings behind a render — the camera's field of view drawn as
+     three hairlines rather than as a picture, so it stays a backdrop. Sized off
+     its own box (square, centred, wider than the art) and faded outward with a
+     mask so the outermost ring never ends on a hard edge. Positioned here
+     rather than with utilities because it needs to overflow its parent. */
+  .art-halo {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    aspect-ratio: 1;
+    width: 148%;
+    translate: -50% -50%;
+    background:
+      repeating-radial-gradient(
+        closest-side circle at 50% 50%,
+        transparent 0 21%,
+        rgb(var(--accent) / 0.14) 21% 21.6%,
+        transparent 21.6% 33%
+      );
+    -webkit-mask-image: radial-gradient(closest-side circle at 50% 50%, #000 40%, transparent 100%);
+    mask-image: radial-gradient(closest-side circle at 50% 50%, #000 40%, transparent 100%);
+    animation: halo-sweep 26s linear infinite;
+    will-change: transform;
+  }
+  /* The rings turn, slowly enough that you only catch it if you stop on the card —
+     which is the point of a backdrop. `translate` is a separate property here, so
+     rotating in `transform` does not fight the centring. */
+  @keyframes halo-sweep {
+    0% {
+      transform: rotate(0deg) scale(1);
+    }
+    50% {
+      transform: rotate(180deg) scale(1.05);
+    }
+    100% {
+      transform: rotate(360deg) scale(1);
+    }
+  }
+  .dark .art-halo {
+    background:
+      repeating-radial-gradient(
+        closest-side circle at 50% 50%,
+        transparent 0 21%,
+        rgb(var(--accent-bright) / 0.2) 21% 21.6%,
+        transparent 21.6% 33%
+      );
+  }
+
+  /* ── The renders' own motion ──
+     Three layers, stacked, because they answer to three different things and would
+     otherwise overwrite one another's `transform`:
+
+       motion.span   the entrance — framer-motion owns this transform
+       .art-lift     the hover response — a transition, driven by the card
+       .art-float    the idle drift — a keyframe animation, always running
+
+     Collapsing any two of them means the hover snaps the float back to its start,
+     or the entrance fights the drift for the first second. Separate elements is
+     what keeps each one composable.
+
+     The drift is not a bob. Each signature moves on two axes and rotates a little,
+     so the render reads as suspended in the card's space rather than bouncing in
+     it: the eye picks up a change of *attitude* long before it picks up a change of
+     height. Different durations per signature keep the five out of lockstep for
+     minutes at a time, since no two periods share a factor. */
+  .art-float {
+    animation: art-float-a 13s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    transform-origin: 62% 72%;
+    will-change: transform;
+  }
+  /* Written as compounds on purpose. The class name is built at the call site from
+     a prop, so a bare `.art-float-b` selector is never seen literally in the source
+     and Tailwind drops it as unused — the same reason the sphere signatures below
+     are written `.card-orb.orb-b`. Anchoring each variant to a class that *is*
+     literal keeps the rule in the build. */
+  .art-float.art-float-b {
+    animation-name: art-float-b;
+    animation-duration: 17s;
+  }
+  .art-float.art-float-c {
+    animation-name: art-float-c;
+    animation-duration: 19s;
+  }
+
+  /* Lands, tips, drifts back. The rotation stays under two degrees — past that a
+     product render starts to read as a toy being waved. */
+  @keyframes art-float-a {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+    30% {
+      transform: translate3d(-5px, -10px, 0) rotate(-1.7deg);
+    }
+    62% {
+      transform: translate3d(4px, -5px, 0) rotate(1.3deg);
+    }
+  }
+  /* The tall render: more rise, less sway, and a touch of scale so it feels like it
+     is moving toward the reader rather than along the card. */
+  @keyframes art-float-b {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+    }
+    38% {
+      transform: translate3d(2px, -14px, 0) rotate(1.4deg) scale(1.025);
+    }
+    70% {
+      transform: translate3d(-3px, -6px, 0) rotate(-0.9deg) scale(1.01);
+    }
+  }
+  /* The small destination renders sit in a tight box, so this one is mostly a slow
+     tilt — travel would carry them into their own heading. */
+  @keyframes art-float-c {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+    50% {
+      transform: translate3d(0, -7px, 0) rotate(-1.2deg);
+    }
+  }
+
+  /* The hover response. A transition rather than an animation, so it is reversible
+     at any point — release the card halfway in and it returns from where it got to,
+     which an animation cannot do. */
+  .art-lift {
+    transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  /* ── The floating spheres ──
+     In the mockup these are part of the render's own scene, lit from the same
+     direction as the subject and casting the same soft contact shadow. They are
+     rebuilt here rather than cut out of the image for two reasons: the matte
+     that lifted the subjects dropped them (they read as background to a salient
+     object segmenter, correctly), and a sphere is one gradient plus one shadow,
+     so drawing it costs nothing and stays crisp at any size.
+
+     The highlight sits at 32%/28% — up and to the left, matching where the
+     renders are lit from — which is the whole difference between a sphere and a
+     flat violet dot. */
+  .card-orb {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 32% 28%,
+      #ffffff 0%,
+      rgb(var(--orb-lit)) 34%,
+      rgb(var(--orb-core)) 78%,
+      rgb(var(--orb-edge)) 100%
+    );
+    box-shadow:
+      0 2px 5px rgb(var(--orb-edge) / 0.34),
+      inset 0 -1px 2px rgb(var(--orb-edge) / 0.4);
+    animation: orb-a 9s ease-in-out infinite;
+    will-change: transform;
+  }
+  .card-orb.orb-b {
+    animation-name: orb-b;
+  }
+  .card-orb.orb-c {
+    animation-name: orb-c;
+  }
+
+  /* The whole sphere group, which is what hover acts on. Scaling the container
+     rather than each sphere pushes them outward from the card's middle — they
+     spread apart instead of each growing in place, which is the difference between
+     "the scene reacted" and "the dots got bigger". */
+  .card-orbs {
+    transition:
+      transform 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+      filter 0.5s ease;
+    transform-origin: 50% 50%;
+  }
+
+  /* Colours of the spheres, sampled off the mockup's renders so they belong to
+     the same scene rather than to the page's accent. Held on `:where(body)` so a
+     card can override the trio without fighting specificity. */
+  :where(body) {
+    --orb-lit: 197 193 246;
+    --orb-core: 141 132 226;
+    --orb-edge: 94 84 190;
+  }
+
+  /* Each sphere gets its own phase from an inline delay, so a group of them never
+     pulses in unison — that is what makes a static decoration read as drift rather
+     than as a blink. Three signatures rather than one shared bob, assigned by
+     index: a sphere that only moves up and down betrays the keyframe, whereas a
+     group where one orbits, one arcs and one rises looks like a scene with air in
+     it. Travel stays inside 14px — enough to register at the edge of vision, not
+     enough to pull the eye off the copy. */
+  @keyframes orb-a {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    25% {
+      transform: translate3d(5px, -6px, 0) scale(1.1);
+    }
+    50% {
+      transform: translate3d(1px, -11px, 0) scale(1);
+    }
+    75% {
+      transform: translate3d(-5px, -5px, 0) scale(0.92);
+    }
+  }
+  /* A flattened figure-eight, so this one crosses its own path and never looks like
+     it is tracking a circle. */
+  @keyframes orb-b {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    20% {
+      transform: translate3d(-6px, -4px, 0) scale(0.95);
+    }
+    45% {
+      transform: translate3d(3px, -9px, 0) scale(1.08);
+    }
+    68% {
+      transform: translate3d(7px, -3px, 0) scale(1);
+    }
+    85% {
+      transform: translate3d(-2px, -7px, 0) scale(1.04);
+    }
+  }
+  /* A slow rise with a longer reach, so this one reads as further back in the
+     scene — the same role the mockup gives its dimmer spheres. Depth is carried by
+     the inline `opacity` each sphere already has, not animated here: a keyframe
+     touching `opacity` would overwrite that per-sphere value. */
+  @keyframes orb-c {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(-2px, -14px, 0) scale(1.06);
+    }
+  }
+
+  /* ── The particle sweep ──
+     The faint diagonal dust trail under the text-to-sign hand. A dot lattice
+     from one repeating radial gradient, sheared to run with the forearm and
+     masked to a soft band so it has no beginning or end. Purely a texture: no
+     dot is large enough to be mistaken for content. */
+  .card-dust {
+    position: absolute;
+    background-image: radial-gradient(
+      circle at 50% 50%,
+      rgb(var(--orb-core) / 0.5) 0 1px,
+      transparent 1.4px
+    );
+    background-size: 11px 11px;
+    rotate: -14deg;
+    -webkit-mask-image: radial-gradient(60% 130% at 78% 50%, #000 0%, transparent 72%);
+    mask-image: radial-gradient(60% 130% at 78% 50%, #000 0%, transparent 72%);
+    /* The lattice itself scrolls, rather than the element moving. Because the mask
+       is fixed to the element, dots appear out of nothing at one end of the band and
+       dissolve at the other — a current running under the hand, with no edge to give
+       away that it is a repeating tile. One tile is 11px, so a 44px/-66px trip is a
+       whole number of tiles in each axis and the loop has no visible seam. */
+    animation: dust-drift 22s linear infinite;
+  }
+  @keyframes dust-drift {
+    to {
+      background-position: 44px -66px;
+    }
+  }
+
+  /* ── The hover choreography ──
+     One pointer entering a card moves four things at once, on four durations, so
+     the response arrives as a sequence rather than a snap: the render lifts and
+     turns toward the reader (0.7s, the slowest, so it leads), the spheres spread
+     outward and brighten (0.8s), the halo's rings widen, and the dust picks up.
+     Guarded by the hover query — on a touch screen `:hover` sticks after a tap,
+     which would leave one card permanently mid-gesture. */
+  @media (hover: hover) and (pointer: fine) {
+    .group:hover .art-lift {
+      transform: translate3d(-4px, -12px, 0) scale(1.055);
+    }
+    .group:hover .card-orbs {
+      transform: scale(1.14);
+      filter: brightness(1.12) saturate(1.08);
+    }
+    .group:hover .art-halo {
+      animation-duration: 13s;
+    }
+    .group:hover .card-dust {
+      animation-duration: 9s;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* Every one of these is decoration, so there is nothing to preserve in a
+       reduced form — the drift, the orbit, the current and the turning rings all
+       stop, and the hover lift goes with them. The renders, spheres and dust stay
+       exactly where they are. */
+    .card-orb,
+    .card-dust,
+    .art-float,
+    .art-halo {
+      animation: none;
+    }
+    .art-lift,
+    .card-orbs {
+      transition: none;
+    }
+    .group:hover .art-lift,
+    .group:hover .card-orbs {
+      transform: none;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .tile:hover {
+      transform: translateY(-2px);
+      border-color: rgb(var(--line-strong));
+      box-shadow: var(--shadow-md);
+    }
+    .tile:hover .tile-medal {
+      transform: scale(1.07);
+    }
+    .tile:hover .tile-arrow {
+      transform: translateX(3px);
+      color: rgb(var(--accent));
+    }
+    .tile:hover .tile-art {
+      transform: scale(1.04);
+    }
+  }
+
+  /* The press state is not gated: on a touchscreen the tap *is* the whole
+     interaction. 0.985 rather than the 0.97 a button gets — the larger the
+     surface, the less scale it needs to read as pressed. Declared after the
+     hover block so a press overrides the lift instead of fighting it. */
+  .tile:active {
+    transform: scale(0.985);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tile:hover,
+    .tile:active,
+    .tile:hover .tile-medal,
+    .tile:hover .tile-arrow,
+    .tile:hover .tile-art {
+      transform: none;
+    }
   }
 
   /* Live/recording indicator. The ring is decorative, so it is the one thing
@@ -299,4 +922,108 @@
   /* Tabular figures for counters that tick (frame numbers, word counts) so
      the layout does not jitter as digits change width. */
   .nums { font-variant-numeric: tabular-nums; }
+}
+
+/* ── BorderGlow over a translucent card ───────────────────────────────────────
+   One override on top of the upstream BorderGlow.css, which is left verbatim.
+
+   Upstream's `::before` paints the seven-gradient mesh over the *border box* and
+   then covers the interior with an opaque `--card-bg` layer over the padding
+   box, so only the 1px ring shows through. That works because upstream's card is
+   solid `#120F17`. Ours is glass — `rgba(15,29,48,0.82)` — so that covering
+   layer reads as a translucent dark wedge sweeping across the copy, in the shape
+   of the conic cone. That wedge is the "bad effect".
+
+   So don't cover the interior; mask it away. Three layers, top to bottom:
+   the cone, a solid clipped to the border box, a solid clipped to the padding
+   box. `subtract` turns the two solids into the 1px ring, `intersect` limits
+   the cone to it. What is left is exactly the reference: a coloured hairline on
+   the edge nearest the pointer, and nothing at all over the content. */
+.border-glow-card::before {
+  /* Upstream's seven-radial mesh sits at fixed points in the card box, so on a
+     wide card most of the ring is beyond every radial's 50% falloff and shows
+     `--gradient-base` — one flat colour. That is why the travelling line here
+     stayed a single hue while the reference's changes as it goes: the reference
+     card is small and square, so its radials actually cover the edge.
+
+     Making hue a function of *angle* rather than of position gets the reference
+     behaviour on any aspect ratio. This conic is fixed in the box while the mask
+     cone below rotates across it, so the lit segment picks up a different colour
+     at every point of its lap. Ring colours come from `--ring-a/b/c`, set by the
+     caller alongside the `colors` prop so the two can't drift apart. */
+  background:
+    conic-gradient(
+      from 0deg at center,
+      var(--ring-a, #c084fc) 0deg,
+      var(--ring-b, #f472b6) 120deg,
+      var(--ring-c, #38bdf8) 240deg,
+      var(--ring-a, #c084fc) 360deg
+    )
+    border-box;
+
+  mask-image:
+    conic-gradient(
+      from var(--cursor-angle) at center,
+      black calc(var(--cone-spread) * 1%),
+      transparent calc((var(--cone-spread) + 15) * 1%),
+      transparent calc((100 - var(--cone-spread) - 15) * 1%),
+      black calc((100 - var(--cone-spread)) * 1%)
+    ),
+    linear-gradient(black, black),
+    linear-gradient(black, black);
+  mask-clip: border-box, border-box, padding-box;
+  mask-composite: intersect, subtract, add;
+}
+
+/* ── The hover lap ────────────────────────────────────────────────────────────
+   While the pointer is on a card, the lit segment runs laps of the edge instead
+   of tracking the cursor.
+
+   Registering the two properties is what makes this possible: an unregistered
+   custom property has no type, so CSS cannot interpolate it and `@keyframes`
+   over it would step rather than sweep. With `syntax` declared, the angle
+   animates like any other angle. Both must be `inherits: true` — the `::before`
+   and `::after` layers read them from the originating element, and a registration
+   that does not inherit would hand the pseudo-elements the initial value and
+   silently flatten the whole effect to `opacity: 0`.
+
+   A CSS animation outranks the inline styles BorderGlow's `pointermove` handler
+   writes, so during hover the lap takes over both values with no coordination
+   needed between the two: proximity is pinned at full, and the cursor's own
+   position stops mattering. On leaving, the animation stops applying and the
+   handler's last inline values are back in force. */
+@property --cursor-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 45deg;
+}
+
+@property --edge-proximity {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@keyframes border-glow-lap {
+  from {
+    --cursor-angle: 0deg;
+    --edge-proximity: 100;
+  }
+  to {
+    --cursor-angle: 360deg;
+    --edge-proximity: 100;
+  }
+}
+
+.border-glow-card:hover {
+  animation: border-glow-lap 3.2s linear infinite;
+}
+
+/* Reduced motion keeps the lit edge, drops the travel. The effect is still
+   legible as "this card is under the pointer", which is the whole job. */
+@media (prefers-reduced-motion: reduce) {
+  .border-glow-card:hover {
+    animation: none;
+    --edge-proximity: 100;
+  }
 }
