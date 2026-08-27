@@ -195,6 +195,7 @@ variants: less travel, opacity feedback retained.
 |---|---|---|---|
 | `TeamPage.tsx` | scroll reveal + stagger | ✅ done | team grid and "Built with" stack reveal on scroll; heading remains immediate |
 | `ContactUsPage.tsx` | scroll reveal + stagger | ✅ done | contact cards and reporting panel reveal on scroll; no fake form/send state added |
+| `LessonsPage.tsx` | scroll reveal + stagger | ✅ done | curriculum summary and unit list reveal on scroll; progress and lock states remain state-driven |
 
 ## Phases E–G — pending
 
