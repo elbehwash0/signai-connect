@@ -5,7 +5,7 @@ import PageShell, { PageHeading } from '../components/ui/PageShell';
 import AuroraBackground from '../components/ui/AuroraBackground';
 import Card from '../components/ui/Card';
 import GlowCard from '../components/ui/GlowCard';
-import Button, { IconButton } from '../components/ui/Button';
+import Button, { IconButton, MultiStateButton, type MultiState } from '../components/ui/Button';
 import Field, { TextArea } from '../components/ui/Field';
 import Badge from '../components/ui/Badge';
 import Drawer from '../components/ui/Drawer';
@@ -93,7 +93,7 @@ export default function CommunityPage() {
     });
 
     const [draft, setDraft] = useState('');
-    const [posting, setPosting] = useState(false);
+    const [postState, setPostState] = useState<MultiState>('idle');
     const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
     const [commentDraft, setCommentDraft] = useState<Record<string, string>>({});
     const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
@@ -160,15 +160,15 @@ export default function CommunityPage() {
         e.preventDefault();
         const content = draft.trim();
         if (!content) return;
-        setPosting(true);
+        setPostState('loading');
         try {
             const res = await api.post('/posts/', { content });
             setPosts((prev) => [res.data, ...prev]);
             setDraft('');
+            setPostState('success');
         } catch {
             setLoadError(true);
-        } finally {
-            setPosting(false);
+            setPostState('error');
         }
     };
 
@@ -366,13 +366,16 @@ export default function CommunityPage() {
                                 </div>
                             </div>
                             <div className="flex justify-end">
-                                <Button
+                                <MultiStateButton
                                     type="submit"
-                                    variant="primary"
-                                    disabled={!draft.trim() || posting}
+                                    state={postState}
+                                    disabled={!draft.trim() && postState !== 'error'}
+                                    loadingLabel="Posting…"
+                                    successLabel="Posted"
+                                    errorLabel="Retry post"
                                 >
-                                    {posting ? 'Posting…' : 'Post'}
-                                </Button>
+                                    Post
+                                </MultiStateButton>
                             </div>
                         </form>
                     </GlowCard>

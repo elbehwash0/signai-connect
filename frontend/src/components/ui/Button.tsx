@@ -1,8 +1,12 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Link, type LinkProps } from 'react-router-dom';
+import { Check, Error as ErrorIcon, ProgressActivity } from './icons';
+import { spring, useMotion } from '../../lib/motion';
 
 export type ButtonVariant = 'primary' | 'outline' | 'subtle' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
+export type MultiState = 'idle' | 'loading' | 'success' | 'error';
 
 /* The press is part of the affordance, not decoration: a control that moves
    under the pointer and gives way under the click reads as a physical thing.
@@ -98,6 +102,72 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
 });
 
 export default Button;
+
+/**
+ * A request-backed button whose label is always the request's real state.
+ * Callers own the async state; this component only makes each resolved state
+ * legible and interruptible without changing the control's accessible name.
+ */
+export function MultiStateButton({
+    state,
+    children,
+    loadingLabel = 'Working…',
+    successLabel = 'Done',
+    errorLabel = 'Try again',
+    disabled,
+    className = '',
+    type = 'button',
+    ...rest
+}: Omit<
+    ButtonHTMLAttributes<HTMLButtonElement>,
+    'onAnimationStart' | 'onAnimationEnd' | 'onDrag' | 'onDragEnd' | 'onDragStart'
+> & {
+    state: MultiState;
+    loadingLabel?: ReactNode;
+    successLabel?: ReactNode;
+    errorLabel?: ReactNode;
+}) {
+    const m = useMotion();
+    const label = state === 'loading'
+        ? loadingLabel
+        : state === 'success'
+          ? successLabel
+          : state === 'error'
+            ? errorLabel
+            : children;
+    const Icon = state === 'loading' ? ProgressActivity : state === 'success' ? Check : state === 'error' ? ErrorIcon : null;
+
+    return (
+        <motion.button
+            layout
+            type={type}
+            disabled={disabled || state === 'loading'}
+            aria-busy={state === 'loading'}
+            className={buttonClass('primary', 'md', className)}
+            {...rest}
+        >
+            <AnimatePresence initial={false} mode="wait">
+                <motion.span
+                    key={state}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={m.reduced ? { duration: 0.12 } : spring('snap')}
+                    className="inline-flex items-center gap-2"
+                    aria-live="polite"
+                >
+                    {Icon && (
+                        <Icon
+                            aria-hidden="true"
+                            className={`size-4 ${state === 'loading' ? 'animate-spin motion-reduce:animate-none' : ''}`}
+                        />
+                    )}
+                    {label}
+                </motion.span>
+            </AnimatePresence>
+        </motion.button>
+    );
+}
 
 interface ButtonLinkProps extends LinkProps {
     variant?: ButtonVariant;
