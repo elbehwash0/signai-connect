@@ -1,4 +1,5 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import AuthPage from './pages/AuthPage';
 import AdminDashboard from './pages/AdminDashboard';
 import LandingPage from './pages/LandingPage';
@@ -19,13 +20,27 @@ import AccessibilityPage from './pages/AccessibilityPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import ScrollToTop from './components/ScrollToTop';
 import { ToastProvider } from './components/ui/ToastStack';
+import { spring, useMotion } from './lib/motion';
 
 
 function App() {
+    const location = useLocation();
+    const m = useMotion();
+    const routeKey = `${location.pathname}${location.search}`;
+
     return (
         <ToastProvider>
             <ScrollToTop />
-            <Routes>
+            <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                    key={routeKey}
+                    initial={m.reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={m.reduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                    transition={m.reduced ? { duration: 0.12, ease: 'linear' } : spring('ui')}
+                    className="min-h-screen bg-page"
+                >
+            <Routes location={location}>
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<AuthPage />} />
                 <Route path="/signup" element={<AuthPage />} />
@@ -123,6 +138,8 @@ function App() {
                 />
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+                </motion.div>
+            </AnimatePresence>
         </ToastProvider>
     );
 }

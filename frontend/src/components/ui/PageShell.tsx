@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import SiteHeader from './SiteHeader';
 import SiteFooter from './SiteFooter';
+import { TextAnimate } from './TextAnimate';
 
 interface PageShellProps {
     children: ReactNode;
@@ -17,6 +18,12 @@ interface PageShellProps {
      * would drag the whole layout, canvas and all.
      */
     fullHeight?: boolean;
+    /**
+     * A decorative full-viewport layer painted behind the page (the dashboard's
+     * aurora). It is fixed, at z-0, and takes no pointer events; `<main>` is
+     * lifted above it. Purely visual — nothing interactive belongs in here.
+     */
+    background?: ReactNode;
     className?: string;
 }
 
@@ -32,6 +39,7 @@ export default function PageShell({
     footer = true,
     contained = true,
     fullHeight = false,
+    background,
     className = '',
 }: PageShellProps) {
     return (
@@ -42,10 +50,26 @@ export default function PageShell({
             ].join(' ')}
         >
             <SiteHeader transparent={transparentHeader} />
+            {/* ── Background layer ───────────────────────────────────────────
+                Ordered explicitly rather than with a negative z-index. This div
+                is a positioned child of a container that paints an opaque
+                `bg-page`, and a negative z-index would put it behind that
+                background — invisible. At z-0 it paints above the page colour,
+                and `<main>` is lifted to z-10 so every piece of content stays
+                over it. The header is already `relative z-40`.
+
+                `pointer-events-none` is the contract: a click, a drag-select and
+                a scroll all have to pass through to the page. */}
+            {background && (
+                <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
+                    {background}
+                </div>
+            )}
             <main
                 id="main"
                 className={[
                     'flex-1',
+                    background ? 'relative z-10' : '',
                     // min-h-0 lets a flex child shrink below its content, which is
                     // what allows an inner list to scroll instead of pushing the
                     // page taller than the viewport.
@@ -75,7 +99,11 @@ export function PageHeading({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
                 <h1 className="text-hero sm:text-hero-lg font-semibold text-ink tracking-tight">
-                    {title}
+                    {typeof title === 'string' ? (
+                        <TextAnimate by="word" animation="slideUp" startOnView={false}>
+                            {title}
+                        </TextAnimate>
+                    ) : title}
                 </h1>
                 {subtitle && <p className="mt-2 text-body-sm text-ink-3 max-w-2xl">{subtitle}</p>}
             </div>

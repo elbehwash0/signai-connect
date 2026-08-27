@@ -231,6 +231,22 @@ variants: less travel, opacity feedback retained.
   pulses with reduced-motion fallbacks, including shared reaction/avatar motion
   and legacy shimmer utilities.
 
+## Phase F.1 — Scroll, route, and navigation refinement
+
+- **✅ Route transition** wraps the routed surface in an opaque page layer and
+  uses the measured `ui` tier for a short opacity/translate handoff. The first
+  render stays immediate, and reduced motion keeps only a brief opacity change.
+- **✅ Navigation bar restored** the shared desktop pill and mobile menu now stay
+  available on working screens. Route links keep native `NavLink` semantics and
+  `aria-current`; the active background is a single layout-projected indicator
+  that travels between destinations.
+- **✅ Scroll continuity** retains native smooth anchor scrolling, adds stable
+  scrollbar geometry to prevent route-width flashes, and reserves a small
+  scroll landing inset for the floating header.
+- **✅ Heading text motion** added a local token-backed `TextAnimate` primitive
+  for short headings only. It exposes one stable screen-reader label, splits the
+  visual copy into words, and degrades to an opacity-only feedback state.
+
 ## Phase G — Verification
 
 - **✅ Production build:** `npm run build` passes after every motion unit.

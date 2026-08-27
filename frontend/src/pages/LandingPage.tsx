@@ -7,6 +7,7 @@ import SiteFooter from '../components/ui/SiteFooter';
 import Card from '../components/ui/Card';
 import Badge, { BadgeLink } from '../components/ui/Badge';
 import { ButtonLink } from '../components/ui/Button';
+import { TextAnimate } from '../components/ui/TextAnimate';
 import { useAuth } from '../lib/auth';
 import { useMotion, useReveal } from '../lib/motion';
 import { fetchAvailableWords } from '../lib/signApi';
@@ -112,7 +113,9 @@ export default function LandingPage() {
                                 variants={m.fadeUp}
                                 className="text-hero sm:text-hero-lg font-medium tracking-tight text-ink mb-3"
                             >
-                                Type Arabic or English. Watch it signed.
+                                <TextAnimate by="word" animation="slideUp" startOnView={false}>
+                                    Type Arabic or English. Watch it signed.
+                                </TextAnimate>
                             </motion.h1>
 
                             <motion.p variants={m.fadeUp} className="text-body-sm text-ink-3 mb-4">
@@ -276,7 +279,9 @@ export default function LandingPage() {
             >
                 <div className="mx-auto max-w-container-max rounded-3xl bg-surface border border-line px-6 sm:px-12 py-14 text-center">
                     <h2 className="text-hero sm:text-hero-lg font-semibold text-ink">
-                        {isLoggedIn ? 'Translate your next sentence' : 'Translate your first sentence'}
+                        <TextAnimate by="word" animation="slideUp">
+                            {isLoggedIn ? 'Translate your next sentence' : 'Translate your first sentence'}
+                        </TextAnimate>
                     </h2>
                     <p className="mt-3 text-body-sm text-ink-2 max-w-md mx-auto">
                         {isLoggedIn
@@ -333,7 +338,9 @@ function Section({
                     variants={m.fadeUp}
                     className="text-hero sm:text-hero-lg font-semibold text-ink max-w-2xl"
                 >
-                    {title}
+                    <TextAnimate by="word" animation="slideUp">
+                        {title}
+                    </TextAnimate>
                 </motion.h2>
                 <motion.p variants={m.fadeUp} className="mt-3 mb-10 text-body-sm text-ink-2 max-w-2xl">
                     {lead}
