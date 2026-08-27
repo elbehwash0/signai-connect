@@ -140,7 +140,7 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
                 <Link
                     to={isLoggedIn ? '/dashboard' : '/'}
                     aria-label={isLoggedIn ? 'SignAI dashboard' : 'SignAI home'}
-                    className={`flex items-center justify-center rounded-full w-10 h-10 sm:w-11 sm:h-11 shrink-0 text-ink-2 hover:text-accent hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 ${pill}`}
+                    className={`flex items-center justify-center rounded-full w-10 h-10 sm:w-11 sm:h-11 shrink-0 text-ink-2 hover:text-accent hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 ease-soft ${pill}`}
                 >
                     <Logo size={18} />
                 </Link>

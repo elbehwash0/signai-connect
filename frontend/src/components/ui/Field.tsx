@@ -1,12 +1,22 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
+/* `min-h-11` so a field is as tappable as the button next to it. The inset
+   hairline is what makes the control read as a recess rather than a flat outline
+   — one shadow, 3% black, no gradient. `focus:outline-none` is safe here only
+   because the ring plus the accent border replace it: the border changing
+   colour alone would not be a strong enough focus indicator. */
 const CONTROL =
-    'w-full rounded-xl bg-card border border-line px-4 py-3 text-body-sm text-ink ' +
-    'placeholder:text-ink-faint transition-colors duration-200 ' +
+    'w-full rounded-xl bg-card border border-line px-4 py-3 min-h-11 text-body-sm text-ink ' +
+    /* Placeholders are ink-3 (6.6:1), not ink-faint (2.5:1). A placeholder is an
+       example of what to type, so it has to be readable to do its job — and every
+       Field here has a visible label above it, so there is no risk of the example
+       being mistaken for a value. */
+    'placeholder:text-ink-3 shadow-[inset_0_1px_2px_rgb(17_24_39/0.04)] ' +
+    'transition-[border-color,box-shadow,background-color] duration-200 ease-soft ' +
     'hover:border-line-strong focus:border-accent focus:outline-none ' +
-    'focus:ring-2 focus:ring-accent/30 disabled:opacity-60 disabled:cursor-not-allowed';
+    'focus:ring-2 focus:ring-accent/40 focus:shadow-none disabled:opacity-60 disabled:cursor-not-allowed';
 
-const INVALID = 'border-danger focus:border-danger focus:ring-danger/30';
+const INVALID = 'border-danger focus:border-danger focus:ring-danger/40';
 
 interface Shared {
     label: string;

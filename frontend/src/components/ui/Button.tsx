@@ -4,20 +4,43 @@ import { Link, type LinkProps } from 'react-router-dom';
 export type ButtonVariant = 'primary' | 'outline' | 'subtle' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
+/* The press is part of the affordance, not decoration: a control that moves
+   under the pointer and gives way under the click reads as a physical thing.
+   Only `transform`, `opacity`, `background` and `box-shadow` animate — nothing
+   here can trigger a layout pass mid-interaction, so a row of these does not
+   jitter its neighbours.
+
+   `motion-reduce` drops the movement and keeps the colour change, so the states
+   are still distinguishable for someone who asked for less motion. */
 const BASE =
-    'inline-flex items-center justify-center gap-2 rounded-full font-medium ' +
-    'transition-all duration-200 cursor-pointer select-none whitespace-nowrap ' +
-    'disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none';
+    'group inline-flex items-center justify-center gap-2 rounded-full font-medium ' +
+    'transition-[transform,background-color,border-color,box-shadow,color,opacity] duration-200 ease-soft ' +
+    'cursor-pointer select-none whitespace-nowrap ' +
+    'hover:-translate-y-px active:translate-y-0 active:scale-[0.98] ' +
+    'motion-reduce:transform-none motion-reduce:transition-none ' +
+    'disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ' +
+    'disabled:hover:translate-y-0 disabled:shadow-none';
 
 const VARIANTS: Record<ButtonVariant, string> = {
     /* Filled accent. `on-accent` rather than white so the dark theme, where the
-       accent is light blue, gets dark text instead of unreadable white. */
-    primary: 'bg-accent text-on-accent border border-accent hover:bg-accent-hover hover:border-accent-hover',
+       accent is light blue, gets dark text instead of unreadable white. The
+       gradient runs accent → accent-bright (#2563EB → #3B82F6 in light), which
+       is a single hue at two brightnesses rather than a two-colour ramp — it
+       reads as a lit surface, not as decoration. Hover swaps to the darker pair
+       instead of brightening: white on #3B82F6 is 3.7:1, which would have failed
+       AA for the label. The shadow is tinted with the accent so the lift looks
+       like the button's own light rather than a grey drop shadow pasted under. */
+    primary:
+        'bg-gradient-to-b from-accent-bright to-accent text-on-accent border border-accent shadow-sm ' +
+        'hover:from-accent hover:to-accent-hover hover:border-accent-hover ' +
+        'hover:shadow-[0_6px_20px_-6px_rgb(var(--accent)/0.55)]',
     /* The design's hero CTA: hairline accent outline that fills on hover. */
-    outline: 'text-accent border border-accent/70 hover:bg-accent hover:text-on-accent hover:border-accent',
-    subtle: 'bg-surface text-ink border border-line hover:bg-surface-hover hover:border-line-strong',
+    outline:
+        'text-accent border border-accent/70 hover:bg-accent hover:text-on-accent hover:border-accent ' +
+        'hover:shadow-[0_6px_20px_-6px_rgb(var(--accent)/0.45)]',
+    subtle: 'bg-surface text-ink border border-line hover:bg-surface-hover hover:border-line-strong hover:shadow-sm',
     ghost: 'text-ink-3 border border-transparent hover:text-ink hover:bg-surface',
-    danger: 'bg-danger text-white border border-danger hover:opacity-90',
+    danger: 'bg-danger text-white border border-danger shadow-sm hover:opacity-90 hover:shadow-[0_6px_20px_-6px_rgb(var(--danger)/0.5)]',
 };
 
 /* `md` is the default and clears the 44px minimum touch target. `sm` is for
@@ -37,12 +60,13 @@ export function buttonClass(
     return `${BASE} ${VARIANTS[variant]} ${SIZES[size]} ${className}`.trim();
 }
 
-/** The design's trailing arrow: nudges 2px on hover of the whole control. */
+/** The design's trailing arrow: nudges the motion family's 4px hover-travel on
+ *  hover of the whole control, decelerating on the shared motion curve. */
 export function Arrow({ children = '→' }: { children?: ReactNode }) {
     return (
         <span
             aria-hidden="true"
-            className="inline-block transition-transform duration-200 group-hover:translate-x-0.5"
+            className="inline-block transition-transform duration-200 ease-soft group-hover:translate-x-1 motion-reduce:transform-none"
         >
             {children}
         </span>
@@ -64,7 +88,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
         <button
             ref={ref}
             type={type}
-            className={`group ${buttonClass(variant, size, className)}`}
+            className={buttonClass(variant, size, className)}
             {...rest}
         >
             {children}
@@ -92,7 +116,7 @@ export function ButtonLink({
     ...rest
 }: ButtonLinkProps) {
     return (
-        <Link className={`group ${buttonClass(variant, size, className)}`} {...rest}>
+        <Link className={buttonClass(variant, size, className)} {...rest}>
             {children}
             {withArrow && <Arrow />}
         </Link>

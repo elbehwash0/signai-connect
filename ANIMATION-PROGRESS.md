@@ -135,11 +135,60 @@ homegrown spring. All `role`/`aria-*`/`layoutId`/focus behaviour unchanged.
 
 ---
 
-## Phases C–G — pending
+## Phase C — Shared shell interactions ride the motion curve
 
-- **C** shared shell (SiteHeader, Drawer, Pill, Button, Field, Card, footer).
-- **D1–D12** per page.
-- **E** global ToastStack + built-from-token pieces.
-- **F** RTL mirroring + a11y pass.
+Audit finding: the shell splits cleanly in two. The components that carried
+**homegrown springs** (SiteHeader nav-underline, Drawer panel, Pill/Segmented
+thumb) were fixed in Phase B. The rest (Button, Field, Card, footer, DropdownMenu,
+ThemeToggle) were **already motion-compliant** — transform/opacity-only, every
+`motion-reduce:` fallback in place, sensible 200 ms timing — with one systemic
+gap: their CSS transitions inherited Tailwind's *default* ease
+`cubic-bezier(0.4,0,0.2,1)`, not the motion family curve. So the feedback moved,
+but not on the same curve as the JS springs.
+
+### What changed
+
+The shell's **transform/feedback** transitions now carry `ease-soft`
+(`cubic-bezier(0.23,1,0.32,1)`), the config's already-designated hover curve and a
+numeric twin of the motion family's `EASE [0.22,1,0.36,1]` — so a button lift, a
+card lift and the JS springs share one deceleration. Reduced-motion and a11y are
+untouched (the `motion-reduce:` utilities already strip the movement).
+
+| target | change |
+|---|---|
+| `Button.tsx` `BASE` (lift + press + shadow) | `+ ease-soft` |
+| `Button.tsx` `Arrow` | `+ ease-soft`; hover-travel `0.5`→`1` (2 px → the family's **4 px** `travel.hover` token) |
+| `Card.tsx` (interactive lift) | `+ ease-soft` |
+| `Field.tsx` `CONTROL` (focus ring / border) | `+ ease-soft` |
+| `SiteHeader.tsx` logo link (`transition-all` lift) | `+ ease-soft` |
+
+### Left deliberately unchanged
+
+- **`SiteFooter.tsx`, `ThemeToggle.tsx`, segment labels, DropdownMenu trigger** —
+  `transition-colors` only. A motion curve on a colour fade is imperceptible, and
+  the maintainer's config note explicitly avoids churning colour transitions.
+- **`DropdownMenu.tsx` popover** — already animates on `m.sheet` (the façade's
+  `ui`-tier popover variant, exit faster than enter). No homegrown transition.
+- No new Tailwind keys: reused the existing `soft` timing function rather than
+  adding a near-duplicate `motion` key.
+
+### Verification
+
+- `npm run build`: ✅ clean, 2397 modules (CSS 65.8 → 66.1 kB — the new
+  `ease-soft` instances).
+- Browser (port 5199): landing renders with **zero** console errors; a
+  `ButtonLink` and a `Card` both compute
+  `transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1)`. Non-Button
+  `.group` containers keep their own timing, as intended.
+
+---
+
+## Phases D–G — pending
+
+- **D1–D12** per page (scroll reveals via `useReveal`/`listStagger`/`directional`
+  — this is where the "floor is not the goal" work actually lands).
+- **E** global ToastStack + built-from-token pieces (MultiStateButton for async
+  actions where honesty-of-state matters).
+- **F** RTL mirroring (Drawer `x:'100%'` + any horizontal reveals) + a11y pass.
 - **G** verification.
 

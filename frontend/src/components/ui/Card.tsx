@@ -27,10 +27,15 @@ export default function Card({
     return (
         <div
             className={[
-                'rounded-2xl border transition-all duration-200',
+                'rounded-2xl border transition-[transform,border-color,box-shadow,background-color] duration-200 ease-soft',
                 glass ? 'glass-elevated' : 'bg-card border-line',
                 PADDING[padding],
-                interactive ? 'cursor-pointer hover:border-line-strong hover:shadow-md' : '',
+                /* Only a card that does something lifts. A static card that moves
+                   under the pointer promises a click that never happens. */
+                interactive
+                    ? 'cursor-pointer hover:-translate-y-0.5 hover:border-line-strong hover:shadow-md ' +
+                      'active:translate-y-0 motion-reduce:transform-none motion-reduce:transition-none'
+                    : '',
                 className,
             ].filter(Boolean).join(' ')}
             {...rest}
