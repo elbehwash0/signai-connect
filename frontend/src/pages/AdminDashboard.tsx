@@ -14,6 +14,7 @@ import AIToolsPanel from '../components/AIToolsPanel';
 import UserManagementPanel from '../components/UserManagementPanel';
 import { fetchAvailableWords } from '../lib/signApi';
 import { useMotion, useReveal } from '../lib/motion';
+import { useToast } from '../components/ui/ToastStack';
 import api from '../api';
 
 /**
@@ -88,6 +89,7 @@ export default function AdminDashboard() {
     const myId = localStorage.getItem('user_id') || '';
     const [params, setParams] = useSearchParams();
     const { fadeUp, stagger } = useMotion();
+    const { toast } = useToast();
     const statsReveal = useReveal<HTMLDivElement>({ amount: 0.1 });
     const moderationReveal = useReveal<HTMLDivElement>({ amount: 0.1 });
 
@@ -159,7 +161,11 @@ export default function AdminDashboard() {
             const res = await api.get('/admin/stats/');
             setStats((prev) => (prev ? { ...prev, totalPosts: res.data.total_posts } : prev));
         } catch {
-            alert('The post could not be deleted. Nothing was changed.');
+            toast({
+                title: 'Post not deleted',
+                message: 'Nothing was changed. Try again when the server is available.',
+                tone: 'error',
+            });
         }
     };
 

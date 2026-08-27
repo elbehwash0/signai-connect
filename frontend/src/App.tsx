@@ -18,11 +18,12 @@ import TermsOfServicePage from './pages/TermsOfServicePage';
 import AccessibilityPage from './pages/AccessibilityPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import ScrollToTop from './components/ScrollToTop';
+import { ToastProvider } from './components/ui/ToastStack';
 
 
 function App() {
     return (
-        <>
+        <ToastProvider>
             <ScrollToTop />
             <Routes>
                 <Route path="/" element={<LandingPage />} />
@@ -122,7 +123,7 @@ function App() {
                 />
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
-        </>
+        </ToastProvider>
     );
 }
 

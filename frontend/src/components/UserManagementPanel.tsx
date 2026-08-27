@@ -1,14 +1,34 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import UserAvatar from '../components/UserAvatar';
+import { useCallback, useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import Card, { CardHeader } from './ui/Card';
+import Button, { IconButton } from './ui/Button';
+import Field, { Select } from './ui/Field';
+import Badge from './ui/Badge';
+import Drawer from './ui/Drawer';
+import { Delete, ManageAccounts, Add } from './ui/icons';
+import UserAvatar from './UserAvatar';
+import { useMotion } from '../lib/motion';
+import { useToast } from './ui/ToastStack';
 import api from '../api';
 
-const AVATARS = [
-    'https://lh3.googleusercontent.com/aida-public/AB6AXuBoXDMm72I6ntFIbVa0DYJIhCQ2NF9ibFGOzLMpslL_IgreS77UypFHqMAzWi4gtrN6Jf8ALhBSgyWW19SPhPvanoCN2ZGDd9h5eILJpLgaos-lHbHXs-B-zjPt0LFzOxub7rwa9RGLcSaJBlSmjUXFjCfKIncPXg46coA5gvRLUTRKb4b3RTyUpP_zx_kh7abxCB_D57IEAwx55qnvRZcDFtw_DRfF5QKzw15RTEOC0hs4StG1ASvHRGavVj0J6RXIEvJlATpiBu0',
-    'https://lh3.googleusercontent.com/aida-public/AB6AXuBsSxEltwilN4gHnbtDXcG0-KXpum3FDONtGFJ3jfOX7wCP6oM0VpgKfecr7rD6jhyUOxUJYAH1SEenIsjMHhkLXLObzU6amGLnBzA79aq8HmWsYH-D_8YoN-DUyihmFuQTLruTPoTNcNPWboIhDZPQXT5HPCNHwP570pIzFslmjeTWuUagYI_8LxoELXuVZuhjGkDVvSmQljj22G-yeJvu-T81GCqwbEsgNh16LONMo3TsG4HHMkil7imnw2ZG_uInig71U2Pb60c',
-    'https://lh3.googleusercontent.com/aida-public/AB6AXuCGvicH-I6HUQskwcVtjYBUiQG9qGTlSIwxxXMQRSvsPePzX5a4GJSIVEGoKuC_0nXeCTrxluEDITHMxBkoIgqcG3hWGcX8yTkc-qu1w8hNbGjzgNaX0HazvTrdiWarMGWnZ19nRGdqDLaKw_XP2JCwuu5QaQ4Lw46Hl-8bmTJAU874jOAyjlO6gRqeHWZW71y8tuqZqzzO7Z_hx8bTAybkRKmsxG1dXMBxts8ZMfVMVs1MuqL2Tf8hyOOB2sqyEcno4xBiBJWUmfg',
-];
-
+/**
+ * The admin's user list: create, activate, promote, delete.
+ *
+ * The panel carried a `handleLogout`, an avatar-upload `handleFileChange`, a
+ * `handleSelectPreset` and an `AVATARS` array of three stock Google URLs — none
+ * of which were reachable, because the profile menu they belonged to is rendered
+ * by `SiteHeader` and was never part of this component's markup. They are gone.
+ *
+ * Two other things were not true. The table footer read "Showing 1 to N of M
+ * users" above a table with no pagination, so it always claimed page one of one.
+ * And the row actions lived in an `opacity-0 group-hover:opacity-100` wrapper:
+ * with no pointer — a keyboard, a screen reader, a touch screen — the promote and
+ * delete buttons were invisible while still being focusable. They are always
+ * visible now.
+ *
+ * `role` and `is_superuser` are two backend fields but one decision, so the form
+ * offers one three-way choice and maps it, the way the API expects.
+ */
 interface User {
     id: string;
     first_name: string;
@@ -21,458 +41,411 @@ interface User {
     profile_picture?: string;
 }
 
-export default function UserManagementPanel() {
-    const navigate = useNavigate();
-    const myId = localStorage.getItem('user_id') || '';
-    const adminName = localStorage.getItem('user_name') || 'Admin';
-    const profilePicture = localStorage.getItem('profile_picture') || '';
+type RoleChoice = 'STUDENT' | 'ADMIN' | 'SUPER_ADMIN';
 
-    const [currentName, setCurrentName] = useState(adminName);
-    const [currentPic, setCurrentPic] = useState(profilePicture);
-    const [isSuperAdmin, setIsSuperAdmin] = useState(false);
-    const [showProfileMenu, setShowProfileMenu] = useState(false);
+const roleOf = (u: User): RoleChoice =>
+    u.is_superuser ? 'SUPER_ADMIN' : u.role === 'ADMIN' ? 'ADMIN' : 'STUDENT';
+
+const ROLE_LABEL: Record<RoleChoice, string> = {
+    STUDENT: 'Learner',
+    ADMIN: 'Admin',
+    SUPER_ADMIN: 'Super admin',
+};
+
+const ROLE_TONE: Record<RoleChoice, 'neutral' | 'accent' | 'warn'> = {
+    STUDENT: 'neutral',
+    ADMIN: 'accent',
+    SUPER_ADMIN: 'warn',
+};
+
+/** The API's own message when it has one; a plain sentence when it does not. */
+function reason(err: unknown, fallback: string) {
+    const data = (err as { response?: { data?: { error?: string; detail?: string } } }).response
+        ?.data;
+    return data?.error || data?.detail || fallback;
+}
+export default function UserManagementPanel() {
+    const myId = localStorage.getItem('user_id') || '';
+    const { fadeUp, stagger } = useMotion();
+    const { toast } = useToast();
 
     const [users, setUsers] = useState<User[]>([]);
-    const [searchQuery, setSearchQuery] = useState('');
-    
-    // Add User Modal state
-    const [showAddModal, setShowAddModal] = useState(false);
-    const [newFirstName, setNewFirstName] = useState('');
-    const [newLastName, setNewLastName] = useState('');
-    const [newEmail, setNewEmail] = useState('');
-    const [newPassword, setNewPassword] = useState('');
-    const [newRoleSelector, setNewRoleSelector] = useState('STUDENT'); // 'STUDENT' | 'ADMIN' | 'SUPER_ADMIN'
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+    const [query, setQuery] = useState('');
 
-    // Change Role Modal state
-    const [showRoleModal, setShowRoleModal] = useState(false);
-    const [selectedUserForRole, setSelectedUserForRole] = useState<User | null>(null);
-    const [modalRole, setModalRole] = useState('STUDENT'); // 'STUDENT' | 'ADMIN' | 'SUPER_ADMIN'
+    /* Create */
+    const [adding, setAdding] = useState(false);
+    const [form, setForm] = useState({
+        first_name: '',
+        last_name: '',
+        email: '',
+        password: '',
+        role: 'STUDENT' as RoleChoice,
+    });
+    const [addError, setAddError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
 
-    const loadUsers = () => {
+    /* Promote */
+    const [editing, setEditing] = useState<User | null>(null);
+    const [nextRole, setNextRole] = useState<RoleChoice>('STUDENT');
+    const [roleError, setRoleError] = useState<string | null>(null);
+
+    const load = useCallback(() => {
         api.get('/admin/users/')
-            .then(res => {
+            .then((res) => {
                 setUsers(res.data);
+                setLoadError(null);
             })
-            .catch(err => {
-                console.error('Failed to load users:', err);
-            });
-    };
+            .catch((err) => setLoadError(reason(err, 'The user list could not be loaded.')));
+    }, []);
 
-    // Load users and current admin profile info
     useEffect(() => {
-        loadUsers();
+        load();
+        if (!myId) return;
+        api.get(`/users/${myId}/profile/`)
+            .then((res) => setIsSuperAdmin(Boolean(res.data.isSuperUser)))
+            .catch(() => setIsSuperAdmin(false));
+    }, [load, myId]);
 
-        if (myId) {
-            api.get(`/users/${myId}/profile/`)
-                .then(res => {
-                    const fullName = res.data.userName;
-                    const avatar = res.data.userAvatar;
-                    setCurrentName(fullName);
-                    setCurrentPic(avatar);
-                    setIsSuperAdmin(res.data.isSuperUser || false);
-                    localStorage.setItem('user_name', fullName);
-                    localStorage.setItem('profile_picture', avatar);
-                })
-                .catch(err => {
-                    console.error('Failed to load admin profile:', err);
-                });
-        }
-    }, [myId]);
-
-    const handleAddUser = async (e: React.FormEvent) => {
+    const addUser = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!newFirstName || !newLastName || !newEmail || !newPassword) return;
-
-        // Map selector role to database role & superuser fields
-        let role = 'STUDENT';
-        let isSuperUser = false;
-        if (newRoleSelector === 'ADMIN') {
-            role = 'ADMIN';
-        } else if (newRoleSelector === 'SUPER_ADMIN') {
-            role = 'ADMIN';
-            isSuperUser = true;
-        }
-
+        setAddError(null);
+        setSaving(true);
         try {
             await api.post('/admin/users/create/', {
-                first_name: newFirstName,
-                last_name: newLastName,
-                email: newEmail,
-                password: newPassword,
-                role: role,
-                is_superuser: isSuperUser
+                first_name: form.first_name,
+                last_name: form.last_name,
+                email: form.email,
+                password: form.password,
+                role: form.role === 'STUDENT' ? 'STUDENT' : 'ADMIN',
+                is_superuser: form.role === 'SUPER_ADMIN',
             });
-            
-            // Reset form
-            setNewFirstName('');
-            setNewLastName('');
-            setNewEmail('');
-            setNewPassword('');
-            setNewRoleSelector('STUDENT');
-            setShowAddModal(false);
-            
-            // Reload list
-            loadUsers();
-        } catch (err: any) {
-            const errorMsg = err.response?.data?.error || 'Failed to add user. Please check password strength requirements.';
-            alert(errorMsg);
-        }
-    };
-
-    const handleToggleActive = async (id: string) => {
-        if (id === myId) {
-            alert("You cannot deactivate your own account.");
-            return;
-        }
-        try {
-            await api.post(`/admin/users/${id}/toggle-active/`);
-            loadUsers();
-        } catch (err: any) {
-            alert(err.response?.data?.error || 'Failed to toggle active state.');
-        }
-    };
-
-    const handleDeleteUser = async (id: string) => {
-        if (id === myId) {
-            alert("You cannot delete your own account.");
-            return;
-        }
-        if (!confirm("Are you sure you want to delete this user?")) return;
-        try {
-            await api.delete(`/admin/users/${id}/delete/`);
-            loadUsers();
-        } catch (err: any) {
-            alert(err.response?.data?.error || 'Failed to delete user.');
-        }
-    };
-
-    const handleOpenRoleModal = (user: User) => {
-        setSelectedUserForRole(user);
-        let userRole = 'STUDENT';
-        if (user.is_superuser) {
-            userRole = 'SUPER_ADMIN';
-        } else if (user.role === 'ADMIN') {
-            userRole = 'ADMIN';
-        }
-        setModalRole(userRole);
-        setShowRoleModal(true);
-    };
-
-    const handleSaveUserRole = async () => {
-        if (!selectedUserForRole) return;
-        try {
-            await api.post(`/admin/users/${selectedUserForRole.id}/change-role/`, {
-                role: modalRole
-            });
-            setShowRoleModal(false);
-            loadUsers();
-            alert("User role updated successfully!");
-        } catch (err: any) {
-            alert(err.response?.data?.error || 'Failed to update user role.');
-        }
-    };
-
-    const handleLogout = () => {
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
-        localStorage.removeItem('user_role');
-        localStorage.removeItem('user_name');
-        localStorage.removeItem('profile_picture');
-        navigate('/login');
-    };
-
-    const handleSelectPreset = async (url: string) => {
-        setCurrentPic(url);
-        localStorage.setItem('profile_picture', url);
-        try {
-            const res = await api.put('/users/update-profile/', {
-                profile_picture: url
-            });
-            localStorage.setItem('profile_picture', res.data.profile_picture);
-            setCurrentPic(res.data.profile_picture);
+            setForm({ first_name: '', last_name: '', email: '', password: '', role: 'STUDENT' });
+            setAdding(false);
+            load();
         } catch (err) {
-            console.error('Failed to update preset avatar:', err);
+            setAddError(
+                reason(err, 'The account was not created. Check the password meets the rule below.'),
+            );
+        } finally {
+            setSaving(false);
         }
     };
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onloadend = async () => {
-                const result = reader.result as string;
-                setCurrentPic(result);
-                localStorage.setItem('profile_picture', result);
-                try {
-                    const res = await api.put('/users/update-profile/', {
-                        profile_picture: result
-                    });
-                    localStorage.setItem('profile_picture', res.data.profile_picture);
-                    setCurrentPic(res.data.profile_picture);
-                } catch (err) {
-                    console.error('Failed to upload avatar:', err);
-                }
-            };
-            reader.readAsDataURL(file);
+    const toggleActive = async (u: User) => {
+        try {
+            await api.post(`/admin/users/${u.id}/toggle-active/`);
+            load();
+        } catch (err) {
+            toast({ title: 'Account state unchanged', message: reason(err, 'The account state was not changed.'), tone: 'error' });
         }
     };
 
-    const filteredUsers = users.filter(u => 
-        u.first_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        u.last_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        u.email.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const removeUser = async (u: User) => {
+        const name = `${u.first_name} ${u.last_name}`.trim() || u.email;
+        if (!confirm(`Delete ${name}? Their posts and progress go with the account.`)) return;
+        try {
+            await api.delete(`/admin/users/${u.id}/delete/`);
+            load();
+        } catch (err) {
+            toast({ title: 'Account not deleted', message: reason(err, 'The account was not deleted.'), tone: 'error' });
+        }
+    };
 
-    const totalUsers = users.length;
-    const activeUsers = users.filter(u => u.is_active).length;
-    const regularUsers = users.filter(u => !u.is_superuser && u.role !== 'ADMIN').length;
+    const saveRole = async () => {
+        if (!editing) return;
+        setRoleError(null);
+        try {
+            await api.post(`/admin/users/${editing.id}/change-role/`, { role: nextRole });
+            setEditing(null);
+            load();
+        } catch (err) {
+            setRoleError(reason(err, 'The role was not changed.'));
+        }
+    };
+
+    const q = query.trim().toLowerCase();
+    const shown = q
+        ? users.filter((u) =>
+              `${u.first_name} ${u.last_name} ${u.email}`.toLowerCase().includes(q),
+          )
+        : users;
+
+    const active = users.filter((u) => u.is_active).length;
+    const learners = users.filter((u) => roleOf(u) === 'STUDENT').length;
 
     return (
-        <div className="flex flex-col gap-6 w-full max-w-[1200px] mx-auto p-4 md:p-8">
-                    <div className="max-w-[1280px] mx-auto w-full flex flex-col gap-10">
-                        {/* Page Header & Actions */}
-                        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                            <div>
-                                <h2 className="text-white text-3xl font-black tracking-tight">User Management</h2>
-                                <p className="text-[#8888A0] text-sm mt-1">Manage platform access, roles, and administrative hierarchies.</p>
-                            </div>
-                            <div className="flex items-center gap-4">
-                                <div className="relative group">
-                                    <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#8888A0] group-focus-within:text-[#2b6cee] transition-colors">search</span>
-                                    <input 
-                                        className="bg-[#0d0d14] border border-white/[0.06] text-white rounded-lg pl-10 pr-4 py-2 w-48 focus:w-64 focus:border-[#6C5CE7] focus:ring-1 focus:ring-[#6C5CE7] transition-all text-sm placeholder:text-slate-500 outline-none" 
-                                        placeholder="Search users..." 
-                                        type="text"
-                                        value={searchQuery}
-                                        onChange={(e) => setSearchQuery(e.target.value)}
-                                    />
-                                </div>
-                                <button onClick={() => setShowAddModal(true)} className="bg-[#6C5CE7] hover:bg-[#0055d3] text-white font-semibold px-5 py-2.5 rounded-lg flex items-center gap-2 transition-all shadow-sm">
-                                    <span className="material-symbols-outlined text-sm">add</span>
-                                    Add New User
-                                </button>
-                            </div>
-                        </div>
+        <motion.div initial="hidden" animate="show" variants={stagger} className="flex flex-col gap-4">
+            <motion.div variants={fadeUp} className="grid gap-4 sm:grid-cols-3">
+                <Card>
+                    <p className="text-micro font-semibold uppercase tracking-wider text-ink-faint">
+                        Accounts
+                    </p>
+                    <p className="mt-2 text-hero font-semibold tracking-tight text-ink nums">
+                        {users.length}
+                    </p>
+                </Card>
+                <Card>
+                    <p className="text-micro font-semibold uppercase tracking-wider text-ink-faint">
+                        Active
+                    </p>
+                    <p className="mt-2 text-hero font-semibold tracking-tight text-ink nums">
+                        {active}
+                    </p>
+                </Card>
+                <Card>
+                    <p className="text-micro font-semibold uppercase tracking-wider text-ink-faint">
+                        Learners
+                    </p>
+                    <p className="mt-2 text-hero font-semibold tracking-tight text-ink nums">
+                        {learners}
+                    </p>
+                </Card>
+            </motion.div>
 
-                        {/* Stats Bento Grid */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            {/* Stat Card 1 */}
-                            <div className="bg-[#0d0d14] border border-white/[0.06] rounded-xl p-6 flex flex-col gap-4 relative overflow-hidden group hover:border-[#2b6cee]/50 transition-colors">
-                                <div className="absolute -right-4 -top-4 w-24 h-24 bg-[#6C5CE7]/5 rounded-full blur-2xl group-hover:bg-[#6C5CE7]/10 transition-colors"></div>
-                                <div className="flex items-center justify-between">
-                                    <span className="text-xs text-[#8888A0] uppercase tracking-wider">Total Users</span>
-                                    <span className="material-symbols-outlined text-[#2b6cee]">group</span>
-                                </div>
-                                <div className="text-4xl font-black text-white">
-                                    {totalUsers}
-                                </div>
-                                <div className="flex items-center gap-1 text-[#01d85c] font-semibold text-sm mt-auto">
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-[#01d85c]/10 text-[#01d85c]">
-                                        Synced
-                                    </span>
-                                </div>
-                            </div>
-                            {/* Stat Card 2 */}
-                            <div className="bg-[#0d0d14] border border-white/[0.06] rounded-xl p-6 flex flex-col gap-4 relative overflow-hidden group hover:border-[#2b6cee]/50 transition-colors">
-                                <div className="absolute -right-4 -top-4 w-24 h-24 bg-[#01d85c]/5 rounded-full blur-2xl group-hover:bg-[#01d85c]/10 transition-colors"></div>
-                                <div className="flex items-center justify-between">
-                                    <span className="text-xs text-[#8888A0] uppercase tracking-wider">Active Users</span>
-                                    <span className="material-symbols-outlined text-[#01d85c]">bolt</span>
-                                </div>
-                                <div className="text-4xl font-black text-white">
-                                    {activeUsers}
-                                </div>
-                                <div className="flex items-center gap-1 text-[#8888A0] font-semibold text-sm mt-auto">
-                                    <span>{totalUsers > 0 ? Math.round((activeUsers / totalUsers) * 100) : 0}% active rate</span>
-                                </div>
-                            </div>
-                            {/* Stat Card 3 */}
-                            <div className="bg-[#0d0d14] border border-white/[0.06] rounded-xl p-6 flex flex-col gap-4 relative overflow-hidden group hover:border-[#2b6cee]/50 transition-colors">
-                                <div className="absolute -right-4 -top-4 w-24 h-24 bg-[#d0bcff]/5 rounded-full blur-2xl group-hover:bg-[#d0bcff]/10 transition-colors"></div>
-                                <div className="flex items-center justify-between">
-                                    <span className="text-xs text-[#8888A0] uppercase tracking-wider">Regular Users</span>
-                                    <span className="material-symbols-outlined text-[#d0bcff]">person</span>
-                                </div>
-                                <div className="text-4xl font-black text-white">
-                                    {regularUsers}
-                                </div>
-                                <div className="flex items-center gap-1 text-[#01d85c] font-semibold text-sm mt-auto">
-                                    <span>{totalUsers > 0 ? Math.round((regularUsers / totalUsers) * 100) : 0}% user base</span>
-                                </div>
-                            </div>
+            <motion.div variants={fadeUp}>
+                <Card padding="none">
+                    <div className="flex flex-wrap items-end justify-between gap-4 p-5 sm:p-6">
+                        <div className="min-w-0">
+                            <h2 className="text-headline-section font-semibold tracking-tight text-ink">
+                                Users
+                            </h2>
+                            <p className="mt-1 text-body-sm text-ink-3">
+                                {loadError
+                                    ? loadError
+                                    : `${shown.length} of ${users.length} accounts shown.`}
+                            </p>
                         </div>
+                        <div className="flex flex-wrap items-end gap-3">
+                            <Field
+                                label="Search users"
+                                type="search"
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                placeholder="Name or email"
+                                className="w-full sm:w-56"
+                            />
+                            <Button variant="primary" onClick={() => setAdding(true)}>
+                                <Add aria-hidden="true" className="size-4" />
+                                Add user
+                            </Button>
+                        </div>
+                    </div>
 
-                        {/* User Table Section */}
-                        <div className="bg-[#0d0d14] border border-white/[0.06] rounded-xl overflow-hidden flex flex-col">
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left border-collapse">
-                                    <thead>
-                                        <tr className="border-b border-white/[0.06] bg-[#0d0d14]/50">
-                                            <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-[#8888A0]">User</th>
-                                            <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-[#8888A0]">Role</th>
-                                            <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-[#8888A0]">Status</th>
-                                            <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-[#8888A0]">Joined Date</th>
-                                            <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-[#8888A0] text-right">Actions</th>
+                    <div className="overflow-x-auto border-t border-line">
+                        <table className="w-full text-left">
+                            <thead>
+                                <tr className="border-b border-line bg-surface-hover text-micro font-semibold uppercase tracking-wider text-ink-faint">
+                                    <th className="p-4">User</th>
+                                    <th className="p-4">Role</th>
+                                    <th className="p-4">Status</th>
+                                    <th className="p-4">Joined</th>
+                                    <th className="p-4 text-end">
+                                        <span className="sr-only">Actions</span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {shown.map((u) => {
+                                    const role = roleOf(u);
+                                    const self = u.id === myId;
+                                    const canDelete =
+                                        !self && (isSuperAdmin || role === 'STUDENT');
+                                    return (
+                                        <tr
+                                            key={u.id}
+                                            className="border-b border-line last:border-0 transition-colors duration-200 hover:bg-surface-hover"
+                                        >
+                                            <td className="p-4">
+                                                <div className="flex items-center gap-3">
+                                                    <UserAvatar
+                                                        url={u.profile_picture}
+                                                        name={`${u.first_name} ${u.last_name}`}
+                                                        userId={u.id}
+                                                        className={`size-9 shrink-0 ${u.is_active ? '' : 'opacity-50'}`}
+                                                    />
+                                                    <div className="min-w-0">
+                                                        <p className="truncate text-body-sm font-medium text-ink">
+                                                            {u.first_name} {u.last_name}
+                                                            {self && (
+                                                                <span className="ms-2 text-micro font-normal text-ink-faint">
+                                                                    you
+                                                                </span>
+                                                            )}
+                                                        </p>
+                                                        <p className="truncate text-micro text-ink-3">
+                                                            {u.email}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="p-4">
+                                                <Badge tone={ROLE_TONE[role]}>
+                                                    {ROLE_LABEL[role]}
+                                                </Badge>
+                                            </td>
+                                            <td className="p-4">
+                                                <Button
+                                                    size="sm"
+                                                    variant={u.is_active ? 'subtle' : 'outline'}
+                                                    disabled={self}
+                                                    title={
+                                                        self
+                                                            ? 'You cannot deactivate your own account.'
+                                                            : undefined
+                                                    }
+                                                    onClick={() => toggleActive(u)}
+                                                >
+                                                    {u.is_active ? 'Active' : 'Inactive'}
+                                                </Button>
+                                            </td>
+                                            <td className="p-4 text-body-sm text-ink-3">
+                                                {u.date_joined}
+                                            </td>
+                                            <td className="p-4">
+                                                <div className="flex items-center justify-end gap-1">
+                                                    {isSuperAdmin && !self && (
+                                                        <IconButton
+                                                            label={`Change role for ${u.email}`}
+                                                            onClick={() => {
+                                                                setEditing(u);
+                                                                setNextRole(role);
+                                                                setRoleError(null);
+                                                            }}
+                                                        >
+                                                            <ManageAccounts
+                                                                aria-hidden="true"
+                                                                className="size-4"
+                                                            />
+                                                        </IconButton>
+                                                    )}
+                                                    {canDelete && (
+                                                        <IconButton
+                                                            label={`Delete ${u.email}`}
+                                                            onClick={() => removeUser(u)}
+                                                        >
+                                                            <Delete
+                                                                aria-hidden="true"
+                                                                className="size-4"
+                                                            />
+                                                        </IconButton>
+                                                    )}
+                                                </div>
+                                            </td>
                                         </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-[#424654]">
-                                        {filteredUsers.map(user => (
-                                            <tr key={user.id} className="hover:bg-[#0d0d14]/30 transition-colors group">
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="flex items-center gap-3">
-                                                        <UserAvatar
-                                                            url={user.profile_picture}
-                                                            name={`${user.first_name} ${user.last_name}`}
-                                                            userId={user.id}
-                                                            className={`size-10 ${!user.is_active ? 'grayscale opacity-60' : ''}`}
-                                                        />
-                                                        <div>
-                                                            <div className={`font-semibold text-white ${!user.is_active ? 'opacity-60' : ''}`}>{user.first_name} {user.last_name}</div>
-                                                            <div className="text-xs text-[#8888A0] mt-0.5">{user.email}</div>
-                                                        </div>
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className={`text-sm ${user.is_superuser ? 'text-amber-400 font-bold' : user.role === 'ADMIN' ? 'text-[#d0bcff]' : 'text-slate-300'} ${!user.is_active ? 'opacity-60' : ''}`}>
-                                                        {user.is_superuser ? 'Super Admin' : user.role === 'ADMIN' ? 'Admin' : 'User'}
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <button 
-                                                        onClick={() => handleToggleActive(user.id)}
-                                                        disabled={user.id === myId}
-                                                        className={`inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] uppercase tracking-wide font-bold transition-all ${user.is_active ? 'bg-[#01d85c]/10 border-[#01d85c]/20 text-[#01d85c]' : 'bg-[#32343d] border-white/[0.06] text-[#8888A0]'} ${user.id === myId ? 'cursor-not-allowed opacity-60' : 'hover:scale-105'}`}
-                                                    >
-                                                        {user.is_active ? 'Active' : 'Inactive'}
-                                                    </button>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-[#8888A0]">
-                                                    {user.date_joined}
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap text-right">
-                                                    <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                        {/* Edit/Change Role Button (Super Admin Only) */}
-                                                        {isSuperAdmin && user.id !== myId && (
-                                                            <button 
-                                                                onClick={() => handleOpenRoleModal(user)}
-                                                                className="p-2 text-[#8888A0] hover:text-amber-400 transition-colors rounded-lg hover:bg-amber-400/10"
-                                                                title="Change User Role / Promotes"
-                                                            >
-                                                                <span className="material-symbols-outlined text-[20px]">manage_accounts</span>
-                                                            </button>
-                                                        )}
-                                                        {/* Delete Button (Super Admins can delete anyone, regular Admins cannot delete other Admins/Super Admins) */}
-                                                        {user.id !== myId && (isSuperAdmin || (!user.is_superuser && user.role !== 'ADMIN')) && (
-                                                            <button 
-                                                                onClick={() => handleDeleteUser(user.id)}
-                                                                className="p-2 text-[#8888A0] hover:text-red-400 transition-colors rounded-lg hover:bg-red-500/20"
-                                                                title="Delete User"
-                                                            >
-                                                                <span className="material-symbols-outlined text-[20px]">delete</span>
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                            {/* Table Pagination/Footer */}
-                            <div className="bg-[#0d0d14] border-t border-white/[0.06] px-6 py-4 flex items-center justify-between">
-                                <span className="text-xs text-[#8888A0]">Showing 1 to {filteredUsers.length} of {totalUsers} users</span>
-                            </div>
-                        </div>
+                                    );
+                                })}
+                                {shown.length === 0 && (
+                                    <tr>
+                                        <td
+                                            colSpan={5}
+                                            className="p-8 text-center text-body-sm text-ink-3"
+                                        >
+                                            {loadError
+                                                ? loadError
+                                                : users.length === 0
+                                                  ? 'No accounts yet.'
+                                                  : 'No account matches that search.'}
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
                     </div>
-            
-            {/* Add User Modal */}
-            {showAddModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
-                    <div className="bg-[#0d0d14] border border-white/[0.06] rounded-2xl p-6 w-full max-w-md shadow-2xl">
-                        <div className="flex justify-between items-center mb-4 border-b border-white/[0.06] pb-3">
-                            <h3 className="text-lg font-bold text-white">Add New User</h3>
-                            <button onClick={() => setShowAddModal(false)} className="text-[#8888A0] hover:text-white transition-colors">
-                                <span className="material-symbols-outlined">close</span>
-                            </button>
-                        </div>
-                        <form onSubmit={handleAddUser} className="space-y-4 text-xs">
-                            <div className="flex gap-4">
-                                <label className="flex-1 flex flex-col gap-1">
-                                    <span className="text-white font-medium">First Name</span>
-                                    <input type="text" value={newFirstName} onChange={(e) => setNewFirstName(e.target.value)} required className="w-full bg-[#06060b] border border-white/[0.06] rounded-lg px-3 py-2 text-white outline-none focus:border-[#6C5CE7]" placeholder="Jane" />
-                                </label>
-                                <label className="flex-1 flex flex-col gap-1">
-                                    <span className="text-white font-medium">Last Name</span>
-                                    <input type="text" value={newLastName} onChange={(e) => setNewLastName(e.target.value)} required className="w-full bg-[#06060b] border border-white/[0.06] rounded-lg px-3 py-2 text-white outline-none focus:border-[#6C5CE7]" placeholder="Doe" />
-                                </label>
-                            </div>
-                            <label className="flex flex-col gap-1">
-                                <span className="text-white font-medium">Email Address</span>
-                                <input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} required className="w-full bg-[#06060b] border border-white/[0.06] rounded-lg px-3 py-2 text-white outline-none focus:border-[#6C5CE7]" placeholder="name@example.com" />
-                            </label>
-                            <label className="flex flex-col gap-1">
-                                <span className="text-white font-medium">Password</span>
-                                <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required className="w-full bg-[#06060b] border border-white/[0.06] rounded-lg px-3 py-2 text-white outline-none focus:border-[#6C5CE7]" placeholder="Password123!" />
-                                <p className="text-[10px] text-slate-500 mt-0.5">Must be at least 8 chars, containing uppercase, lowercase, digit, and special char.</p>
-                            </label>
-                            
-                            <label className="flex flex-col gap-1">
-                                <span className="text-white font-medium">Role</span>
-                                <select 
-                                    value={newRoleSelector} 
-                                    onChange={(e) => setNewRoleSelector(e.target.value)} 
-                                    className="w-full bg-[#06060b] border border-white/[0.06] rounded-lg px-3 py-2 text-white outline-none focus:border-[#6C5CE7]"
-                                >
-                                    <option value="STUDENT">User</option>
-                                    <option value="ADMIN">Admin</option>
-                                    {isSuperAdmin && <option value="SUPER_ADMIN">Super Admin</option>}
-                                </select>
-                            </label>
+                </Card>
+            </motion.div>
+            <Drawer
+                open={adding}
+                onClose={() => setAdding(false)}
+                title="Add a user"
+                footer={
+                    <Button
+                        type="submit"
+                        form="add-user"
+                        variant="primary"
+                        disabled={saving}
+                        className="w-full"
+                    >
+                        {saving ? 'Creating…' : 'Create account'}
+                    </Button>
+                }
+            >
+                <form id="add-user" onSubmit={addUser} className="flex flex-col gap-4">
+                    <Field
+                        label="First name"
+                        required
+                        value={form.first_name}
+                        onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                    />
+                    <Field
+                        label="Last name"
+                        required
+                        value={form.last_name}
+                        onChange={(e) => setForm({ ...form, last_name: e.target.value })}
+                    />
+                    <Field
+                        label="Email"
+                        type="email"
+                        required
+                        autoComplete="off"
+                        value={form.email}
+                        onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    />
+                    <Field
+                        label="Password"
+                        type="password"
+                        required
+                        autoComplete="new-password"
+                        hint="At least 8 characters, with an upper case letter, a lower case letter, a digit and a symbol."
+                        error={addError || undefined}
+                        value={form.password}
+                        onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    />
+                    <Select
+                        label="Role"
+                        value={form.role}
+                        onChange={(e) => setForm({ ...form, role: e.target.value as RoleChoice })}
+                    >
+                        <option value="STUDENT">Learner</option>
+                        <option value="ADMIN">Admin</option>
+                        {/* Only a super admin can mint another one, and the API
+                            enforces it — the option is hidden so the form does not
+                            offer a choice that will be refused. */}
+                        {isSuperAdmin && <option value="SUPER_ADMIN">Super admin</option>}
+                    </Select>
+                </form>
+            </Drawer>
 
-                            <button type="submit" className="w-full bg-[#6C5CE7] hover:bg-[#0055d3] text-white font-bold py-2.5 rounded-lg transition-colors mt-2">
-                                Add User
-                            </button>
-                        </form>
+            <Drawer
+                open={Boolean(editing)}
+                onClose={() => setEditing(null)}
+                title="Change role"
+                footer={
+                    <Button variant="primary" onClick={saveRole} className="w-full">
+                        Save role
+                    </Button>
+                }
+            >
+                {editing && (
+                    <div className="flex flex-col gap-4">
+                        <CardHeader
+                            title={`${editing.first_name} ${editing.last_name}`}
+                            subtitle={editing.email}
+                        />
+                        <Select
+                            label="New role"
+                            error={roleError || undefined}
+                            value={nextRole}
+                            onChange={(e) => setNextRole(e.target.value as RoleChoice)}
+                        >
+                            <option value="STUDENT">Learner</option>
+                            <option value="ADMIN">Admin</option>
+                            <option value="SUPER_ADMIN">Super admin</option>
+                        </Select>
                     </div>
-                </div>
-            )}
-
-            {/* Change Role Modal */}
-            {showRoleModal && selectedUserForRole && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
-                    <div className="bg-[#0d0d14] border border-white/[0.06] rounded-2xl p-6 w-full max-w-sm shadow-2xl">
-                        <div className="flex justify-between items-center mb-4 border-b border-white/[0.06] pb-3">
-                            <h3 className="text-lg font-bold text-white">Change User Role</h3>
-                            <button onClick={() => setShowRoleModal(false)} className="text-[#8888A0] hover:text-white transition-colors">
-                                <span className="material-symbols-outlined">close</span>
-                            </button>
-                        </div>
-                        <div className="text-sm text-slate-300 mb-4">
-                            Change role for <span className="font-bold text-white">{selectedUserForRole.first_name} {selectedUserForRole.last_name}</span> ({selectedUserForRole.email})
-                        </div>
-                        <div className="space-y-4 text-xs">
-                            <label className="flex flex-col gap-1">
-                                <span className="text-white font-medium">New Role</span>
-                                <select 
-                                    value={modalRole} 
-                                    onChange={(e) => setModalRole(e.target.value)} 
-                                    className="w-full bg-[#06060b] border border-white/[0.06] rounded-lg px-3 py-2 text-white outline-none focus:border-[#6C5CE7]"
-                                >
-                                    <option value="STUDENT">User</option>
-                                    <option value="ADMIN">Admin</option>
-                                    <option value="SUPER_ADMIN">Super Admin</option>
-                                </select>
-                            </label>
-                            <button 
-                                onClick={handleSaveUserRole} 
-                                className="w-full bg-[#6C5CE7] hover:bg-[#0055d3] text-white font-bold py-2.5 rounded-lg transition-colors mt-2"
-                            >
-                                Save Role
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-        </div>
+                )}
+            </Drawer>
+        </motion.div>
     );
 }
