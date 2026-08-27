@@ -206,6 +206,10 @@ variants: less travel, opacity feedback retained.
 | `UserDashboard.tsx` | measured band reveals | ✅ done | dashboard bands reveal once in reading order using shared UI/stagger tokens; local page curves and fake timing were removed |
 | `LandingPage.tsx` | section + CTA reveals | ✅ done | existing section reveals now include the final CTA surface; all reveal variants remain reduced-motion aware |
 | `AuthPage.tsx` | honest loading feedback | ✅ done | the real submit spinner now has a reduced-motion form while the form remains mount-immediate for keyboard users |
+| `LessonPlayPage.tsx` | state transition + controls | ✅ done | sign changes use a tokenized directional transition; arrow feedback and reduced-motion behavior stay state-safe |
+| `TextToSignPage.tsx` | playback + loading feedback | ✅ done | real generation/listening feedback is reduced-motion aware; playback progress uses compositor-safe transform fill |
+| `DictionaryPage.tsx` | playback + loading feedback | ✅ done | real fetch/play states remain immediate and honest, with reduced-motion spinners and compositor-safe controls |
+| `TranslationDashboard.tsx` | live-state feedback | ✅ done | connection, recognition and confidence feedback remain state-driven; pulses/spinners reduce cleanly and bars use transform fills |
 
 ## Phases E–G — pending
 

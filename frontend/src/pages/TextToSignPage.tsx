@@ -1,18 +1,22 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import PageShell from '../components/ui/PageShell';
+import AuroraBackground from '../components/ui/AuroraBackground';
 import Button, { IconButton } from '../components/ui/Button';
+import Drawer from '../components/ui/Drawer';
 import {
-    drawSkeleton, drawStage, fitBox, idlePose, labelAtFrame, loadImage,
-    createTrails, resetTrails, createPacer, STAGE_BG,
+    drawSkeleton, drawStage, fitBox, idlePose, labelAtFrame,
+    createPacer, STAGE_BG,
     type LandmarkSet, type WordBoundary, type WordMapping,
 } from '../lib/skeleton';
-import { requestSign, fetchAvailableWords, absoluteSignUrl, type SignResponse } from '../lib/signApi';
+import { buildDrawer, type FrameDrawer } from '../lib/signPlayback';
+import { requestSign, fetchAvailableWords, type SignResponse } from '../lib/signApi';
 import { useMotion } from '../lib/motion';
 import {
     Backspace, ChatBubbleOutline, Close, Delete, HistoryIcon, Mic, Send, Warning,
 } from '../components/ui/icons';
+import TranslationModes from '../components/ui/TranslationModes';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 interface Conversation { id: string; text: string; timestamp: string; }
@@ -29,105 +33,36 @@ type EngineState = 'checking' | 'ready' | 'down';
 // stick figure from fractions of the canvas height — with different proportions
 // from the other page and from the avatar — which is why the canvas visibly
 // changed style the moment playback started.
+// Device px reserved at the bottom of the skeleton canvas so the figure's feet
+// clear the floating composer + caption band. With the suggestion chips removed
+// the band is just the composer (bottom-3 + ~72px) plus the hint line, so the
+// reserve is smaller than before — which also lets the figure sit a little larger.
+const SKELETON_INSET = 104;
+
+// Letterbox scale multiplier. `idlePose` leaves ~15% of the virtual stage empty
+// above the crown, so 1.14 grows the figure into that dead band and no further —
+// nothing of the body leaves the canvas and nothing of it goes under the composer.
+const SKELETON_ZOOM = 1.14;
+
 function drawIdlePose(ctx: CanvasRenderingContext2D, w: number, h: number, t: number) {
     drawStage(ctx, w, h);
-    drawSkeleton(ctx, w, h, idlePose(t), { time: t / 1000 });
+    drawSkeleton(ctx, w, h, idlePose(t), {
+        time: t / 1000,
+        bottomInset: SKELETON_INSET,
+        zoom: SKELETON_ZOOM,
+    });
 }
 
 // ─── Playback ──────────────────────────────────────────────────────────────────
-type FrameDrawer = (ctx: CanvasRenderingContext2D, cw: number, ch: number, i: number) => void;
+// `buildDrawer` and `FrameDrawer` live in ../lib/signPlayback so the lesson
+// player understands the same three payload shapes this page does.
 
-/**
- * Build a per-frame draw function for whichever payload the server returned.
- *
- * There used to be two near-identical playback loops here, one per payload shape,
- * each with its own frame counter and its own end condition. Only the shape of a
- * single frame actually differs, so that is all this decides.
- */
-async function buildDrawer(data: SignResponse): Promise<FrameDrawer | null> {
-    // Landmarks — the fast path. Raw joint positions, drawn client-side.
-    if (data.frames && data.frames.length > 0) {
-        const frames = data.frames;
-        // Wrist trails need history, so they live with the drawer rather than
-        // being rebuilt per frame. A non-sequential index means the playhead
-        // jumped (loop restart or scrub), where a trail from the old position
-        // would draw a streak across the canvas.
-        const trails = createTrails();
-        let prev = -1;
-        return (ctx, cw, ch, i) => {
-            const lm = frames[i];
-            if (!lm) return;
-            if (i !== prev + 1) resetTrails(trails);
-            prev = i;
-            drawStage(ctx, cw, ch);
-            drawSkeleton(ctx, cw, ch, lm, { trails });
-        };
-    }
-
-    // Sprite sheet — every frame packed into one JPEG grid by Python/OpenCV.
-    if (data.spriteUrl) {
-        const sprite = await loadImage(absoluteSignUrl(data.spriteUrl)!);
-        const fw = data.frameWidth || 800;
-        const fh = data.frameHeight || 600;
-        const cols = data.spriteCols || 6;
-        return (ctx, cw, ch, i) => {
-            const box = fitBox(cw, ch, fw, fh);
-            ctx.clearRect(0, 0, cw, ch);
-            ctx.drawImage(
-                sprite,
-                (i % cols) * fw, Math.floor(i / cols) * fh, fw, fh,
-                box.x, box.y, box.w, box.h,
-            );
-        };
-    }
-
-    // Loose per-frame JPEGs — no longer produced, but old cached sessions have them.
-    if (data.totalFrames > 0 && data.frameBaseUrl) {
-        const base = absoluteSignUrl(data.frameBaseUrl)!;
-        const images = await Promise.all(
-            Array.from({ length: data.totalFrames }, (_, i) =>
-                loadImage(`${base}${String(i).padStart(4, '0')}.jpg`)),
-        );
-        return (ctx, cw, ch, i) => {
-            const img = images[i];
-            if (!img || !img.complete || !img.naturalWidth) return;
-            const box = fitBox(cw, ch, img.naturalWidth, img.naturalHeight);
-            ctx.clearRect(0, 0, cw, ch);
-            ctx.drawImage(img, box.x, box.y, box.w, box.h);
-        };
-    }
-
-    return null;
-}
+/** Input words with no sign behind them, for the "not signed" notice. */
 
 /** Input words with no sign behind them, for the "not signed" notice. */
 function unsignedWords(mappings: WordMapping[]) {
     return mappings.filter(m => !m.english && m.status !== 'stop')
         .concat(mappings.filter(m => m.status === 'no_animation'));
-}
-
-/**
- * Words worth offering as a first thing to try.
- *
- * The chips used to be `availWords.slice(0, 20)`, and the ready tier is sorted
- * alphabetically, so the row read "a · about · act · adjective · adverb" — three
- * of the first five being grammar terms nobody wants to see signed. This picks
- * from a starter list instead, then keeps only the ones the engine actually has,
- * so a chip can never be offered for a word that will not play.
- */
-const STARTERS = [
-    'hello', 'thanks', 'please', 'yes', 'no', 'water', 'food', 'eat', 'drink',
-    'you', 'name', 'friend', 'family', 'love', 'happy', 'sorry', 'help',
-    'school', 'learn', 'book', 'work', 'time', 'morning', 'good', 'where', 'what',
-];
-
-function suggestions(available: string[]) {
-    if (available.length === 0) return [];
-    const have = new Set(available);
-    const picked = STARTERS.filter(w => have.has(w));
-    // If the vocabulary ever stops overlapping the starter list, fall back to
-    // whatever is there rather than showing an empty row.
-    return picked.length >= 6 ? picked : available.slice(0, 20);
 }
 
 // ─── Component ─────────────────────────────────────────────────────────────────
@@ -136,8 +71,17 @@ export default function TextToSignPage() {
     const recognitionRef = useRef<any>(null);
     const m = useMotion();
 
+    /* ?q= prefills the box, so another page can hand a sentence over — the
+       dashboard's composer and its history rows both do. Read once, at mount:
+       it seeds the field and then the field is the user's, so a later edit is
+       never overwritten by a stale URL. Deliberately prefill only, not
+       auto-translate — at mount the sign service has not been reached yet, and
+       firing a request into an engine still reporting `checking` would fail for
+       a reason that has nothing to do with the sentence. */
+    const [searchParams] = useSearchParams();
+
     // Input & animation
-    const [inputText,   setInputText]   = useState('');
+    const [inputText,   setInputText]   = useState(() => (searchParams.get('q') || '').slice(0, 500));
     const [isListening, setIsListening] = useState(false);
 
     // Skeleton animation
@@ -163,8 +107,10 @@ export default function TextToSignPage() {
     const [conversations, setConversations] = useState<Conversation[]>(() => {
         try { return JSON.parse(localStorage.getItem(convsKey) || '[]'); } catch { return []; }
     });
-    // Below lg the history list is a disclosure rather than a column, because a
-    // 288px sidebar next to the stage leaves the skeleton too small to read.
+    // The history is a slide-over at every width rather than a permanent column.
+    // A 288px sidebar next to the stage is the widest thing on the page competing
+    // with the thing the page exists to show, and it used to be written twice —
+    // once as a column above lg, once as a disclosure below it.
     const [historyOpen, setHistoryOpen] = useState(false);
 
     // Refs
@@ -312,7 +258,7 @@ export default function TextToSignPage() {
         setAnimEnglishWords(data.words || []);
         setAnimBoundaries(data.word_boundaries || []);
 
-        const drawer = await buildDrawer(data);
+        const drawer = await buildDrawer(data, SKELETON_INSET, SKELETON_ZOOM);
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d');
         if (!drawer || !canvas || !ctx) {
@@ -432,20 +378,299 @@ export default function TextToSignPage() {
 
     // ── Render ────────────────────────────────────────────────────────────────
     return (
+        /* One column, not two. The page has exactly one subject — the figure doing
+           the signing — so everything else is either a strip above it or floats on
+           it, and the stage gets the full width at every size. */
         <PageShell
             fullHeight
             footer={false}
             contained={false}
-            className="flex flex-col lg:flex-row gap-4 px-4 sm:px-6 lg:px-8 pt-3 pb-4 sm:pb-6"
+            className="flex flex-col gap-3 px-3 sm:px-6 lg:px-8 pt-2 pb-3 sm:pb-5"
+            background={<AuroraBackground />}
         >
-            {/* ── History, as a column on wide screens ── */}
-            <aside className="hidden lg:flex flex-col w-72 shrink-0 rounded-2xl bg-card border border-line overflow-hidden">
-                <h2 className="flex items-center gap-2 px-4 py-3.5 text-micro font-semibold uppercase tracking-wider text-ink-3 border-b border-line">
-                    <HistoryIcon size={15} aria-hidden="true" />
-                    Your sentences
-                </h2>
-                <div className="flex-1 overflow-y-auto p-2">{historyList}</div>
-                <div className="p-2 border-t border-line">
+            {/* ── Toolbar ──
+                The direction switch has this row to itself. It used to sit under the
+                header's link pill, which covered it. `/translation` is in neither
+                header nav, so without this control there is no route to the camera. */}
+            <div className="shrink-0 flex items-center justify-between gap-3">
+                <h1 className="sr-only">Text to sign</h1>
+                <TranslationModes />
+
+                <button
+                    type="button"
+                    onClick={() => setHistoryOpen(true)}
+                    aria-haspopup="dialog"
+                    aria-expanded={historyOpen}
+                    className="inline-flex items-center gap-2 shrink-0 rounded-full bg-surface border border-line px-4 min-h-11 text-body-sm font-medium text-ink-2 hover:text-ink hover:border-line-strong hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer"
+                >
+                    <HistoryIcon size={16} aria-hidden="true" />
+                    <span className="hidden sm:inline">Your sentences</span>
+                    {conversations.length > 0 && (
+                        <span className="nums text-ink-3">{conversations.length}</span>
+                    )}
+                </button>
+            </div>
+
+            {statusMsg && (
+                <div
+                    role="status"
+                    className="flex items-start gap-2.5 shrink-0 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-body-sm text-warn"
+                >
+                    <Warning size={17} aria-hidden="true" className="mt-0.5 shrink-0" />
+                    <span className="flex-1">{statusMsg}</span>
+                    <button
+                        type="button"
+                        onClick={() => setStatusMsg('')}
+                        aria-label="Dismiss message"
+                        className="shrink-0 -m-1 p-1 rounded-lg opacity-70 hover:opacity-100 transition-opacity duration-200 cursor-pointer"
+                    >
+                        <Close size={16} aria-hidden="true" />
+                    </button>
+                </div>
+            )}
+
+            {/* ── Skeleton stage ──
+                Deliberately dark in a light page, and taking its colour from the
+                renderer rather than restating it. The sprite-sheet playback path
+                draws frames Python already rendered against STAGE_BG, so a light
+                canvas would make the two paths look like two different products.
+                A media viewport is the one surface that stays dark either way.
+
+                Everything the page does now happens inside this frame: the status
+                pill, the captions, the chips and the composer all float on it, so
+                the figure keeps the whole width and height that is left over. */}
+            <div
+                ref={stageRef}
+                className="relative flex-1 min-h-0 rounded-3xl border border-line shadow-panel overflow-hidden"
+                style={{ backgroundColor: STAGE_BG }}
+            >
+                {/* Engine status — reflects the words request, not a hope. */}
+                <div className="absolute top-3 left-3 z-10 flex items-center gap-2 rounded-full bg-black/45 backdrop-blur-sm px-3 py-1.5">
+                    <span
+                        aria-hidden="true"
+                        className={`w-1.5 h-1.5 rounded-full ${
+                            engine === 'ready' ? 'bg-emerald-400'
+                                : engine === 'down' ? 'bg-amber-400'
+                                : 'bg-white/40'
+                        }`}
+                    />
+                    <span className="text-micro font-semibold uppercase tracking-wider text-white/85">
+                        {engine === 'ready'
+                            ? `Engine ready · ${availWords.length} instant signs`
+                            : engine === 'down'
+                            ? 'Engine unreachable'
+                            : 'Checking engine…'}
+                    </span>
+                </div>
+
+                <canvas
+                    ref={canvasRef}
+                    className="absolute inset-0 w-full h-full pointer-events-none"
+                />
+
+                {/* Overlays. Fixed light values, not theme tokens: they sit on the
+                    canvas, which is the same dark surface in both themes.
+
+                    Everything anchored to the bottom clears the floating composer:
+                    `bottom-24` is the composer's height plus its inset plus a gap,
+                    so a caption is never half-hidden behind the input. */}
+                {animState === 'generating' && (
+                    <div className="absolute top-3 right-3 z-20 pointer-events-none">
+                        <div className="flex items-center gap-2.5 rounded-full bg-black/55 backdrop-blur-sm px-4 py-2">
+                            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-white/80 animate-bounce" />
+                            <p className="text-micro font-semibold uppercase tracking-wider text-white/85">
+                                Building the animation…
+                            </p>
+                        </div>
+                    </div>
+                )}
+
+                {animState === 'generating' && animWord && (
+                    <div className="absolute bottom-24 right-5 z-20 text-right max-w-[70%] pointer-events-none">
+                        <p className="text-2xl sm:text-3xl font-semibold text-white/50" dir="auto">{animWord}</p>
+                    </div>
+                )}
+
+                {animState === 'animating' && animBoundaries.length > 0 && (
+                    <div className="absolute bottom-24 right-5 z-20 text-right max-w-[70%] pointer-events-none">
+                        {(() => {
+                            // Read the caption straight off the frame->word map the
+                            // server sent. The previous version divided the frame
+                            // index by the word count, which assumes every sign
+                            // lasts the same number of frames — they range from 30
+                            // to 38, plus 6 transition frames per gap, so the
+                            // caption drifted further out of step with every word.
+                            const label = labelAtFrame(animBoundaries, animFrame);
+                            if (!label) return null;
+                            return (
+                                <>
+                                    <p
+                                        dir="auto"
+                                        className={`text-3xl sm:text-4xl font-semibold ${label.inTransition ? 'text-white/50' : 'text-white'}`}
+                                    >
+                                        {label.arabic || label.word}
+                                    </p>
+                                    <p className="mt-1 text-micro font-semibold uppercase tracking-wider text-white/60">
+                                        {label.word}
+                                        <span className="ml-2 nums text-white/45">
+                                            {label.index + 1}/{animBoundaries.length}
+                                        </span>
+                                    </p>
+                                    {/* Progress through the current sign. */}
+                                    <div className="mt-2 h-[3px] w-28 ml-auto rounded-full bg-white/15 overflow-hidden">
+                                        <div
+                                            className="h-full origin-left bg-white/85 rounded-full"
+                                            style={{ transform: `scaleX(${label.progress})` }}
+                                        />
+                                    </div>
+                                </>
+                            );
+                        })()}
+                    </div>
+                )}
+
+                {/* Fallback for a response with no boundaries (an old cached
+                    landmarks.json). Show the whole gloss rather than guessing
+                    which word is on screen. */}
+                {animState === 'animating' && animBoundaries.length === 0 && animEnglishWords.length > 0 && (
+                    <div className="absolute bottom-24 right-5 z-20 text-right max-w-[70%] pointer-events-none">
+                        <p className="text-3xl sm:text-4xl font-semibold text-white" dir="auto">
+                            {animArabicWords.join(' ') || animWord}
+                        </p>
+                        <p className="mt-1 text-micro font-semibold uppercase tracking-wider text-white/60">
+                            {animEnglishWords.join(' · ')}
+                        </p>
+                    </div>
+                )}
+
+                {/* Words the engine could not sign — reported, not silently dropped.
+                    Only while something is playing: when nothing played at all the
+                    card below says so and names them itself, and two cards on one
+                    edge of the stage would sit on top of each other. */}
+                {animState === 'animating' && unsignedWords(animMappings).length > 0 && (
+                    <div className="absolute bottom-24 left-5 z-20 max-w-[55%] pointer-events-none">
+                        <div className="rounded-xl bg-black/55 backdrop-blur-sm px-4 py-2.5">
+                            <p className="text-micro font-semibold uppercase tracking-wider text-amber-300">
+                                No sign for
+                            </p>
+                            <p className="mt-1 text-body-sm text-white/75" dir="auto">
+                                {unsignedWords(animMappings)
+                                    .map(m => m.arabic || m.input)
+                                    .join('، ')}
+                            </p>
+                        </div>
+                    </div>
+                )}
+
+                {animState === 'notfound' && (
+                    <div className="absolute bottom-24 left-0 right-0 flex justify-center z-20 px-5 pointer-events-none">
+                        <div className="rounded-2xl bg-black/60 backdrop-blur-sm px-6 py-4 text-center max-w-md">
+                            <p className="text-body-sm font-medium text-amber-300">
+                                {unsignedWords(animMappings).length > 0
+                                    ? 'No sign for those words yet'
+                                    : 'Nothing signable in that sentence'}
+                            </p>
+                            {unsignedWords(animMappings).length > 0 && (
+                                <p className="mt-1 text-body-sm text-white/75" dir="auto">
+                                    {unsignedWords(animMappings)
+                                        .map(m => m.arabic || m.input)
+                                        .join('، ')}
+                                </p>
+                            )}
+                            {availWords.length > 0 && (
+                                <p className="mt-2 text-micro text-white/70" dir="auto">
+                                    Try: {availWords.slice(0, 5).join('، ')}
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                )}
+
+                {/* Frame counter, so a stall is visible rather than just felt. */}
+                {animState === 'animating' && animTotal > 0 && (
+                    <div className="absolute top-3 right-3 z-20 rounded-full bg-black/45 backdrop-blur-sm px-3 py-1.5">
+                        <span className="text-micro font-semibold nums text-white/70">
+                            {animFrame + 1} / {animTotal}
+                        </span>
+                    </div>
+                )}
+
+                {/* ── Floating controls ──
+                    On the stage rather than under it. Sitting them in the column
+                    below took a fixed slice of height away from the figure on every
+                    screen; over the stage they take none, and the thing being typed
+                    about stays the biggest thing on the page.
+
+                    The chips and the hint appear only with nothing playing: during
+                    playback the eye belongs on the figure, and a chip pressed
+                    mid-sentence would cut the sentence off. */}
+                <div className="absolute bottom-3 left-3 right-3 z-30 flex flex-col items-center gap-2">
+                    {animState === 'idle' && !animWord && (
+                        <p className="text-micro text-white/55 text-center px-2">
+                            Type Arabic or English, then press Send.
+                        </p>
+                    )}
+
+                    <motion.div
+                        variants={m.fadeUp}
+                        initial="hidden"
+                        animate="show"
+                        className="w-full max-w-3xl flex items-center gap-1.5 rounded-2xl bg-card border border-line shadow-lg p-2 focus-within:border-accent/60 transition-colors duration-200"
+                    >
+                        <IconButton
+                            label="Clear the box"
+                            onClick={() => setInputText('')}
+                            disabled={!inputText}
+                        >
+                            <Backspace size={18} aria-hidden="true" />
+                        </IconButton>
+
+                        <label htmlFor="sentence" className="sr-only">Sentence to sign</label>
+                        <input
+                            id="sentence"
+                            type="text"
+                            value={inputText}
+                            onChange={e => setInputText(e.target.value)}
+                            onKeyDown={e => e.key === 'Enter' && handleSend()}
+                            /* text-base, not the 13px body step: iOS Safari zooms the
+                               whole page when a focused input is under 16px. */
+                            className="flex-1 min-w-0 bg-transparent px-1 text-base text-ink placeholder:text-ink-3 focus:outline-none"
+                            placeholder="Type Arabic or English…"
+                            dir="auto"
+                        />
+
+                        <IconButton
+                            label={isListening ? 'Stop dictating' : 'Dictate in Arabic'}
+                            aria-pressed={isListening}
+                            onClick={startListening}
+                            className={isListening ? 'text-accent' : ''}
+                        >
+                            <Mic size={18} aria-hidden="true" className={isListening ? 'animate-pulse motion-reduce:animate-none' : ''} />
+                        </IconButton>
+
+                        <Button
+                            onClick={handleSend}
+                            disabled={!inputText.trim() || animState === 'generating'}
+                            /* The word "Send" is hidden below sm to keep the bar on one
+                               line, so the name has to come from the label instead. */
+                            aria-label="Send"
+                            className="shrink-0"
+                        >
+                            <Send size={16} aria-hidden="true" />
+                            <span className="hidden sm:inline">Send</span>
+                        </Button>
+                    </motion.div>
+                </div>
+            </div>
+
+            {/* ── History ──
+                A slide-over at every width. It is secondary to the stage at every
+                width, so it is never a column taking space from it. */}
+            <Drawer
+                open={historyOpen}
+                onClose={() => setHistoryOpen(false)}
+                title="Your sentences"
+                footer={
                     <Link
                         to="/dictionary"
                         className="flex items-center gap-2.5 rounded-xl px-3 min-h-11 text-body-sm text-ink-2 hover:bg-surface hover:text-ink transition-colors duration-200"
@@ -453,279 +678,10 @@ export default function TextToSignPage() {
                         <ChatBubbleOutline size={16} aria-hidden="true" />
                         Look up a single sign
                     </Link>
-                </div>
-            </aside>
-
-            {/* ── Stage column ── */}
-            <div className="flex-1 flex flex-col gap-3 min-h-0 min-w-0">
-
-                {statusMsg && (
-                    <div
-                        role="status"
-                        className="flex items-start gap-2.5 shrink-0 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-body-sm text-warn"
-                    >
-                        <Warning size={17} aria-hidden="true" className="mt-0.5 shrink-0" />
-                        <span className="flex-1">{statusMsg}</span>
-                        <button
-                            type="button"
-                            onClick={() => setStatusMsg('')}
-                            aria-label="Dismiss message"
-                            className="shrink-0 -m-1 p-1 rounded-lg opacity-70 hover:opacity-100 transition-opacity duration-200 cursor-pointer"
-                        >
-                            <Close size={16} aria-hidden="true" />
-                        </button>
-                    </div>
-                )}
-
-                {/* Mobile history disclosure. */}
-                <div className="lg:hidden shrink-0">
-                    <button
-                        type="button"
-                        onClick={() => setHistoryOpen(v => !v)}
-                        aria-expanded={historyOpen}
-                        aria-controls="history-panel"
-                        className="inline-flex items-center gap-2 rounded-full bg-surface border border-line px-4 min-h-11 text-body-sm font-medium text-ink-2 hover:text-ink transition-colors duration-200 cursor-pointer"
-                    >
-                        <HistoryIcon size={16} aria-hidden="true" />
-                        Your sentences
-                        <span className="text-ink-3 nums">({conversations.length})</span>
-                    </button>
-                    {historyOpen && (
-                        <div
-                            id="history-panel"
-                            className="mt-2 max-h-64 overflow-y-auto rounded-2xl bg-card border border-line p-2"
-                        >
-                            {historyList}
-                        </div>
-                    )}
-                </div>
-
-                {/* ── Skeleton stage ──
-                    Deliberately dark in a light page, and taking its colour from the
-                    renderer rather than restating it. The sprite-sheet playback path
-                    draws frames Python already rendered against STAGE_BG, so a light
-                    canvas would make the two paths look like two different products.
-                    A media viewport is the one surface that stays dark either way. */}
-                <div
-                    ref={stageRef}
-                    className="relative flex-1 min-h-0 rounded-2xl border border-line overflow-hidden"
-                    style={{ backgroundColor: STAGE_BG }}
-                >
-                    {/* Engine status — reflects the words request, not a hope. */}
-                    <div className="absolute top-3 left-3 z-10 flex items-center gap-2 rounded-full bg-black/45 backdrop-blur-sm px-3 py-1.5">
-                        <span
-                            aria-hidden="true"
-                            className={`w-1.5 h-1.5 rounded-full ${
-                                engine === 'ready' ? 'bg-emerald-400'
-                                    : engine === 'down' ? 'bg-amber-400'
-                                    : 'bg-white/40'
-                            }`}
-                        />
-                        <span className="text-micro font-semibold uppercase tracking-wider text-white/85">
-                            {engine === 'ready'
-                                ? `Engine ready · ${availWords.length} instant signs`
-                                : engine === 'down'
-                                ? 'Engine unreachable'
-                                : 'Checking engine…'}
-                        </span>
-                    </div>
-
-                    <canvas
-                        ref={canvasRef}
-                        className="absolute inset-0 w-full h-full pointer-events-none"
-                    />
-
-                    {/* Overlays. Fixed light values, not theme tokens: they sit on the
-                        canvas, which is the same dark surface in both themes. */}
-                    {animState === 'generating' && (
-                        <div className="absolute top-3 right-3 z-20 pointer-events-none">
-                            <div className="flex items-center gap-2.5 rounded-full bg-black/55 backdrop-blur-sm px-4 py-2">
-                                <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-white/80 animate-bounce" />
-                                <p className="text-micro font-semibold uppercase tracking-wider text-white/85">
-                                    Building the animation…
-                                </p>
-                            </div>
-                        </div>
-                    )}
-
-                    {animState === 'generating' && animWord && (
-                        <div className="absolute bottom-5 right-5 z-20 text-right max-w-[70%]">
-                            <p className="text-2xl sm:text-3xl font-semibold text-white/50" dir="auto">{animWord}</p>
-                        </div>
-                    )}
-
-                    {animState === 'animating' && animBoundaries.length > 0 && (
-                        <div className="absolute bottom-5 right-5 z-20 text-right max-w-[70%]">
-                            {(() => {
-                                // Read the caption straight off the frame->word map the
-                                // server sent. The previous version divided the frame
-                                // index by the word count, which assumes every sign
-                                // lasts the same number of frames — they range from 30
-                                // to 38, plus 6 transition frames per gap, so the
-                                // caption drifted further out of step with every word.
-                                const label = labelAtFrame(animBoundaries, animFrame);
-                                if (!label) return null;
-                                return (
-                                    <>
-                                        <p
-                                            dir="auto"
-                                            className={`text-3xl sm:text-4xl font-semibold ${label.inTransition ? 'text-white/50' : 'text-white'}`}
-                                        >
-                                            {label.arabic || label.word}
-                                        </p>
-                                        <p className="mt-1 text-micro font-semibold uppercase tracking-wider text-white/60">
-                                            {label.word}
-                                            <span className="ml-2 nums text-white/45">
-                                                {label.index + 1}/{animBoundaries.length}
-                                            </span>
-                                        </p>
-                                        {/* Progress through the current sign. */}
-                                        <div className="mt-2 h-[3px] w-28 ml-auto rounded-full bg-white/15 overflow-hidden">
-                                            <div
-                                                className="h-full bg-white/85 rounded-full"
-                                                style={{ width: `${Math.round(label.progress * 100)}%` }}
-                                            />
-                                        </div>
-                                    </>
-                                );
-                            })()}
-                        </div>
-                    )}
-
-                    {/* Fallback for a response with no boundaries (an old cached
-                        landmarks.json). Show the whole gloss rather than guessing
-                        which word is on screen. */}
-                    {animState === 'animating' && animBoundaries.length === 0 && animEnglishWords.length > 0 && (
-                        <div className="absolute bottom-5 right-5 z-20 text-right max-w-[70%]">
-                            <p className="text-3xl sm:text-4xl font-semibold text-white" dir="auto">
-                                {animArabicWords.join(' ') || animWord}
-                            </p>
-                            <p className="mt-1 text-micro font-semibold uppercase tracking-wider text-white/60">
-                                {animEnglishWords.join(' · ')}
-                            </p>
-                        </div>
-                    )}
-
-                    {/* Words the engine could not sign — reported, not silently dropped. */}
-                    {(animState === 'animating' || animState === 'notfound') && unsignedWords(animMappings).length > 0 && (
-                        <div className="absolute bottom-5 left-5 z-20 max-w-[55%]">
-                            <div className="rounded-xl bg-black/55 backdrop-blur-sm px-4 py-2.5">
-                                <p className="text-micro font-semibold uppercase tracking-wider text-amber-300">
-                                    No sign for
-                                </p>
-                                <p className="mt-1 text-body-sm text-white/75" dir="auto">
-                                    {unsignedWords(animMappings)
-                                        .map(m => m.arabic || m.input)
-                                        .join('، ')}
-                                </p>
-                            </div>
-                        </div>
-                    )}
-
-                    {animState === 'notfound' && (
-                        <div className="absolute bottom-5 left-0 right-0 flex justify-center z-10 px-5">
-                            <div className="rounded-2xl bg-black/60 backdrop-blur-sm px-6 py-4 text-center max-w-md">
-                                <p className="text-body-sm font-medium text-amber-300">
-                                    {unsignedWords(animMappings).length > 0
-                                        ? 'No sign for those words yet'
-                                        : 'Nothing signable in that sentence'}
-                                </p>
-                                {availWords.length > 0 && (
-                                    <p className="mt-1 text-micro text-white/70" dir="auto">
-                                        Try: {availWords.slice(0, 5).join('، ')}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    )}
-
-                    {animState === 'idle' && !animWord && (
-                        <div className="absolute bottom-5 left-0 right-0 flex justify-center z-10 px-5 pointer-events-none">
-                            <p className="text-body-sm text-white/60 text-center">
-                                Type Arabic or English below, then press Send.
-                            </p>
-                        </div>
-                    )}
-
-                    {/* Frame counter, so a stall is visible rather than just felt. */}
-                    {animState === 'animating' && animTotal > 0 && (
-                        <div className="absolute top-3 right-3 z-20 rounded-full bg-black/45 backdrop-blur-sm px-3 py-1.5">
-                            <span className="text-micro font-semibold nums text-white/70">
-                                {animFrame + 1} / {animTotal}
-                            </span>
-                        </div>
-                    )}
-                </div>
-
-                {/* ── Suggestion chips. Every one of these is in the ready tier, so
-                       tapping one plays immediately with no download wait. ── */}
-                {availWords.length > 0 && (
-                    <div className="shrink-0 flex gap-2 overflow-x-auto pb-1">
-                        {suggestions(availWords).map(w => (
-                            <button
-                                key={w}
-                                type="button"
-                                onClick={() => replay(w)}
-                                dir="auto"
-                                className="shrink-0 rounded-full bg-surface border border-line px-4 min-h-9 text-body-sm text-ink-2 hover:bg-surface-hover hover:text-ink hover:border-line-strong transition-all duration-200 cursor-pointer"
-                            >
-                                {w}
-                            </button>
-                        ))}
-                    </div>
-                )}
-
-                {/* ── Input bar ── */}
-                <motion.div
-                    variants={m.fadeUp}
-                    initial="hidden"
-                    animate="show"
-                    className="shrink-0 flex items-center gap-1.5 rounded-2xl bg-card border border-line p-2 focus-within:border-accent/60 transition-colors duration-200"
-                >
-                    <IconButton
-                        label="Clear the box"
-                        onClick={() => setInputText('')}
-                        disabled={!inputText}
-                    >
-                        <Backspace size={18} aria-hidden="true" />
-                    </IconButton>
-
-                    <label htmlFor="sentence" className="sr-only">Sentence to sign</label>
-                    <input
-                        id="sentence"
-                        type="text"
-                        value={inputText}
-                        onChange={e => setInputText(e.target.value)}
-                        onKeyDown={e => e.key === 'Enter' && handleSend()}
-                        /* text-base, not the 13px body step: iOS Safari zooms the
-                           whole page when a focused input is under 16px. */
-                        className="flex-1 min-w-0 bg-transparent px-1 text-base text-ink placeholder:text-ink-3 focus:outline-none"
-                        placeholder="Type Arabic or English…"
-                        dir="auto"
-                    />
-
-                    <IconButton
-                        label={isListening ? 'Stop dictating' : 'Dictate in Arabic'}
-                        aria-pressed={isListening}
-                        onClick={startListening}
-                        className={isListening ? 'text-accent' : ''}
-                    >
-                        <Mic size={18} aria-hidden="true" className={isListening ? 'animate-pulse' : ''} />
-                    </IconButton>
-
-                    <Button
-                        onClick={handleSend}
-                        disabled={!inputText.trim() || animState === 'generating'}
-                        /* The word "Send" is hidden below sm to keep the bar on one
-                           line, so the name has to come from the label instead. */
-                        aria-label="Send"
-                        className="shrink-0"
-                    >
-                        <Send size={16} aria-hidden="true" />
-                        <span className="hidden sm:inline">Send</span>
-                    </Button>
-                </motion.div>
-            </div>
+                }
+            >
+                {historyList}
+            </Drawer>
         </PageShell>
     );
 }

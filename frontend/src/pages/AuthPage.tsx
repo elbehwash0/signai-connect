@@ -391,7 +391,7 @@ function GoogleButton({
         >
             {loading ? (
                 <>
-                    <ProgressActivity size={17} aria-hidden="true" className="animate-spin" />
+                    <ProgressActivity size={17} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
                     Connecting to Google…
                 </>
             ) : (

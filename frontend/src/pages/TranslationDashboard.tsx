@@ -1,7 +1,15 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import UserAvatar from '../components/UserAvatar';
-import api from '../api';
+import PageShell from '../components/ui/PageShell';
+import AuroraBackground from '../components/ui/AuroraBackground';
+import TranslationModes from '../components/ui/TranslationModes';
+import Drawer from '../components/ui/Drawer';
+import { IconButton } from '../components/ui/Button';
+import { STAGE_BG } from '../lib/skeleton';
+import {
+    BackHand, Close, Delete, Error as ErrorIcon, Gesture, HistoryIcon, ProgressActivity,
+    RadioButtonUnchecked, Save, SmartToy, StopCircle, Backspace,
+    Videocam, VideocamOff, VolumeUp, CheckCircle,
+} from '../components/ui/icons';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type ConnectionState = 'disconnected' | 'connecting' | 'connected';
@@ -30,34 +38,16 @@ interface HistoryEntry {
     timestamp: string;
 }
 
-// ─── MediaPipe hand connections ───────────────────────────────────────────────
-const HAND_CONNECTIONS = [
-    [0,1],[1,2],[2,3],[3,4],
-    [0,5],[5,6],[6,7],[7,8],
-    [0,9],[9,10],[10,11],[11,12],
-    [0,13],[13,14],[14,15],[15,16],
-    [0,17],[17,18],[18,19],[19,20],
-    [5,9],[9,13],[13,17],
-];
-const POSE_CONNECTIONS = [
-    [11,12],[11,13],[13,15],[12,14],[14,16],
-    [11,23],[12,24],[23,24],[23,25],[24,26],[25,27],[26,28],
-];
-
-const AVATARS = [
-    'https://lh3.googleusercontent.com/aida-public/AB6AXuBoXDMm72I6ntFIbVa0DYJIhCQ2NF9ibFGOzLMpslL_IgreS77UypFHqMAzWi4gtrN6Jf8ALhBSgyWW19SPhPvanoCN2ZGDd9h5eILJpLgaos-lHbHXs-B-zjPt0LFzOxub7rwa9RGLcSaJBlSmjUXFjCfKIncPXg46coA5gvRLUTRKb4b3RTyUpP_zx_kh7abxCB_D57IEAwx55qnvRZcDFtw_DRfF5QKzw15RTEOC0hs4StG1ASvHRGavVj0J6RXIEvJlATpiBu0',
-    'https://lh3.googleusercontent.com/aida-public/AB6AXuBsSxEltwilN4gHnbtDXcG0-KXpum3FDONtGFJ3jfOX7wCP6oM0VpgKfecr7rD6jhyUOxUJYAH1SEenIsjMHhkLXLObzU6amGLnBzA79aq8HmWsYH-D_8YoN-DUyihmFuQTLruTPoTNcNPWboIhDZPQXT5HPCNHwP570pIzFslmjeTWuUagYI_8LxoELXuVZuhjGkDVvSmQljj22G-yeJvu-T81GCqwbEsgNh16LONMo3TsG4HHMkil7imnw2ZG_uInig71U2Pb60c',
-    'https://lh3.googleusercontent.com/aida-public/AB6AXuCGvicH-I6HUQskwcVtjYBUiQG9qGTlSIwxxXMQRSvsPePzX5a4GJSIVEGoKuC_0nXeCTrxluEDITHMxBkoIgqcG3hWGcX8yTkc-qu1w8hNbGjzgNaX0HazvTrdiWarMGWnZ19nRGdqDLaKw_XP2JCwuu5QaQ4Lw46Hl-8bmTJAU874jOAyjlO6gRqeHWZW71y8tuqZqzzO7Z_hx8bTAybkRKmsxG1dXMBxts8ZMfVMVs1MuqL2Tf8hyOOB2sqyEcno4xBiBJWUmfg',
-];
-
-
+/** Confidence bands, shared by the number and the bar so they cannot disagree. */
+function band(confidence: number) {
+    if (confidence >= 0.7) return { text: 'text-success', fill: 'bg-success' };
+    if (confidence >= 0.45) return { text: 'text-warn', fill: 'bg-warn' };
+    return { text: 'text-danger', fill: 'bg-danger' };
+}
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function TranslationDashboard() {
-    const navigate = useNavigate();
-    const myId         = localStorage.getItem('user_id') || '';
-    const userName     = localStorage.getItem('user_name') || 'User';
-    const profilePicture = localStorage.getItem('profile_picture') || '';
+    const myId = localStorage.getItem('user_id') || '';
 
     // connection / camera state
     const [connectionState, setConnectionState] = useState<ConnectionState>('disconnected');
@@ -76,16 +66,15 @@ export default function TranslationDashboard() {
     const [error,          setError]           = useState('');
     const [statusMsg,      setStatusMsg]       = useState('');
 
-    // profile
-    const [showProfileMenu, setShowProfileMenu] = useState(false);
-    const [currentName, setCurrentName] = useState(userName);
-    const [currentPic,  setCurrentPic]  = useState(profilePicture);
-
     // history
     const historyKey = myId ? `signai_translation_history_user_${myId}` : 'signai_translation_history';
     const [history, setHistory] = useState<HistoryEntry[]>(() => {
         try { return JSON.parse(localStorage.getItem(historyKey) || '[]'); } catch { return []; }
     });
+    // The list is a slide-over at every width now. As a permanent 256px column it
+    // was taking a sixth of the page away from the camera feed — and the feed is
+    // what has to be big enough to see whether your hands are in frame.
+    const [historyOpen, setHistoryOpen] = useState(false);
 
     // DOM refs
     const videoRef   = useRef<HTMLVideoElement>(null);
@@ -102,26 +91,13 @@ export default function TranslationDashboard() {
             // Note: UI history displays newest first, but grammar engine context expects chronological (oldest first).
             // We reverse the array to send the oldest items first to the backend.
             const chronologicalHistory = [...history].reverse();
-            wsRef.current.send(JSON.stringify({ 
+            wsRef.current.send(JSON.stringify({
                 type: 'sync_preserved',
                 sentences_ar: chronologicalHistory.map(h => h.text),
                 sentences_en: chronologicalHistory.map(h => h.englishText || '')
             }));
         }
     }, [history, historyKey, connectionState]);
-
-    // ── Load profile ──────────────────────────────────────────────────────────
-    useEffect(() => {
-        if (!myId) return;
-        api.get(`/users/${myId}/profile/`)
-            .then(res => {
-                setCurrentName(res.data.userName);
-                setCurrentPic(res.data.userAvatar);
-                localStorage.setItem('user_name', res.data.userName);
-                localStorage.setItem('profile_picture', res.data.userAvatar);
-            })
-            .catch(() => {});
-    }, [myId]);
 
     // ── Preload voices ────────────────────────────────────────────────────────
     useEffect(() => {
@@ -136,21 +112,21 @@ export default function TranslationDashboard() {
     // ── Speak ─────────────────────────────────────────────────────────────────
     const speak = () => {
         if (!translatedText) return;
-        
+
         window.speechSynthesis.cancel();
-        if (isSpeaking) { 
+        if (isSpeaking) {
             if ((window as any).currAudio) {
                 try {
                     (window as any).currAudio.pause();
                     (window as any).currAudio.currentTime = 0;
                 } catch(e) {}
             }
-            setIsSpeaking(false); 
-            return; 
+            setIsSpeaking(false);
+            return;
         }
-        
+
         setIsSpeaking(true);
-        
+
         // Use our local backend proxy to bypass Google's Referer block
         const url = `http://localhost:3001/api/tts?text=${encodeURIComponent(translatedText)}`;
         const audio = new Audio(url);
@@ -165,7 +141,7 @@ export default function TranslationDashboard() {
             utt.lang = 'ar-SA';
             window.speechSynthesis.speak(utt);
         };
-        
+
         audio.play().catch(() => {
             setIsSpeaking(false);
             // Fallback if Audio API is blocked
@@ -183,7 +159,7 @@ export default function TranslationDashboard() {
         const ws     = wsRef.current;
         if (!video || !canvas || !ws || ws.readyState !== WebSocket.OPEN) return;
         if (video.readyState < 2 || video.videoWidth === 0) return; // Wait for video to be fully ready
-        
+
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
         canvas.width  = 640;
@@ -245,7 +221,7 @@ export default function TranslationDashboard() {
                             const p = fr.prediction;
                             setCurrentWord(prev => prev === (p.arabic || p.word || '') ? prev : (p.arabic || p.word || ''));
                             setConfidence(prev => prev === p.confidence ? prev : p.confidence);
-                            
+
                             setTopPreds(prev => {
                                 const newArray = p.topPredictions || [];
                                 if (JSON.stringify(prev) === JSON.stringify(newArray)) return prev;
@@ -370,6 +346,8 @@ export default function TranslationDashboard() {
     }, []);
 
     // ── Cleanup on unmount ─────────────────────────────────────────────────────
+    // This is also what releases the camera on sign-out: the header's logout
+    // navigates away, React unmounts this page, and the tracks stop here.
     useEffect(() => {
         return () => {
             if (intervalRef.current) clearInterval(intervalRef.current);
@@ -378,415 +356,469 @@ export default function TranslationDashboard() {
         };
     }, []);
 
-
-
-    // ── Auth helpers ──────────────────────────────────────────────────────────
-    const handleLogout = () => {
-        stopCamera();
-        ['access_token','refresh_token','user_role','user_name','profile_picture'].forEach(k => localStorage.removeItem(k));
-        navigate('/login');
+    // ── Sentence controls, each backed by a message the engine understands ─────
+    const send = (type: string) => {
+        if (wsRef.current?.readyState === WebSocket.OPEN) {
+            wsRef.current.send(JSON.stringify({ type }));
+        }
     };
-    const handleSaveName = async () => {
-        if (!currentName.trim()) return;
-        const parts = currentName.trim().split(/\s+/);
-        try {
-            const res = await api.put('/users/update-profile/', { first_name: parts[0] || 'User', last_name: parts.slice(1).join(' ') || '' });
-            localStorage.setItem('user_name', res.data.full_name);
-            setCurrentName(res.data.full_name);
-        } catch {}
+    const toggleAutoAdd = () => {
+        send('toggle_auto_add');
+        setAutoAddEnabled(p => !p);
     };
-    const handleDeleteHistory = async (id: string) => {
-        try {
-            await api.delete(`/users/${myId}/translation-history/${id}`);
-            if (wsRef.current?.readyState === WebSocket.OPEN) {
-                wsRef.current.send(JSON.stringify({ type: 'suppress_predictions' }));
-            }
-            setHistory(prev => prev.filter(h => h.id !== id));
-        } catch {}
+    const preserveSentence = () => {
+        if (translatedText) {
+            setHistory(prev => [{
+                id: Date.now().toString(),
+                text: translatedText,
+                englishText: translatedTextEn,
+                timestamp: new Date().toISOString(),
+            }, ...prev]);
+        }
+        send('clear_sentence');
+        setTranslatedText('');
+        setTranslatedTextEn('');
     };
-    const handleSelectPreset = async (url: string) => {
-        setCurrentPic(url);
-        try { const res = await api.put('/users/update-profile/', { profile_picture: url }); setCurrentPic(res.data.profile_picture); } catch {}
-    };
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onloadend = async () => {
-            const result = reader.result as string;
-            setCurrentPic(result);
-            try { const res = await api.put('/users/update-profile/', { profile_picture: result }); setCurrentPic(res.data.profile_picture); } catch {}
-        };
-        reader.readAsDataURL(file);
+    const clearSentence = () => {
+        send('clear_sentence');
+        setTranslatedText('');
     };
 
-    // ── Render ────────────────────────────────────────────────────────────────
+    const live = connectionState === 'connected';
+    const conf = band(confidence);
+
+    /* ── Preserved sentences ──
+       Named for what it is: the list is wiped when the camera starts, so the
+       grammar engine builds its context from scratch. Calling it "History"
+       promised something durable that it was never going to be. */
+    const historyList = history.length === 0 ? (
+        <p className="px-2 py-3 text-body-sm text-ink-3">
+            Sentences you preserve appear here. Starting the camera clears them.
+        </p>
+    ) : (
+        <ul className="space-y-1">
+            {history.map(h => (
+                <li
+                    key={h.id}
+                    className="flex items-center gap-1 rounded-xl bg-surface px-2 py-1.5"
+                >
+                    <HistoryIcon size={15} aria-hidden="true" className="shrink-0 text-ink-3" />
+                    <span className="flex-1 min-w-0 truncate text-body-sm text-ink-2" dir="auto">
+                        {h.text}
+                    </span>
+                    {/* Always in the tree, not revealed on hover: a hover-only
+                        control does not exist on a touch screen or to a keyboard. */}
+                    <IconButton
+                        label={`Remove “${h.text}”`}
+                        onClick={() => setHistory(prev => prev.filter(item => item.id !== h.id))}
+                        className="shrink-0 hover:text-danger"
+                    >
+                        <Delete size={15} aria-hidden="true" />
+                    </IconButton>
+                </li>
+            ))}
+        </ul>
+    );
+
     return (
-        <div className="bg-[#06060b] text-[#F0F0F8]  antialiased h-screen flex overflow-hidden">
-
-            {/* ── Top Header ── */}
-            <header className="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-6 h-16 bg-[#06060b]/80 backdrop-blur-md shadow-sm border-b border-white/[0.06]">
-                <span className="text-xl font-black text-[#6C5CE7]">Arabic SignAI</span>
-
-                {/* Mode toggle */}
-                <div className="flex bg-[#14141f] rounded-full p-1 border border-white/[0.06]">
-                    <button className="px-6 py-1.5 rounded-full bg-[#6C5CE7] text-white font-semibold text-sm flex items-center gap-2">
-                        <span className="material-symbols-outlined text-[18px]">videocam</span>
-                        Sign to Text
-                    </button>
-                    <button onClick={() => navigate('/text-to-sign')} className="px-6 py-1.5 rounded-full text-[#8888A0] hover:text-[#F0F0F8] font-semibold text-sm flex items-center gap-2">
-                        <span className="material-symbols-outlined text-[18px]">record_voice_over</span>
-                        Text to Sign
-                    </button>
-                </div>
-
-                {/* Right controls */}
-                <div className="flex items-center gap-3">
-                    <button onClick={() => navigate('/contact')} className="text-[#8888A0] hover:text-[#F0F0F8] p-2 rounded-full transition-all">
-                        <span className="material-symbols-outlined">help_outline</span>
-                    </button>
-                    <div className="relative">
-                        <UserAvatar url={currentPic} name={currentName} userId={myId} className="size-8 border-2 border-white/[0.06] cursor-pointer" onClick={() => setShowProfileMenu(p => !p)} />
-                        {showProfileMenu && (
-                            <div className="absolute right-0 mt-3 w-80 rounded-2xl border border-white/[0.06] bg-[#0d0d14] shadow-2xl p-6 z-50 flex flex-col items-center">
-                                <div className="relative group mb-4">
-                                    <UserAvatar url={currentPic} name={currentName} userId={myId} className="size-20 border-4 border-white/[0.06] text-3xl font-bold" />
-                                    <label className="absolute bottom-0 right-0 p-1.5 bg-[#6C5CE7] hover:bg-blue-600 text-white rounded-full border border-white/[0.06] cursor-pointer shadow-md transition-colors flex items-center justify-center">
-                                        <span className="material-symbols-outlined text-[16px]">edit</span>
-                                        <input type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
-                                    </label>
-                                </div>
-                                <div className="w-full text-center mb-4">
-                                    <input type="text" value={currentName} onChange={e => setCurrentName(e.target.value)} onBlur={handleSaveName} onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
-                                        className="w-full text-center text-lg font-bold bg-transparent border-b border-transparent hover:border-slate-700 focus:border-[#6C5CE7] focus:outline-none px-2 py-0.5" />
-                                </div>
-                                <div className="w-full border-t border-white/[0.06] pt-4 mb-4">
-                                    <p className="text-xs font-semibold text-[#8888A0] mb-2 text-left">Choose preset avatar</p>
-                                    <div className="flex justify-center gap-2">
-                                        {AVATARS.map((url, i) => <UserAvatar key={i} url={url} name={currentName} userId={i} className="size-8 cursor-pointer border border-slate-700 hover:scale-110 transition-all" onClick={() => handleSelectPreset(url)} />)}
-                                    </div>
-                                </div>
-                                <div className="w-full flex flex-col gap-2 border-t border-white/[0.06] pt-4">
-                                    {(localStorage.getItem('user_role')?.toUpperCase() === 'ADMIN' || localStorage.getItem('user_role')?.toUpperCase() === 'SUPER_ADMIN') && (
-                                        <button onClick={() => navigate('/admin')} className="w-full py-2 bg-[#6C5CE7]/10 hover:bg-[#6C5CE7]/20 text-[#2b6cee] font-semibold rounded-lg text-sm transition-colors">Admin Dashboard</button>
-                                    )}
-                                    <button onClick={() => setShowProfileMenu(false)} className="w-full py-2 bg-slate-800 hover:bg-white/[0.06] text-slate-200 font-semibold rounded-lg text-sm">Done</button>
-                                    <button onClick={handleLogout} className="w-full py-2 bg-red-500/10 hover:bg-red-500/20 text-red-500 font-semibold rounded-lg text-sm">Log Out</button>
-                                </div>
-                            </div>
+        <PageShell
+            fullHeight
+            footer={false}
+            contained={false}
+            className="flex flex-col gap-4 px-4 sm:px-6 lg:px-8 pt-3 pb-4 sm:pb-6"
+            background={<AuroraBackground />}
+        >
+            {/* ── Camera + panels ── */}
+            <div className="flex-1 flex flex-col gap-3 min-h-0 min-w-0">
+                {/* Wraps rather than squeezing: with the camera live this row holds
+                    three things (the mode switcher, Stop camera, This session), which
+                    at 375px is about 120px more than fits. Wrapping drops the two
+                    buttons onto a second line; shrinking would clip the mode
+                    switcher's labels, and neither button may be the one that gets
+                    cut off. */}
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 shrink-0">
+                    <h1 className="sr-only">Sign to text</h1>
+                    <TranslationModes />
+                    <div className="flex items-center gap-2 shrink-0">
+                        {live && (
+                            <button
+                                type="button"
+                                onClick={stopCamera}
+                                className="inline-flex items-center gap-2 rounded-full border border-danger/30 bg-danger/10 px-4 min-h-11 text-body-sm font-semibold text-danger hover:bg-danger/20 transition-colors duration-200 cursor-pointer"
+                            >
+                                <StopCircle size={16} aria-hidden="true" />
+                                Stop camera
+                            </button>
                         )}
+                        {/* The count is on the button rather than in a heading
+                            elsewhere, because it is the only thing that tells you
+                            pressing Save did anything now that the list is behind
+                            a slide-over. */}
+                        <button
+                            type="button"
+                            onClick={() => setHistoryOpen(true)}
+                            aria-haspopup="dialog"
+                            aria-expanded={historyOpen}
+                            className="inline-flex items-center gap-2 shrink-0 rounded-full bg-surface border border-line px-4 min-h-11 text-body-sm font-medium text-ink-2 hover:text-ink hover:border-line-strong hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer"
+                        >
+                            <HistoryIcon size={16} aria-hidden="true" />
+                            <span className="hidden sm:inline">This session</span>
+                            {history.length > 0 && (
+                                <span className="nums text-ink-3">{history.length}</span>
+                            )}
+                        </button>
                     </div>
                 </div>
-            </header>
 
-            {/* ── Left Sidebar (history) ── */}
-            <nav className="fixed left-0 top-0 h-full flex flex-col pt-20 pb-6 z-40 bg-[#0d0d14] w-64 border-r border-white/[0.06] text-sm font-medium">
-                <div className="flex-1 overflow-y-auto px-2 space-y-1">
-                    <div className="px-4 py-2 text-[10px] font-bold text-[#8888A0] uppercase tracking-wider mb-2">History</div>
-                    {history.length === 0 && (
-                        <p className="px-4 py-3 text-xs text-[#8888A0] text-center italic">No saved translations.</p>
-                    )}
-                    {history.map(h => (
-                        <div key={h.id} className="group flex items-center justify-between text-[#8888A0] bg-slate-800/50 rounded-lg px-4 py-3">
-                            <div className="flex items-center gap-3 overflow-hidden">
-                                <span className="material-symbols-outlined text-xl flex-shrink-0">history</span>
-                                <span className="truncate">{h.text}</span>
+                {error && (
+                    <div
+                        role="alert"
+                        className="flex items-start gap-2.5 shrink-0 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-body-sm text-danger"
+                    >
+                        <ErrorIcon size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+                        <span className="flex-1">{error}</span>
+                        <IconButton label="Dismiss this error" onClick={() => setError('')} className="-my-1.5 -mr-2 shrink-0">
+                            <Close size={16} aria-hidden="true" />
+                        </IconButton>
+                    </div>
+                )}
+
+                {statusMsg && !error && (
+                    <div
+                        role="status"
+                        className="flex items-center gap-2.5 shrink-0 rounded-xl border border-info/30 bg-info/10 px-4 py-2.5 text-body-sm text-info"
+                    >
+                        <ProgressActivity size={16} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none" style={{ animationDuration: '2s' }} />
+                        <span>{statusMsg}</span>
+                    </div>
+                )}
+
+                <div className="flex-1 flex flex-col lg:flex-row gap-3 min-h-0">
+                    {/* ── Camera feed ──
+                        Same dark stage colour as the skeleton players, so the two
+                        translation directions read as one surface. It is fixed rather
+                        than tokenised: a camera feed is dark in both themes, which is
+                        why every overlay below uses literal white. */}
+                    <div
+                        className="flex-1 relative min-h-0 rounded-2xl border border-line overflow-hidden"
+                        style={{ backgroundColor: STAGE_BG }}
+                    >
+                        {/* Connection pill. The label is a word, not just the dot colour. */}
+                        <div className="absolute top-3 left-3 z-10 flex items-center gap-2 rounded-full bg-black/50 backdrop-blur-sm px-3 py-1.5">
+                            <span
+                                aria-hidden="true"
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                    live ? 'bg-red-400 animate-pulse motion-reduce:animate-none'
+                                        : connectionState === 'connecting' ? 'bg-amber-300 animate-pulse motion-reduce:animate-none'
+                                        : 'bg-white/40'
+                                }`}
+                            />
+                            <span className="text-micro font-semibold uppercase tracking-wider text-white/90">
+                                {live ? 'Live' : connectionState === 'connecting' ? 'Connecting…' : 'Camera off'}
+                            </span>
+                        </div>
+
+                        {isSigning && live && (
+                            <div className="absolute top-3 right-3 z-10 flex items-center gap-2 rounded-full bg-emerald-500/25 backdrop-blur-sm px-3 py-1.5">
+                                <Gesture size={14} aria-hidden="true" className="text-emerald-200" />
+                                <span className="text-micro font-semibold text-emerald-100">Signing detected</span>
                             </div>
-                            <button onClick={() => setHistory(prev => prev.filter(item => item.id !== h.id))} className="opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-300 transition-opacity flex-shrink-0 ml-2">
-                                <span className="material-symbols-outlined text-sm">delete</span>
-                            </button>
-                        </div>
-                    ))}
-                </div>
-                <div className="px-2 mt-auto pt-4 border-t border-white/[0.06] space-y-1">
-                    <button onClick={() => navigate('/dashboard')} className="flex items-center gap-3 text-[#8888A0] hover:text-[#F0F0F8] hover:bg-white/[0.04] rounded-lg px-4 py-3 transition-all w-full text-left">
-                        <span className="material-symbols-outlined">dashboard</span><span>Dashboard</span>
-                    </button>
-                    <button onClick={() => navigate('/contact')} className="flex items-center gap-3 text-[#8888A0] hover:text-[#F0F0F8] hover:bg-white/[0.04] rounded-lg px-4 py-3 transition-all w-full text-left">
-                        <span className="material-symbols-outlined">contact_support</span><span>Support</span>
-                    </button>
-                </div>
-            </nav>
+                        )}
 
-            {/* ── Main Content ── */}
-            <main className="flex-1 ml-64 pt-16 flex flex-col h-full overflow-hidden">
-                <div className="flex-1 flex flex-col px-6 pb-6 pt-4 gap-4 overflow-hidden">
-
-                    {/* Error banner */}
-                    {error && (
-                        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm flex-shrink-0">
-                            <span className="material-symbols-outlined text-lg">error</span>
-                            <span className="flex-1">{error}</span>
-                            <button onClick={() => setError('')}><span className="material-symbols-outlined text-lg opacity-60 hover:opacity-100">close</span></button>
-                        </div>
-                    )}
-
-                    {/* Status message */}
-                    {statusMsg && !error && (
-                        <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-300 text-sm flex-shrink-0">
-                            <span className="material-symbols-outlined text-lg animate-spin" style={{ animationDuration: '2s' }}>progress_activity</span>
-                            <span>{statusMsg}</span>
-                        </div>
-                    )}
-
-                    {/* ── Camera + Side Panel ── */}
-                    <div className="flex-1 flex gap-4 min-h-0">
-
-                        {/* ── Camera Feed ── */}
-                        <div className="flex-1 bg-[#0d0d14] rounded-xl border border-white/[0.06] overflow-hidden relative flex flex-col shadow-sm">
-
-                            {/* Status pill */}
-                            <div className="absolute top-4 left-4 z-10 flex items-center gap-2 bg-[#0d0d14]/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/[0.06]">
-                                <div className={`w-2 h-2 rounded-full ${connectionState === 'connected' ? 'bg-red-500 animate-pulse' : connectionState === 'connecting' ? 'bg-amber-400 animate-pulse' : 'bg-[#8c90a0]'}`} />
-                                <span className="text-[10px] font-bold text-[#F0F0F8] uppercase tracking-widest">
-                                    {connectionState === 'connected' ? 'Live' : connectionState === 'connecting' ? 'Connecting…' : 'Camera Off'}
-                                </span>
-                            </div>
-
-                            {/* Signing badge */}
-                            {isSigning && connectionState === 'connected' && (
-                                <div className="absolute top-4 left-28 z-10 flex items-center gap-2 bg-green-500/20 px-3 py-1.5 rounded-full border border-green-500/30">
-                                    <span className="material-symbols-outlined text-sm text-green-400">gesture</span>
-                                    <span className="text-xs text-green-400 font-medium">Signing detected</span>
-                                </div>
-                            )}
-
-                            {/* Stop button */}
-                            {connectionState !== 'disconnected' && (
-                                <div className="absolute top-4 right-4 z-10">
-                                    <button onClick={stopCamera} className="flex items-center gap-2 px-3 py-1.5 bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-semibold rounded-full hover:bg-red-500/20 transition-colors">
-                                        <span className="material-symbols-outlined text-sm">stop_circle</span>Stop
-                                    </button>
-                                </div>
-                            )}
-
-                            {/* Camera area */}
-                            <div className="flex-1 w-full relative bg-[#06060b]">
-                                {connectionState === 'disconnected' ? (
-                                    /* ── Offline state ── */
-                                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-6">
-                                        {/* Camera launch prompt */}
-                                        {wsServerState === 'stopped' && (
-                                            <div className="flex flex-col items-center gap-4 text-center">
-                                                <div className="relative">
-                                                    <div className="absolute inset-0 rounded-full bg-[#6C5CE7]/20 blur-2xl scale-150 animate-pulse" />
-                                                    <div className="relative size-24 rounded-full bg-[#0d0d14] border-2 border-white/[0.06] flex items-center justify-center">
-                                                        <span className="material-symbols-outlined text-5xl text-[#8888A0]" style={{ fontVariationSettings: "'FILL' 1" }}>videocam_off</span>
-                                                    </div>
-                                                </div>
-                                                <div>
-                                                    <h2 className="text-xl font-black text-white mb-1">Ready to Translate</h2>
-                                                    <p className="text-sm text-[#8888A0] mb-1">Click below to start your camera and launch the AI engine.</p>
-                                                </div>
-                                                <div className="flex flex-col items-center gap-3">
-                                                    <button onClick={startCamera}
-                                                        className="flex items-center gap-3 px-8 py-3 bg-[#6C5CE7] hover:bg-[#3d7af5] text-white font-bold rounded-xl shadow-[0_0_30px_rgba(43,108,238,0.4)] hover:shadow-[0_0_50px_rgba(43,108,238,0.6)] transition-all active:scale-95">
-                                                        <span className="material-symbols-outlined text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>videocam</span>
-                                                        Start Camera
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        )}
-
-                                        {wsServerState === 'starting' && (
-                                            <div className="flex flex-col items-center gap-4">
-                                                <div className="size-16 rounded-full bg-violet-500/20 border border-violet-500/40 flex items-center justify-center animate-pulse">
-                                                    <span className="material-symbols-outlined text-3xl text-[#6C5CE7]">smart_toy</span>
-                                                </div>
-                                                <p className="text-sm text-violet-300 font-medium">Loading AI model… this may take 10–30 seconds</p>
-                                            </div>
-                                        )}
-
-                                        {wsServerState === 'running' && (
-                                            <div className="flex flex-col items-center gap-5 text-center">
-                                                <div className="flex items-center gap-2 px-4 py-2 bg-green-500/10 border border-green-500/30 rounded-full">
-                                                    <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-                                                    <span className="text-xs text-green-400 font-semibold">AI Engine Ready</span>
-                                                </div>
-                                                <button onClick={startCamera}
-                                                    className="flex items-center gap-3 px-10 py-4 bg-[#6C5CE7] hover:bg-[#3d7af5] text-white font-bold text-lg rounded-xl shadow-[0_0_40px_rgba(43,108,238,0.5)] hover:shadow-[0_0_60px_rgba(43,108,238,0.7)] transition-all active:scale-95">
-                                                    <span className="material-symbols-outlined text-2xl" style={{ fontVariationSettings: "'FILL' 1" }}>videocam</span>
-                                                    Start Camera
-                                                </button>
-                                            </div>
-                                        )}
-
-                                        {wsServerState === 'error' && (
-                                            <div className="flex flex-col items-center gap-4">
-                                                <div className="size-16 rounded-full bg-red-500/20 border border-red-500/40 flex items-center justify-center">
-                                                    <span className="material-symbols-outlined text-3xl text-red-400">error</span>
-                                                </div>
-                                                <p className="text-sm text-red-400 font-medium">Failed to start AI engine</p>
-                                                <button onClick={() => setWsServerState('stopped')} className="text-xs text-[#8888A0] hover:text-white underline">Try again</button>
-                                            </div>
-                                        )}
-                                    </div>
-                                ) : (
+                        {connectionState === 'disconnected' ? (
+                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-6 text-center">
+                                {wsServerState === 'stopped' && (
                                     <>
-                                        {/* Live video */}
-                                        <div className="absolute inset-0 w-full h-full flex justify-center items-center">
-                                            <video ref={videoRef} className="w-full h-full object-contain opacity-90" style={{ transform: 'scaleX(-1)' }} playsInline muted />
+                                        <span className="flex items-center justify-center w-20 h-20 rounded-full bg-white/[0.06] border border-white/10">
+                                            <VideocamOff size={34} aria-hidden="true" className="text-white/50" />
+                                        </span>
+                                        <div>
+                                            <h2 className="text-hero font-semibold tracking-tight text-white">Ready to translate</h2>
+                                            <p className="mt-1.5 text-body-sm text-white/70 max-w-sm">
+                                                Start the camera to launch the recogniser and sign in front of it.
+                                            </p>
                                         </div>
+                                        <button
+                                            type="button"
+                                            onClick={startCamera}
+                                            className="inline-flex items-center gap-2.5 rounded-full bg-accent px-7 min-h-12 text-body-sm font-semibold text-on-accent hover:bg-accent-hover transition-colors duration-200 cursor-pointer"
+                                        >
+                                            <Videocam size={18} aria-hidden="true" />
+                                            Start camera
+                                        </button>
+                                    </>
+                                )}
 
-                                        {/* Translation overlay at bottom */}
-                                        <div className="absolute bottom-4 left-0 right-0 z-10 flex justify-center pointer-events-none">
-                                            <div className="max-w-xl mx-auto text-center bg-black/60 backdrop-blur-md border border-white/[0.06] rounded-2xl px-5 py-3 pointer-events-auto shadow-2xl">
-                                                {translatedText ? (
-                                                    <>
-                                                        <p className="text-2xl font-black text-white drop-shadow-md leading-tight" dir="rtl">{translatedText}</p>
-                                                        <div className="flex justify-center gap-4 mt-2">
-                                                            <button onClick={() => {
-                                                                if (wsRef.current?.readyState === WebSocket.OPEN) {
-                                                                    wsRef.current.send(JSON.stringify({ type: 'toggle_auto_add' }));
-                                                                }
-                                                                setAutoAddEnabled(p => !p);
-                                                            }} className={`text-xs flex items-center gap-1 transition-colors ${autoAddEnabled ? 'text-green-400 font-semibold' : 'text-[#8888A0] hover:text-white'}`}>
-                                                                <span className="material-symbols-outlined text-[16px]">{autoAddEnabled ? 'check_circle' : 'radio_button_unchecked'}</span>
-                                                                Auto Add
-                                                            </button>
-                                                            <div className="w-px h-3 bg-[#424654] mx-1 self-center" />
-                                                            <button onClick={() => {
-                                                                if (translatedText) {
-                                                                    setHistory(prev => [{ 
-                                                                        id: Date.now().toString(), 
-                                                                        text: translatedText, 
-                                                                        englishText: translatedTextEn,
-                                                                        timestamp: new Date().toISOString() 
-                                                                    }, ...prev]);
-                                                                }
-                                                                if (wsRef.current?.readyState === WebSocket.OPEN) {
-                                                                    wsRef.current.send(JSON.stringify({ type: 'clear_sentence' }));
-                                                                }
-                                                                setTranslatedText(''); 
-                                                                setTranslatedTextEn('');
-                                                            }} className="text-xs text-[#8888A0] hover:text-white flex items-center gap-1 transition-colors">
-                                                                <span className="material-symbols-outlined text-[16px]">save</span>Preserve
-                                                            </button>
-                                                            <button onClick={() => {
-                                                                if (wsRef.current?.readyState === WebSocket.OPEN) {
-                                                                    wsRef.current.send(JSON.stringify({ type: 'delete_last_word' }));
-                                                                }
-                                                            }} className="text-xs text-[#8888A0] hover:text-white flex items-center gap-1 transition-colors">
-                                                                <span className="material-symbols-outlined text-[16px]">backspace</span>Delete Word
-                                                            </button>
-                                                            <button onClick={() => {
-                                                                if (wsRef.current?.readyState === WebSocket.OPEN) {
-                                                                    wsRef.current.send(JSON.stringify({ type: 'clear_sentence' }));
-                                                                }
-                                                                setTranslatedText(''); 
-                                                            }} className="text-xs text-[#8888A0] hover:text-white flex items-center gap-1 transition-colors">
-                                                                <span className="material-symbols-outlined text-[16px]">delete</span>Clear All
-                                                            </button>
-                                                        </div>
-                                                    </>
-                                                ) : (
-                                                    <p className="text-sm font-medium text-[#8888A0]/90 italic">
-                                                        Start signing — translation will appear here…
-                                                    </p>
-                                                )}
-                                            </div>
-                                        </div>
+                                {wsServerState === 'starting' && (
+                                    <>
+                                        <span className="flex items-center justify-center w-16 h-16 rounded-full bg-accent/20 border border-accent/40 animate-pulse motion-reduce:animate-none">
+                                            <SmartToy size={28} aria-hidden="true" className="text-white" />
+                                        </span>
+                                        <p className="text-body-sm font-medium text-white/80">
+                                            Loading the recognition model… this takes 10–30 seconds.
+                                        </p>
+                                    </>
+                                )}
+
+                                {wsServerState === 'running' && (
+                                    <>
+                                        <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-4 py-2">
+                                            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse motion-reduce:animate-none" />
+                                            <span className="text-micro font-semibold text-emerald-200">Recogniser ready</span>
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={startCamera}
+                                            className="inline-flex items-center gap-2.5 rounded-full bg-accent px-8 min-h-12 text-body-sm font-semibold text-on-accent hover:bg-accent-hover transition-colors duration-200 cursor-pointer"
+                                        >
+                                            <Videocam size={18} aria-hidden="true" />
+                                            Start camera
+                                        </button>
+                                    </>
+                                )}
+
+                                {wsServerState === 'error' && (
+                                    <>
+                                        <span className="flex items-center justify-center w-16 h-16 rounded-full bg-red-500/15 border border-red-400/30">
+                                            <ErrorIcon size={28} aria-hidden="true" className="text-red-300" />
+                                        </span>
+                                        <p className="text-body-sm font-medium text-red-200">
+                                            The recogniser did not start.
+                                        </p>
+                                        <button
+                                            type="button"
+                                            onClick={() => setWsServerState('stopped')}
+                                            className="rounded-full border border-white/20 px-5 min-h-11 text-body-sm font-medium text-white/85 hover:bg-white/10 transition-colors duration-200 cursor-pointer"
+                                        >
+                                            Try again
+                                        </button>
                                     </>
                                 )}
                             </div>
-                        </div>
+                        ) : (
+                            <>
+                                <video
+                                    ref={videoRef}
+                                    className="absolute inset-0 w-full h-full object-contain"
+                                    style={{ transform: 'scaleX(-1)' }}
+                                    playsInline
+                                    muted
+                                />
 
-                        {/* ── Right Panel: Prediction info ── */}
-                        {connectionState === 'connected' && (
-                            <div className="w-72 flex-shrink-0 flex flex-col gap-3">
+                                {/* Sentence being built, over the feed. */}
+                                <div className="absolute bottom-3 left-3 right-3 z-10 flex justify-center">
+                                    <div className="max-w-xl rounded-2xl bg-black/65 backdrop-blur-md px-4 py-3 text-center">
+                                        {translatedText ? (
+                                            <>
+                                                <p className="text-2xl font-semibold leading-tight text-white" dir="rtl">
+                                                    {translatedText}
+                                                </p>
+                                                <div className="flex flex-wrap items-center justify-center gap-1 mt-1.5">
+                                                    <SentenceButton
+                                                        onClick={toggleAutoAdd}
+                                                        pressed={autoAddEnabled}
+                                                        icon={autoAddEnabled
+                                                            ? <CheckCircle size={15} aria-hidden="true" />
+                                                            : <RadioButtonUnchecked size={15} aria-hidden="true" />}
+                                                    >
+                                                        Auto add
+                                                    </SentenceButton>
+                                                    <SentenceButton onClick={preserveSentence} icon={<Save size={15} aria-hidden="true" />}>
+                                                        Preserve
+                                                    </SentenceButton>
+                                                    <SentenceButton onClick={() => send('delete_last_word')} icon={<Backspace size={15} aria-hidden="true" />}>
+                                                        Delete word
+                                                    </SentenceButton>
+                                                    <SentenceButton onClick={clearSentence} icon={<Delete size={15} aria-hidden="true" />}>
+                                                        Clear all
+                                                    </SentenceButton>
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <p className="text-body-sm text-white/70">
+                                                Start signing — the sentence will appear here.
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+                            </>
+                        )}
+                    </div>
 
-                                {/* Current word + confidence */}
-                            <div className="bg-[#0d0d14] rounded-xl border border-white/[0.06] p-4">
-                                <p className="text-[10px] font-bold text-[#8888A0] uppercase tracking-wider mb-3">Current Detection</p>
+                    {/* ── Recognition panel ── */}
+                    {live && (
+                        <div className="flex flex-col gap-3 shrink-0 w-full lg:w-72">
+                            <section className="rounded-2xl bg-card border border-line p-4">
+                                <h2 className="mb-3 text-micro font-semibold uppercase tracking-wider text-ink-3">
+                                    Current detection
+                                </h2>
                                 {currentWord ? (
                                     <>
-                                        <p className="text-3xl font-black text-white text-center mb-3" dir="rtl">{currentWord}</p>
-                                        <div className="space-y-1">
-                                            <div className="flex justify-between text-xs text-[#8888A0]">
-                                                <span>Confidence</span>
-                                                <span className={confidence >= 0.7 ? 'text-green-400' : confidence >= 0.45 ? 'text-amber-400' : 'text-red-400'}>
-                                                    {Math.round(confidence * 100)}%
-                                                </span>
-                                            </div>
-                                            <div className="h-2 rounded-full bg-[#14141f] overflow-hidden">
-                                                <div className={`h-full rounded-full transition-all duration-300 ${confidence >= 0.7 ? 'bg-green-500' : confidence >= 0.45 ? 'bg-amber-500' : 'bg-red-500'}`}
-                                                    style={{ width: `${confidence * 100}%` }} />
-                                            </div>
+                                        <p className="mb-3 text-center text-3xl font-semibold text-ink" dir="rtl" aria-live="polite">
+                                            {currentWord}
+                                        </p>
+                                        <div className="flex justify-between text-micro mb-1">
+                                            <span className="text-ink-3">Confidence</span>
+                                            <span className={`font-semibold nums ${conf.text}`}>
+                                                {Math.round(confidence * 100)}%
+                                            </span>
+                                        </div>
+                                        <div
+                                            role="progressbar"
+                                            aria-label="Detection confidence"
+                                            aria-valuenow={Math.round(confidence * 100)}
+                                            aria-valuemin={0}
+                                            aria-valuemax={100}
+                                            className="h-2 rounded-full bg-surface overflow-hidden"
+                                        >
+                                            <div
+                                            className={`h-full origin-left rounded-full transition-transform duration-200 ease-soft ${conf.fill}`}
+                                            style={{ transform: `scaleX(${confidence})` }}
+                                            />
                                         </div>
                                     </>
                                 ) : (
-                                    <div className="flex flex-col items-center justify-center py-4 gap-2 text-center">
-                                        <span className="material-symbols-outlined text-3xl text-[#424654]">gesture</span>
-                                        <p className="text-xs text-[#424654]">Make a sign…</p>
+                                    <div className="flex flex-col items-center gap-2 py-3 text-center">
+                                        <Gesture size={26} aria-hidden="true" className="text-ink-faint" />
+                                        <p className="text-body-sm text-ink-3">Make a sign…</p>
                                     </div>
                                 )}
-                            </div>
+                            </section>
 
-                            {/* Top predictions */}
                             {topPreds.length > 0 && (
-                                <div className="bg-[#0d0d14] rounded-xl border border-white/[0.06] p-4 flex-1 min-h-0 overflow-hidden">
-                                    <p className="text-[10px] font-bold text-[#8888A0] uppercase tracking-wider mb-3">Top Candidates</p>
-                                    <div className="space-y-2">
+                                <section className="rounded-2xl bg-card border border-line p-4 min-h-0 overflow-hidden">
+                                    <h2 className="mb-3 text-micro font-semibold uppercase tracking-wider text-ink-3">
+                                        Top candidates
+                                    </h2>
+                                    <ol className="space-y-2">
                                         {topPreds.slice(0, 5).map((p, i) => (
-                                            <div key={i} className="flex items-center gap-2">
-                                                <span className="text-[10px] text-[#8888A0] w-3">{i + 1}</span>
-                                                <div className="flex-1">
-                                                    <div className="flex justify-between mb-0.5">
-                                                        <span className="text-xs font-semibold text-[#F0F0F8]">{p.arabic || p.word}</span>
-                                                        <span className="text-[10px] text-[#8888A0]">{Math.round(p.prob * 100)}%</span>
-                                                    </div>
-                                                    <div className="h-1 rounded-full bg-[#14141f] overflow-hidden">
-                                                        <div className="h-full rounded-full bg-[#6C5CE7] transition-all duration-300" style={{ width: `${p.prob * 100}%` }} />
-                                                    </div>
-                                                </div>
-                                            </div>
+                                            <li key={i} className="flex items-center gap-2">
+                                                <span className="w-3 shrink-0 text-micro text-ink-3 nums">{i + 1}</span>
+                                                <span className="flex-1 min-w-0">
+                                                    <span className="flex justify-between gap-2 mb-1">
+                                                        <span className="truncate text-body-sm font-medium text-ink-2" dir="auto">
+                                                            {p.arabic || p.word}
+                                                        </span>
+                                                        <span className="shrink-0 text-micro text-ink-3 nums">
+                                                            {Math.round(p.prob * 100)}%
+                                                        </span>
+                                                    </span>
+                                                    <span className="block h-1 rounded-full bg-surface overflow-hidden">
+                                                        <span
+                                                            className="block h-full origin-left rounded-full bg-accent transition-transform duration-200 ease-soft"
+                                                            style={{ transform: `scaleX(${p.prob})` }}
+                                                        />
+                                                    </span>
+                                                </span>
+                                            </li>
                                         ))}
-                                    </div>
-                                </div>
+                                    </ol>
+                                </section>
                             )}
 
-                            {/* Hand presence indicators */}
-                            {connectionState === 'connected' && (
-                                <div className="bg-[#0d0d14] rounded-xl border border-white/[0.06] px-4 py-3 flex items-center justify-around text-xs">
+                            {/* Hand presence. The recogniser reports the mirrored frame,
+                                so its `right_hand` is the hand on the user's left. */}
+                            <section className="rounded-2xl bg-card border border-line px-4 py-3">
+                                <h2 className="sr-only">Hand tracking</h2>
+                                <div className="flex items-center justify-around text-center">
+                                    <HandFlag on={!!landmarks?.right_hand?.length} label="Left hand" />
                                     <div className="flex flex-col items-center gap-1">
-                                        <div className={`w-3 h-3 rounded-full ${landmarks?.right_hand?.length ? 'bg-blue-400' : 'bg-[#424654]'}`} />
-                                        <span className="text-[#8888A0]">Left</span>
+                                        <BackHand size={18} aria-hidden="true" className={isSigning ? 'text-success' : 'text-ink-faint'} />
+                                        <span className="text-micro text-ink-3">{isSigning ? 'Signing' : 'Idle'}</span>
                                     </div>
-                                    <div className="flex flex-col items-center gap-1">
-                                        <span className={`material-symbols-outlined text-lg ${isSigning ? 'text-green-400' : 'text-[#424654]'}`} style={{ fontVariationSettings: "'FILL' 1" }}>back_hand</span>
-                                        <span className="text-[#8888A0]">{isSigning ? 'Signing' : 'Idle'}</span>
-                                    </div>
-                                    <div className="flex flex-col items-center gap-1">
-                                        <div className={`w-3 h-3 rounded-full ${landmarks?.left_hand?.length ? 'bg-orange-400' : 'bg-[#424654]'}`} />
-                                        <span className="text-[#8888A0]">Right</span>
-                                    </div>
+                                    <HandFlag on={!!landmarks?.left_hand?.length} label="Right hand" />
                                 </div>
-                            )}
-                            </div>
-                        )}
-                    </div>
-
-                    {/* ── Bottom Output Bar ── */}
-                    <div className="bg-[#0d0d14] rounded-xl border border-white/[0.06] p-2.5 shadow-sm flex-shrink-0">
-                        <div className="flex items-center gap-3 bg-[#06060b] rounded-lg border border-white/[0.06] p-1.5">
-                            <div className={`flex-1 text-sm py-1 select-none cursor-default font-bold ${translatedText ? 'text-white' : 'text-[#8888A0] italic font-normal'}`} dir={translatedText ? 'rtl' : 'ltr'}>
-                                {translatedText || 'Translated text will appear here…'}
-                            </div>
-                            <button
-                                onClick={speak}
-                                title={translatedText ? (isSpeaking ? 'Stop speaking' : 'Read aloud') : 'No text to read'}
-                                className={`p-2 rounded-full transition-all ${isSpeaking ? 'text-[#2b6cee] bg-[#6C5CE7]/10 animate-pulse' : translatedText ? 'text-[#8888A0] hover:text-[#F0F0F8] hover:bg-[#14141f]' : 'text-[#8888A0]/30 cursor-not-allowed'}`}
-                            >
-                                <span className="material-symbols-outlined">{isSpeaking ? 'stop' : 'volume_up'}</span>
-                            </button>
+                            </section>
                         </div>
-                    </div>
-
+                    )}
                 </div>
-            </main>
+
+                {/* ── Output bar ── */}
+                <div className="shrink-0 flex items-center gap-2 rounded-2xl bg-card border border-line p-2.5">
+                    <p
+                        className={`flex-1 min-w-0 px-2 text-body-sm ${translatedText ? 'font-medium text-ink' : 'text-ink-3'}`}
+                        dir={translatedText ? 'rtl' : 'ltr'}
+                    >
+                        {translatedText || 'The translated sentence will appear here.'}
+                    </p>
+                    <IconButton
+                        label={isSpeaking ? 'Stop reading aloud' : 'Read the sentence aloud'}
+                        onClick={speak}
+                        disabled={!translatedText}
+                        className={isSpeaking ? 'text-accent bg-accent/10' : ''}
+                    >
+                        {isSpeaking
+                            ? <StopCircle size={18} aria-hidden="true" />
+                            : <VolumeUp size={18} aria-hidden="true" />}
+                    </IconButton>
+                </div>
+            </div>
 
             {/* Hidden capture canvas */}
             <canvas ref={canvasRef} className="hidden" />
+
+            <Drawer
+                open={historyOpen}
+                onClose={() => setHistoryOpen(false)}
+                title="This session"
+                footer={
+                    history.length > 0 ? (
+                        <button
+                            type="button"
+                            onClick={() => setHistory([])}
+                            className="flex items-center gap-2.5 w-full rounded-xl px-3 min-h-11 text-body-sm text-ink-2 hover:bg-surface hover:text-danger transition-colors duration-200 cursor-pointer"
+                        >
+                            <Delete size={16} aria-hidden="true" />
+                            Clear the list
+                        </button>
+                    ) : undefined
+                }
+            >
+                {historyList}
+            </Drawer>
+        </PageShell>
+    );
+}
+
+/**
+ * One of the four sentence controls over the camera feed. Fixed light colours
+ * rather than page tokens, because this sits on the video in both themes.
+ */
+function SentenceButton({
+    onClick,
+    children,
+    icon,
+    pressed,
+}: {
+    onClick: () => void;
+    children: React.ReactNode;
+    icon: React.ReactNode;
+    pressed?: boolean;
+}) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            {...(pressed === undefined ? {} : { 'aria-pressed': pressed })}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 min-h-11 text-micro font-medium transition-colors duration-200 cursor-pointer ${
+                pressed ? 'text-emerald-200 bg-emerald-500/15' : 'text-white/80 hover:text-white hover:bg-white/10'
+            }`}
+        >
+            {icon}
+            {children}
+        </button>
+    );
+}
+
+/** Presence light for one hand — colour plus a word, never colour alone. */
+function HandFlag({ on, label }: { on: boolean; label: string }) {
+    return (
+        <div className="flex flex-col items-center gap-1">
+            <span aria-hidden="true" className={`w-3 h-3 rounded-full ${on ? 'bg-accent' : 'bg-ink-faint'}`} />
+            <span className="text-micro text-ink-3">
+                {label}
+                <span className="sr-only">{on ? ': tracked' : ': not visible'}</span>
+            </span>
         </div>
     );
 }
