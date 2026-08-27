@@ -19,10 +19,26 @@
 import { useRef } from 'react'
 import { useInView, type Transition, type Variants } from 'motion/react'
 import { useReducedMotionSafe } from './useReducedMotionSafe'
-import { FAMILIES, tween, type FamilyName, type TierName } from './transitions'
+import {
+    FAMILIES,
+    spring as springToken,
+    tween,
+    type FamilyName,
+    type SpringToken,
+    type TierName,
+} from './transitions'
 
 /** The token family the app animates on by default. Pass `'eased'` per page. */
 export const APP_FAMILY: FamilyName = 'motion'
+
+/**
+ * A tier's spring in the app family (or an override), ready to hand to a
+ * `transition`. Re-exported through the façade — and re-defaulted to
+ * `APP_FAMILY` — so a component asks for `spring('snap')` and gets the *motion*
+ * family, not `transitions.ts`'s own `eased` default.
+ */
+export const spring = (name: TierName, family: FamilyName = APP_FAMILY): SpringToken =>
+    springToken(name, family)
 
 /** Canonical travel distances (px) and stagger rates (s) for the app family. */
 const TRAVEL = FAMILIES[APP_FAMILY].travel

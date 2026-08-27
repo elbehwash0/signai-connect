@@ -1,38 +1,49 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import UserAvatar from '../UserAvatar';
 import { useAuth } from '../../lib/auth';
-import { useMotion } from '../../lib/motion';
+import { useMotion, spring } from '../../lib/motion';
 import { useDismiss, useFocusTrap } from '../../lib/overlay';
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import DropdownMenu, { type MenuItem } from './DropdownMenu';
 import {
+    Bolt,
     Close,
     Dashboard,
     Forum,
+    Group,
+    Info,
     Logout,
     Mail,
     ManageAccounts,
     Menu,
+    MenuBook,
     Person,
     School,
-    Search,
     Translate,
+    Videocam,
 } from './icons';
 
 interface NavItem {
-    to: string;
     label: string;
+    /** A route. Mutually exclusive with `hash`. */
+    to?: string;
+    /** An id of a section on the landing page. */
+    hash?: string;
 }
 
-/* Every entry here resolves to a route declared in App.tsx. A nav that links to
-   a path with no route falls through to the `*` catch-all and silently bounces
-   the user to `/`, which reads as the link being broken. */
+/* Every entry here resolves to a route declared in App.tsx, or to a section id
+   that exists on the landing page. A nav that links to a path with no route
+   falls through to the `*` catch-all and silently bounces the user to `/`.
+
+   The public bar deliberately carries no app links: Translate and Dictionary are
+   both behind ProtectedRoute, so for a signed-out visitor they were four-fifths
+   of the nav pointing at the sign-in form. These four all render something. */
 const PUBLIC_LINKS: NavItem[] = [
-    { to: '/text-to-sign', label: 'Translate' },
-    { to: '/dictionary', label: 'Dictionary' },
+    { hash: 'features', label: 'How it works' },
+    { hash: 'about', label: 'About' },
     { to: '/team', label: 'Team' },
     { to: '/contact', label: 'Contact' },
 ];
@@ -44,8 +55,25 @@ const APP_LINKS: NavItem[] = [
     { to: '/community', label: 'Community' },
 ];
 
+/**
+ * Pages that get the minimal header: the logo and the account menu, nothing else.
+ *
+ * These are the working screens — a camera feed, a player, a lesson, a feed —
+ * where a second row of pills competes with the page's own controls for the same
+ * strip of screen. The links are not lost: the account menu carries all of them,
+ * and the logo goes to the dashboard.
+ */
+const FOCUS_PATHS = new Set([
+    '/translation',
+    '/text-to-sign',
+    '/dictionary',
+    '/lessons',
+    '/lesson-play',
+    '/community',
+]);
+
 const LINK_BASE =
-    'text-nav sm:text-nav-lg font-medium transition-colors duration-200 whitespace-nowrap';
+    'relative text-nav sm:text-nav-lg font-medium transition-colors duration-200 whitespace-nowrap py-1';
 
 export default function SiteHeader({ transparent = false }: { transparent?: boolean }) {
     const { isLoggedIn, isAdmin, name, userId, avatarUrl, logout } = useAuth();
@@ -54,7 +82,9 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
     const location = useLocation();
     const m = useMotion();
 
+    const focus = FOCUS_PATHS.has(location.pathname);
     const links = isLoggedIn ? APP_LINKS : PUBLIC_LINKS;
+    const showLinks = !focus;
 
     useFocusTrap(sheetRef, sheetOpen);
     useDismiss(sheetRef, sheetOpen, () => setSheetOpen(false));
@@ -62,21 +92,33 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
     // A menu left open across a navigation covers the page the user just asked for.
     useEffect(() => setSheetOpen(false), [location.pathname]);
 
+    /* Signed in, the menu is the whole map of the app — so that removing the link
+       pill from the working screens does not remove the way off them. */
     const accountItems: MenuItem[] = [
         { label: 'Dashboard', to: '/dashboard', icon: <Dashboard size={16} aria-hidden="true" /> },
-        { label: 'My profile', to: userId ? `/profile/${userId}` : '/dashboard', icon: <Person size={16} aria-hidden="true" /> },
+        { label: 'Translate text', to: '/text-to-sign', icon: <Translate size={16} aria-hidden="true" /> },
+        { label: 'Camera', to: '/translation', icon: <Videocam size={16} aria-hidden="true" /> },
+        { label: 'Dictionary', to: '/dictionary', icon: <MenuBook size={16} aria-hidden="true" /> },
+        { label: 'Lessons', to: '/lessons', icon: <School size={16} aria-hidden="true" /> },
+        { label: 'Community', to: '/community', icon: <Forum size={16} aria-hidden="true" /> },
+        {
+            label: 'My profile',
+            to: userId ? `/profile/${userId}` : '/dashboard',
+            icon: <Person size={16} aria-hidden="true" />,
+            separated: true,
+        },
         ...(isAdmin
             ? [{ label: 'Admin', to: '/admin-dashboard', icon: <ManageAccounts size={16} aria-hidden="true" /> }]
             : []),
         { label: 'Sign out', onSelect: logout, icon: <Logout size={16} aria-hidden="true" />, tone: 'danger' as const, separated: true },
     ];
 
-    /* The design's two-pill navbar. `transparent` drops the pill fills so the
-       hero video shows through on the landing page; everywhere else they are
-       solid, because a pill floating over page content has nothing to sit on. */
+    /* The design's pill. `transparent` drops the fill so the hero shows through on
+       the landing page; everywhere else it is solid, because a pill floating over
+       page content has nothing to sit on. */
     const pill = transparent
-        ? 'glass'
-        : 'bg-surface border border-line';
+        ? 'bg-card/70 backdrop-blur-md border border-line/60 shadow-sm'
+        : 'bg-surface border border-line shadow-sm';
 
     return (
         <header className="relative z-40">
@@ -93,28 +135,47 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
                 aria-label="Main"
                 className="flex items-center justify-center pt-4 sm:pt-6 px-4 sm:px-8 gap-2 sm:gap-3"
             >
+                {/* Signed in, the mark is the way back to the hub rather than to the
+                    marketing page, which is where a signed-in user least wants to go. */}
                 <Link
-                    to="/"
-                    aria-label="SignAI home"
-                    className={`flex items-center justify-center rounded-full w-10 h-10 sm:w-11 sm:h-11 shrink-0 text-ink-2 hover:text-ink transition-colors duration-200 ${pill}`}
+                    to={isLoggedIn ? '/dashboard' : '/'}
+                    aria-label={isLoggedIn ? 'SignAI dashboard' : 'SignAI home'}
+                    className={`flex items-center justify-center rounded-full w-10 h-10 sm:w-11 sm:h-11 shrink-0 text-ink-2 hover:text-accent hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 ${pill}`}
                 >
                     <Logo size={18} />
                 </Link>
 
                 {/* Desktop: the link pill. */}
-                <div className={`hidden sm:flex items-center gap-4 sm:gap-10 rounded-xl px-4 sm:px-8 py-2.5 sm:py-3 ${pill}`}>
-                    {links.map((l) => (
-                        <NavLink
-                            key={l.to}
-                            to={l.to}
-                            className={({ isActive }) =>
-                                `${LINK_BASE} ${isActive ? 'text-accent' : 'text-ink-2 hover:text-ink'}`
-                            }
-                        >
-                            {l.label}
-                        </NavLink>
-                    ))}
-                </div>
+                {showLinks && (
+                    <div className={`hidden sm:flex items-center gap-4 sm:gap-10 rounded-xl px-4 sm:px-8 py-2.5 sm:py-3 ${pill}`}>
+                        {links.map((l) =>
+                            l.hash ? (
+                                <HashLink key={l.hash} id={l.hash} className={`${LINK_BASE} text-ink-2 hover:text-ink`}>
+                                    {l.label}
+                                </HashLink>
+                            ) : (
+                                <NavLink key={l.to} to={l.to!} className={LINK_BASE}>
+                                    {({ isActive }) => (
+                                        <span className={isActive ? 'text-accent' : 'text-ink-2 hover:text-ink transition-colors duration-200'}>
+                                            {l.label}
+                                            {/* Slides between links rather than
+                                                cutting, so the eye can follow which
+                                                page it moved to. */}
+                                            {isActive && (
+                                                <motion.span
+                                                    layoutId="nav-underline"
+                                                    aria-hidden="true"
+                                                    className="absolute -bottom-0.5 left-0 right-0 h-0.5 rounded-full bg-accent"
+                                                    transition={m.reduced ? { duration: 0 } : spring('snap')}
+                                                />
+                                            )}
+                                        </span>
+                                    )}
+                                </NavLink>
+                            ),
+                        )}
+                    </div>
+                )}
 
                 <div className={`flex items-center gap-1 rounded-full p-0.5 sm:p-1 ${pill}`}>
                     <ThemeToggle />
@@ -141,22 +202,25 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
 
                     {/* Mobile: one labelled control that opens the sheet. The design
                         has no small-screen story, and a 4-link pill overflows below
-                        about 380px. */}
-                    <button
-                        type="button"
-                        onClick={() => setSheetOpen((v) => !v)}
-                        aria-expanded={sheetOpen}
-                        aria-controls="nav-sheet"
-                        aria-label={sheetOpen ? 'Close menu' : 'Open menu'}
-                        className="sm:hidden inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-full text-ink-2 hover:text-ink hover:bg-surface-hover transition-colors duration-200 cursor-pointer"
-                    >
-                        {sheetOpen ? <Close size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
-                    </button>
+                        about 380px. On the working screens there is no link pill to
+                        collapse, so there is nothing for this to open. */}
+                    {showLinks && (
+                        <button
+                            type="button"
+                            onClick={() => setSheetOpen((v) => !v)}
+                            aria-expanded={sheetOpen}
+                            aria-controls="nav-sheet"
+                            aria-label={sheetOpen ? 'Close menu' : 'Open menu'}
+                            className="sm:hidden inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-full text-ink-2 hover:text-ink hover:bg-surface-hover transition-colors duration-200 cursor-pointer"
+                        >
+                            {sheetOpen ? <Close size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+                        </button>
+                    )}
                 </div>
             </nav>
 
             <AnimatePresence>
-                {sheetOpen && (
+                {sheetOpen && showLinks && (
                     <motion.div
                         id="nav-sheet"
                         ref={sheetRef}
@@ -168,18 +232,29 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
                     >
                         <ul className="flex flex-col">
                             {links.map((l) => (
-                                <li key={l.to}>
-                                    <NavLink
-                                        to={l.to}
-                                        className={({ isActive }) =>
-                                            `flex items-center gap-3 rounded-xl px-3 py-3 min-h-11 text-body-sm font-medium transition-colors duration-200 ${
-                                                isActive ? 'text-accent bg-accent/10' : 'text-ink-2 hover:bg-surface hover:text-ink'
-                                            }`
-                                        }
-                                    >
-                                        <SheetIcon label={l.label} />
-                                        {l.label}
-                                    </NavLink>
+                                <li key={l.to || l.hash}>
+                                    {l.hash ? (
+                                        <HashLink
+                                            id={l.hash}
+                                            onNavigate={() => setSheetOpen(false)}
+                                            className="flex items-center gap-3 rounded-xl px-3 py-3 min-h-11 text-body-sm font-medium text-ink-2 hover:bg-surface hover:text-ink transition-colors duration-200"
+                                        >
+                                            <SheetIcon label={l.label} />
+                                            {l.label}
+                                        </HashLink>
+                                    ) : (
+                                        <NavLink
+                                            to={l.to!}
+                                            className={({ isActive }) =>
+                                                `flex items-center gap-3 rounded-xl px-3 py-3 min-h-11 text-body-sm font-medium transition-colors duration-200 ${
+                                                    isActive ? 'text-accent bg-accent/10' : 'text-ink-2 hover:bg-surface hover:text-ink'
+                                                }`
+                                            }
+                                        >
+                                            <SheetIcon label={l.label} />
+                                            {l.label}
+                                        </NavLink>
+                                    )}
                                 </li>
                             ))}
                             {!isLoggedIn && (
@@ -201,15 +276,59 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
     );
 }
 
+/**
+ * Link to a section of the landing page.
+ *
+ * A real `<a href="/#id">`, so middle-click and "open in new tab" work and the
+ * target is visible in the status bar. The click handler only takes over for a
+ * plain left-click: on the landing page it scrolls, and from anywhere else it
+ * routes to `/#id`, where LandingPage's own hash effect scrolls on arrival.
+ */
+function HashLink({
+    id,
+    children,
+    className,
+    onNavigate,
+}: {
+    id: string;
+    children: ReactNode;
+    className?: string;
+    onNavigate?: () => void;
+}) {
+    const navigate = useNavigate();
+    const { pathname } = useLocation();
+
+    const go = (e: React.MouseEvent) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        onNavigate?.();
+        if (pathname === '/') {
+            document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            // Keep the address bar honest so the section stays linkable.
+            window.history.replaceState(null, '', `/#${id}`);
+        } else {
+            navigate(`/#${id}`);
+        }
+    };
+
+    return (
+        <a href={`/#${id}`} onClick={go} className={className}>
+            {children}
+        </a>
+    );
+}
+
 /** Icons for the mobile sheet, where a bare list of words is hard to scan. */
 function SheetIcon({ label }: { label: string }) {
     const size = 16;
     switch (label) {
         case 'Translate': return <Translate size={size} aria-hidden="true" />;
-        case 'Dictionary': return <Search size={size} aria-hidden="true" />;
+        case 'Dictionary': return <MenuBook size={size} aria-hidden="true" />;
         case 'Lessons': return <School size={size} aria-hidden="true" />;
         case 'Community': return <Forum size={size} aria-hidden="true" />;
-        case 'Team': return <Person size={size} aria-hidden="true" />;
+        case 'How it works': return <Bolt size={size} aria-hidden="true" />;
+        case 'About': return <Info size={size} aria-hidden="true" />;
+        case 'Team': return <Group size={size} aria-hidden="true" />;
         case 'Contact': return <Mail size={size} aria-hidden="true" />;
         default: return <Dashboard size={size} aria-hidden="true" />;
     }

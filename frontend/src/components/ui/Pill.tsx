@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
+import { motion } from 'framer-motion';
 import { NavLink } from 'react-router-dom';
+import { useMotion, spring } from '../../lib/motion';
 
 /**
  * The design's rounded surface container — the shape the navbar, toolbars and
@@ -22,10 +24,29 @@ export function Pill({
 }
 
 const SEG_BASE =
-    'inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 min-h-10 ' +
-    'text-body-sm font-medium transition-all duration-200 cursor-pointer whitespace-nowrap';
-const SEG_ON = 'bg-accent text-on-accent shadow-sm';
-const SEG_OFF = 'text-ink-3 hover:text-ink hover:bg-surface-hover';
+    'relative inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 min-h-11 ' +
+    'text-body-sm font-medium transition-colors duration-200 cursor-pointer whitespace-nowrap';
+const SEG_ON = 'text-on-accent';
+const SEG_OFF = 'text-ink-3 hover:text-ink';
+
+/**
+ * The accent fill, as a single element that moves between segments.
+ *
+ * `layoutId` is what makes it slide rather than blink out of one segment and
+ * into the other — the selection stays one object the eye can follow, so the
+ * switch reads as a state change rather than two separate things happening.
+ */
+function Thumb({ id }: { id: string }) {
+    const m = useMotion();
+    return (
+        <motion.span
+            layoutId={id}
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full bg-accent shadow-sm"
+            transition={m.reduced ? { duration: 0 } : spring('snap')}
+        />
+    );
+}
 
 export interface Segment {
     /** Route to navigate to. */
@@ -51,6 +72,9 @@ export function SegmentedNav({
     label: string;
     className?: string;
 }) {
+    // Per instance, so two segmented controls on one page do not share a thumb
+    // and animate it flying across the layout between them.
+    const thumbId = `seg-nav-${useId()}`;
     return (
         <nav
             aria-label={label}
@@ -62,7 +86,12 @@ export function SegmentedNav({
                     to={s.to}
                     className={({ isActive }) => `${SEG_BASE} ${isActive ? SEG_ON : SEG_OFF}`}
                 >
-                    {s.label}
+                    {({ isActive }) => (
+                        <>
+                            {isActive && <Thumb id={thumbId} />}
+                            <span className="relative z-10 inline-flex items-center gap-2">{s.label}</span>
+                        </>
+                    )}
                 </NavLink>
             ))}
         </nav>
@@ -89,6 +118,7 @@ export function Segmented<T extends string>({
     label: string;
     className?: string;
 }) {
+    const thumbId = `seg-${useId()}`;
     return (
         <div
             role="group"
@@ -105,7 +135,8 @@ export function Segmented<T extends string>({
                         onClick={() => onChange(o.value)}
                         className={`${SEG_BASE} ${on ? SEG_ON : SEG_OFF}`}
                     >
-                        {o.label}
+                        {on && <Thumb id={thumbId} />}
+                        <span className="relative z-10 inline-flex items-center gap-2">{o.label}</span>
                     </button>
                 );
             })}

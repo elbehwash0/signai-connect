@@ -87,9 +87,56 @@ unchanged.
 
 ---
 
-## Phases B–G — pending
+## Phase B — Replace the four homegrown springs with motion tokens
 
-- **B** replace the four homegrown springs.
+The floor now springs on the token family, not on four hand-tuned constants. Each
+hardcoded `{ type: 'spring', stiffness, damping }` (and ProgressRing's fixed
+`{duration, ease}`) is gone; every component asks the façade for a tier and gets
+the *motion*-family spring. `lib/motion.ts` gained a re-exported, app-family-
+defaulted `spring(name)` for this (so `spring('snap')` is the motion snap, not
+`transitions.ts`'s `eased` default).
+
+### Tier assignments (per the fixed tier map, decision 3.2)
+
+| target | was | now | tier — why |
+|---|---|---|---|
+| `Pill.tsx` `Thumb` (segment selection fill) | 480/38 | `spring('snap')` = 1204.1/69.1 | pill-travel → **snap** (crisp toggle) |
+| `SiteHeader.tsx` nav-underline (`layoutId`) | 420/34 | `spring('snap')` | selection indicator travel = pill-travel → **snap** |
+| `Drawer.tsx` slide-over panel | 360/36 | `spring('gentle')` = 110.2/20.1 | modal / large surface → **gentle** |
+| `ProgressRing.tsx` ring fill | tween 0.6s | `{ ...spring('ui'), delay }` = 302.8/32.9 | value fill → **ui** (matches c21 ProgressBar's "fills on the ui spring") |
+
+Every `m.reduced` branch is untouched: each still collapses to `{ duration: 0 }`
+(the surfaces convey their state statically — active link colour, panel present,
+ring at its value — so this is "less movement, not no feedback," not lost
+feedback). Backdrop fade (Drawer, 0.2s opacity) left as-is — a plain fade, never a
+homegrown spring. All `role`/`aria-*`/`layoutId`/focus behaviour unchanged.
+
+### Sanctioned deviation carried forward
+
+- **ProgressRing animates `strokeDashoffset`, not a transform.** It is not in the
+  transform/opacity/filter/clip-path allowlist, but it is an SVG paint that does
+  **not** reflow the page (unlike width/height/top/left), and it is the only sane
+  way to fill a ring. c21 ProgressBar uses `scaleX`; a ring can't. Timing is now
+  the `ui` spring (bounce ~0.055 → negligible overshoot), so the value never
+  visibly overshoots. Kept deliberately; noted here rather than "fixed."
+- Drawer still slides in from the right (`x:'100%'`). RTL mirroring is **Phase F**.
+
+### Verification
+
+- **Done-criterion met:** `grep -r 'stiffness:' frontend/src` → only
+  `lib/transitions.ts` (the token definitions). No component carries a literal
+  spring constant.
+- `npm run build` (`tsc -b && vite build`): ✅ clean, 2397 modules.
+- Browser (self-bound verify port 5199): landing + `/team` + `/contact` render
+  with **zero** console errors; the `nav-underline` (`layoutId`) `bg-accent` span
+  is present and correctly re-parents to the active NavLink across routes
+  (`aria-current` follows), so the snap spring drives the slide. Interaction feel
+  (spring curve) is not DOM-assertable; the token wiring and non-regression are.
+
+---
+
+## Phases C–G — pending
+
 - **C** shared shell (SiteHeader, Drawer, Pill, Button, Field, Card, footer).
 - **D1–D12** per page.
 - **E** global ToastStack + built-from-token pieces.
