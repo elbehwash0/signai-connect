@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import HeroVideo from '../components/ui/HeroVideo';
 import SiteFooter from '../components/ui/SiteFooter';
@@ -53,15 +53,26 @@ export default function LandingPage() {
         return () => ac.abort();
     }, []);
 
-    // ContactUs, PrivacyPolicy and Team all navigate('/#features'), and
-    // ScrollToTop deliberately defers to this handler when a hash is present.
-    useEffect(() => {
+    // ContactUs, PrivacyPolicy and Team all navigate('/#features'), and the
+    // route container's own scroll reset deliberately defers to this handler
+    // when a hash is present.
+    //
+    // Instant, and before paint. This used to be a 150ms `setTimeout` running a
+    // *smooth* `scrollIntoView`, which put a scroll animation on the main thread
+    // in the middle of the 616ms route entrance — the container fading and
+    // scaling, eleven blocks resolving out of a blur, and the document scrolling
+    // a whole viewport underneath all of it. A deep link was the single most
+    // expensive navigation in the app for exactly that reason. Arriving already
+    // at the section costs one scroll offset write and lets the entrance play
+    // where the reader is going to be looking. `useLayoutEffect` is what makes
+    // it invisible: it runs before the browser paints the first frame, so there
+    // is no frame in which the page is at the top. The hero is `min-h-[100svh]`,
+    // a definite height that does not depend on the clip or any image loading,
+    // so the offset is correct on first layout.
+    useLayoutEffect(() => {
         const id = window.location.hash.replace('#', '');
         if (!id) return;
-        const t = window.setTimeout(() => {
-            document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-        }, 150);
-        return () => window.clearTimeout(t);
+        document.getElementById(id)?.scrollIntoView({ behavior: 'instant', block: 'start' });
     }, []);
 
     const signs = wordCount ? wordCount.toLocaleString('en-US') : null;
@@ -103,7 +114,10 @@ export default function LandingPage() {
                         the entrance. */}
                     <section
                         id="main"
-                        className="flex-1 flex items-end pb-10 sm:pb-16 lg:pb-20 px-6 sm:px-12 md:px-20 lg:px-28"
+                        /* Skip-link target — see the note in PageShell for why it
+                           is focusable and why the outline is off. */
+                        tabIndex={-1}
+                        className="flex-1 flex items-end pb-10 sm:pb-16 lg:pb-20 px-6 sm:px-12 md:px-20 lg:px-28 outline-none"
                     >
                         <div className="max-w-xs">
                             <div data-reveal="kicker" className="mb-3">

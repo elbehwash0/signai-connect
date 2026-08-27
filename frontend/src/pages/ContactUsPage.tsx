@@ -1,5 +1,4 @@
 import PageShell, { PageHeading } from '../components/ui/PageShell';
-import AuroraBackground from '../components/ui/AuroraBackground';
 import Card from '../components/ui/Card';
 import GlowCard from '../components/ui/GlowCard';
 import { ButtonLink } from '../components/ui/Button';
@@ -29,7 +28,7 @@ const DETAILS: { icon: LucideIcon; label: string; value: string; href?: string }
 /** Reveals are `lib/routeReveal`'s, site-wide — see the note in `TeamPage`. */
 export default function ContactUsPage() {
     return (
-        <PageShell contained background={<AuroraBackground />}>
+        <PageShell contained>
             <PageHeading
                 title="Contact us"
                 subtitle="One mailbox, read by the people who build SignAI. Tell us what you were doing and what went wrong, and you will get a reply from someone who can fix it."

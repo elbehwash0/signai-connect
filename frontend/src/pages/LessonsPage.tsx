@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import PageShell, { PageHeading } from '../components/ui/PageShell';
-import AuroraBackground from '../components/ui/AuroraBackground';
 import GlowCard from '../components/ui/GlowCard';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
@@ -60,7 +59,7 @@ export default function LessonsPage() {
     const unitsFinished = units.filter((u) => u.isFinished).length;
 
     return (
-        <PageShell contained background={<AuroraBackground />}>
+        <PageShell contained>
             <PageHeading
                 title="Curriculum"
                 subtitle="Three units, twelve signs. Each one unlocks the next."

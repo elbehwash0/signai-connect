@@ -606,6 +606,268 @@ no filter, so it keeps sticking. Same for `DictionaryPage`'s sticky filter bar.
   section. Asserting an improvement without them would be exactly the kind of
   claim this file exists to avoid.
 
+---
+
+## Task 2 — Smooth scrolling, and the two mechanisms behind "laggy"
+
+Reported, verbatim:
+
+> * the transtions are good but there is still laggy effect when goes from page to
+>   page it shuold be much more smoother please
+> * when i go from page to page there is a lag/empty page apears for milliseconds
+>   then it disappear and satrts to show the page component and those ms differs
+>   from page to page some pages atkes less(like the team,contact) time some takes
+>   more(like the dashboard and other pages) i dont want that please
+> * i want current transtions but very clean and smooth and fast in loading but
+>   with keeping the same cenimatic transtions
+> * also when i go from page to page the motion background takes so much time to
+>   appear which isvery poor and not what the user wants
+
+Four bullets, two mechanisms. Neither of them was the choreography, which is why
+none of the shipped timings changed: 330 ms out, a 70 ms beat, 616 ms in, lead 88,
+step 121, word 74.8, grid 83.6, `[0.16, 1, 0.3, 1]`, origin `50% 18%`, weights
+1.35 / 1.0 / 0.9 / 0.85 / 0.7. Every number in Task 1 is still the number.
+
+### Mechanism 1 — `mode="wait"` *was* the empty page
+
+`AnimatePresence mode="wait"` does not mount the incoming page until the outgoing
+one's exit promise resolves. So the first frame after the exit is the browser
+building a whole new tree: render, DOM creation, layout effects, WebGL init, first
+layout, first paint. Until that finishes the last painted frame stays on screen —
+and the last painted frame is the outgoing page at `opacity: 0`. An empty page.
+
+That also explains the half of the report that looked like a separate bug. The
+length of the blank *is* the incoming page's mount cost, so `/team` and `/contact`
+were quick and `/dashboard` was not. It was never a variable animation; it was a
+fixed animation followed by a variable stall.
+
+The fix is to overlap. `mode` is gone, both containers are in the tree at once, and
+the new page mounts on the **first** frame of the transition while the old one is
+still fully opaque. What was a blank screen is now the outgoing page, unchanged, for
+as long as the mount takes — which reads as click latency rather than as a flash of
+nothing, and is the same on every route.
+
+The picture is deliberately identical to the version that waited. Two numbers moved
+to keep it that way, and only these two:
+
+| | before | after |
+|---|---|---|
+| container entrance `delay` (`routeContainerFor`) | 0 | `(exit + hold) × k` = 400 ms |
+| content reveal `offset` (`playEnter`) | — | `exit` = 330 ms |
+
+330 + `gap` 70 + `lead` 88 = 488 ms, which is 88 ms after the container starts
+entering at 400 ms — the same relationship the waiting version had. The page is
+mounted, laid out, and invisible for 400 ms, then arrives on exactly the frame it
+always did.
+
+Three things had to come with it:
+
+- **The outgoing container is pinned `position: fixed` at its measured rect** (one
+  forced layout per navigation). Two containers in normal flow would stack: the new
+  page pushed below the old one, the document the height of both, the scrollbar
+  jumping twice. Pinned, the incoming page is the only thing in flow, so the
+  document height and scrollbar are the new page's from the first frame. `fixed`
+  rather than `absolute` specifically so the scroll reset that follows cannot drag
+  it. It also gets `inert` + `aria-hidden` — it is a picture of a page that no
+  longer exists, so it must not be clickable, tabbable, or read out, and `inert`
+  blurs whatever inside it had focus, which is correct because focus is about to
+  move to the new page's heading.
+- **The scroll reset moved into the ref callback**, and `components/ScrollToTop.tsx`
+  is deleted. A ref runs during the commit, before paint and before any layout
+  effect inside the page; `ScrollToTop`'s `useEffect` ran after it. That matters
+  because `flatten()` classifies a block as below-the-fold by its `rect.top`, so a
+  walk taken at the old page's scroll offset defers half the new page to a scroll
+  that never comes. Same behaviour otherwise, including deferring to the page's own
+  handler when there is a hash.
+- **Every prop on the container is now identity-stable.** `AnimatePresence`
+  re-renders an exiting child from the element it stored, and Motion reads a new
+  `animate` / `style` / callback object as a *changed target* — it restarts the
+  animation the child is in the middle of, and the exit never resolves. So the
+  style is a module constant, the props are memoised on `[feel, reduced]`, and the
+  end-of-transition work is a timer instead of `onAnimationComplete`.
+
+`will-change` is promised in JS at the start of the transition and withdrawn by a
+timer at its end (1016 ms), never in a class — a static `will-change` in a
+stylesheet keeps a composited layer alive for the life of the page.
+
+### Mechanism 2 — the background was being rebuilt, then frozen
+
+Two independent causes, both of which had to go.
+
+**It was destroyed and rebuilt on every navigation.** Fifteen pages each passed
+their own `background={<AuroraBackground />}` to `PageShell`, which portalled it
+into `#page-backdrop`. The portal was right about *where* the layer belongs —
+outside the animated route container, which animates `transform` and therefore
+becomes a containing block that clips a `position: fixed` child to its own box (the
+flat band that used to appear across the top of an incoming page and fill in
+afterwards). It was wrong about *when*. All fifteen passed the identical element, so
+the prop carried no information, and navigating between any two of them unmounted
+one copy and mounted another: Aurora's cleanup calls
+`WEBGL_lose_context().loseContext()`, and the next copy compiles the simplex-noise
+fragment shader again, synchronously, inside a `useEffect` — in the frame the reader
+was already waiting on.
+
+**And then the new context sat blank.** `data-route-animating` is what tells
+Aurora's frame loop to yield, and it was only ever cleared by the 1600 ms `SETTLE`
+timeout. A freshly built context therefore painted its first frame 1.6 s after the
+click — 584 ms *after* the transition it was supposed to be protecting had already
+finished.
+
+So: `AuroraBackground` is mounted once, by `App`, directly in `#page-backdrop`. One
+WebGL context per session. The routes that cover it completely (`/`, `/login`,
+`/signup`) hide it with an opacity class and pass a new `paused` prop instead of
+unmounting it — `paused` is read live in the frame loop, so it is not part of
+Aurora's setup key and toggling it never rebuilds anything. A `frames > 0` guard
+sits in front of both yields, so whatever else is true the canvas always draws its
+first frame; a layer that is blank because it never rendered looks exactly like one
+that is broken.
+
+`data-route-animating` is now cleared on a timer at `exit + hold + enter` = 1016 ms,
+which is the transition's real end. `SETTLE` is demoted to a ceiling — the value
+that guarantees an arithmetic bug can only release the ambient animations early,
+never leave them frozen for the session.
+
+Two by-products, both wanted: `PageShell` loses the `useLayoutEffect` + `setHost`
+pair that used to force a second render of every page on mount, and it loses the
+`background` prop entirely, so there is no longer a way for a page to acquire a
+second aurora by accident.
+
+### What changed, counted
+
+| | Before | After |
+| --- | --- | --- |
+| Blank frame between two pages | 400 ms + the incoming page's mount cost (variable per route) | none — a constant 400 ms of the old page fading |
+| Route containers in the DOM mid-transition | 1 | 2 (deliberate; the outgoing one is pinned and `inert`) |
+| WebGL contexts created/destroyed per navigation | 1 | 0 |
+| Pages passing their own `<AuroraBackground />` | 15 files, 16 call sites | 0 |
+| First aurora frame after a navigation | 1600 ms | 0 ms |
+| `data-route-animating` hold | 1600 ms, fixed | 1016 ms (the transition's end); 1600 ms is now only a ceiling |
+| Renders per page mount | 2 (`PageShell`'s host state) | 1 |
+| Infinite animations of paint properties | 2 | 0 |
+| Programmatic smooth scrolls racing a route enter | 1 | 0 |
+| Programmatic scrolls ignoring `prefers-reduced-motion` | 1 | 0 |
+| Components deleted | — | 1 (`ScrollToTop.tsx`) |
+| Build | — | 2400 modules, 6.10 s, CSS 67.97 kB / JS 635.90 kB |
+
+The three scroll rows are worth naming individually, because "smooth scrolling" was
+Task 2's actual title and none of them were about a scrolling library.
+
+- The two infinite paint animations were `@keyframes shimmer`, which swept
+  `background-position` (a paint property — it re-rasterises every frame, forever,
+  on every card that used it), now deleted; and the card dust, moved from animating
+  its position to a compositor `transform` on `.card-dust::before`.
+- `LandingPage`'s deep-link handler ran a `behavior: 'smooth'` scroll from an
+  effect, which starts *after* paint and therefore animated the page under a reveal
+  that was measuring which blocks were above the fold. It is now a pre-paint
+  `useLayoutEffect` with `behavior: 'instant'`.
+- `SiteHeader`'s `HashLink` passed `behavior: 'smooth'` unconditionally. CSS
+  `scroll-behavior` is overridden to `auto` under reduced motion, but a JS
+  `scrollTo` with an explicit `behavior` is not — that override does not apply to
+  it. It now passes `'auto'` when the reader has asked for reduced motion.
+
+### Judgement calls, written down
+
+**No scroll-hijacking library was added** (Task 2.3). Nothing in this task needed
+one; every symptom traced to work being done in the wrong frame, and a library would
+have added a second scroll authority on top of `scroll-behavior`, the route reset and
+the reveal's fold measurement.
+
+**`content-visibility: auto` went on one site, not five.** The brief named the four
+policy pages and `CommunityPage`. It is applied to the community feed cards
+(`.cv-auto` with `[--cv-h:300px]` as the size estimate) and deliberately *not* to
+the policy pages. Those pages have a table of contents, which is a primary
+interaction: jumping to an anchor past sections that are still skipped means the
+browser resolves the target from guessed heights, scrolls there, then corrects as the
+real content is laid out — the reader lands off-target. The layout cost being avoided
+on a 109–155-line text-only page is negligible; the regression is not.
+
+**`content-visibility: auto` can never go on a `GlowCard`.** It implies
+`contain: layout style paint`, and paint containment clips descendants to the
+element's box — the card's bloom hangs 62–76 px outside it, so containment would cut
+the effect off at the border. Recorded here as a standing rule rather than a note on
+one commit.
+
+**react-router's `v7_startTransition` flag was considered and not enabled.** It would
+make the route render interruptible, but at that point the exit animation has not
+started, so the win is limited to keeping the page responsive during the render — and
+it changes navigation semantics across the whole site. It is the remaining lever, not
+part of this task.
+
+Also fixed in passing: the skip link, which pointed at a `#main` that is now one of
+two during a transition. `LandingPage` still has no `<main>` landmark of its own —
+found while chasing that, out of scope here, and left for the page's own pass.
+
+The skip link was a real defect the two-container overlap introduced, so it is fixed
+here rather than deferred. `href="#main"` resolves a fragment to the *first* matching
+element in document order, and for the 400 ms a reader is most likely to press it that
+is the outgoing page's `#main` — which is `inert`, so the browser refuses to focus it
+and the link silently does nothing. It now resolves the last `#main` that is not
+inside an `inert` subtree, focuses it programmatically with `tabindex="-1"`, and
+scrolls separately with `behavior: 'auto'` so `scroll-padding-top` and the
+reduced-motion override both still apply. Verified mid-transition: with two `#main`s
+in the document and the first one inert, focus landed on index 1 of 2 with
+`focusedIsInert: false`.
+
+### Verified, not assumed
+
+Taken in a preview pane against a running dev server, one client-side navigation at a
+time. What was actually observed:
+
+- **The aurora survives a navigation.** A witness property was written onto the
+  canvas element before the click and read back after: `sameCanvasNode: true`,
+  `witnessSurvived: "W1"`, with exactly one `.aurora-layer` and one aurora canvas in
+  the document. That is the direct evidence for "no context destroyed, no shader
+  recompiled" — the countable claim behind the user's fourth bullet.
+- **Two pages really are in the tree at once.** `[data-reveal-root]` count went
+  `1 → 2` during the transition and back to `1` after it.
+- **The ghost is out of the layout and out of reach.** The outgoing container
+  measured `position: fixed; top: 98px; z-index: 20; pointer-events: none` with
+  `inert` and `aria-hidden="true"` present, and `visibility: hidden` once the
+  failsafe fired.
+- **The scroll reset lands before paint.** Navigated from a scroll offset of 400;
+  `scrollY` read `0` on the incoming page, with the ghost unmoved.
+- **Focus moves to the incoming heading.** `activeEl: "H1#"`, `focusInLive: true`.
+  This one caught a real defect: the first version deferred everything to
+  `requestAnimationFrame`, and the probe returned `focused: "BODY"`. Focusing
+  synchronously first (valid — React commits a subtree's DOM before attaching the
+  parent's ref) with rAF only as a retry is what made it work.
+- **The backdrop gate follows the route.** `backdropClass` flips to `opacity-0` on
+  `/` and back to `opacity-100` on an ambient route.
+
+### What I could not verify, stated plainly
+
+Task 2.4 asked for Performance-recording numbers rather than an assertion that things
+got faster. **I cannot take that recording**, and the numbers in the table above are
+therefore counts of mechanisms and measured DOM/timing state — not frame times.
+
+The preview pane I verify in does not composite. Concretely: `document.timeline.currentTime`
+stays at 0, `requestAnimationFrame` and `IntersectionObserver` never fire, CSS
+transitions do not advance (a computed `opacity` reads its start value forever), and
+Motion's container animation never resolves its exit — which is why the `GHOST_SLACK`
+failsafe is what keeps the pane usable at all. A tool that reports timing in an
+environment where the clock does not run would be reporting fiction. Two smaller pane
+facts, recorded so the next person does not lose an hour to them: `innerWidth`/
+`innerHeight` are 0 until an explicit `preview_resize` size is set (the `desktop`
+preset *clears* emulation, and clicks then fail at `(0, 0)`), and reading the DOM in
+the same evaluation as a `.click()` returns pre-commit state — it takes a second call.
+
+So the frame-level confirmation has to come from a real browser. What to record, on
+`/dashboard` (the page the user named as worst) with a 4× CPU throttle:
+
+1. A Performance profile across one click, checking for a gap between the click and
+   the first paint of the new page — that gap is what this task removed.
+2. Layers panel counts before, during and after a navigation: the route container
+   should hold a layer for the length of the transition and give it back at the end.
+3. Under throttling, the degradation should be blur radius before duration.
+
+Two other honest gaps. **`npm run lint` cannot run in this repo — eslint is not
+installed** (pre-existing; no config or binary to invoke), so "lint clean" is not
+something I can claim for any commit in this brief; `npm run build` (`tsc -b && vite
+build`) is clean and is the check that did run. And the CORS errors in the pane
+console for `localhost:8000/api/users/1/profile/` are the backend rejecting the
+verification port, not a regression — the user's own dev server on 3001/5173 is the
+allowed origin.
+
 
 
 

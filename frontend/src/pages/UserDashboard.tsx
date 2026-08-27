@@ -4,7 +4,6 @@ import { motion } from 'framer-motion';
 import PageShell, { PageHeading } from '../components/ui/PageShell';
 import Button, { Arrow, ButtonLink } from '../components/ui/Button';
 import UserAvatar from '../components/UserAvatar';
-import AuroraBackground from '../components/ui/AuroraBackground';
 import GlowCard from '../components/ui/GlowCard';
 import { fetchDictionaryWords } from '../lib/signApi';
 import { readUnits, nextUnit, signsReached, signsDone, UNIT_WORDS, type Unit } from '../lib/lessons';
@@ -198,9 +197,10 @@ function translatorLink(text: string) {
  * page, so an untouched account reads as untouched.
  */
 export default function UserDashboard() {
-    // The aurora background and its per-theme ramp now live in
-    // `AuroraBackground`, so the other pages that use it cannot drift from this
-    // one.
+    // The aurora and its per-theme ramp are no longer this page's business at
+    // all: `App` mounts one `AuroraBackground` for the session. This page grew
+    // both inline first, which is why the note is still here — do not add a
+    // second copy.
 
     const myId = localStorage.getItem('user_id') || '';
 
@@ -300,7 +300,7 @@ export default function UserDashboard() {
     const recent = sentences.slice(0, 7);
 
     return (
-        <PageShell background={<AuroraBackground />}>
+        <PageShell>
             <PageHeading
                 title={firstName ? `Welcome back, ${firstName}` : 'Welcome back'}
                 subtitle="Type a sentence and watch it signed, sign to your camera and read it back, or carry on with the unit you are in."

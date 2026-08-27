@@ -393,7 +393,8 @@ function leave(el: HTMLElement, duration: number, f: FeelToken, out: Animation[]
 
     el.style.willChange = soft ? 'opacity, transform, filter' : 'opacity, transform';
     // Held, not released: the page is mid-exit and must stay gone until it is
-    // unmounted. `AnimatePresence mode="wait"` is what unmounts it.
+    // unmounted, which `AnimatePresence` does when the container's own exit
+    // resolves — a little after this one finishes.
     const anim = el.animate([from, to], { duration, easing: f.ease, fill: 'forwards' });
     anim.finished.then(
         () => { el.style.willChange = ''; },
@@ -421,6 +422,18 @@ export interface RevealOpts {
      * whose below-the-fold content should still behave like every other page's.
      */
     scrollOnly?: boolean;
+    /**
+     * Extra milliseconds in front of the content lead.
+     *
+     * The incoming page is mounted at the *start* of a transition now, while the
+     * outgoing one is still on screen leaving, so that React pays its mount cost
+     * behind a page the reader can still see instead of behind an empty frame.
+     * That means the moment this runs is no longer the moment the page becomes
+     * visible: the container's own entrance is held back by the outgoing page's
+     * exit, and the content has to be held back by the same amount or it would
+     * resolve behind a page that has not left yet.
+     */
+    offset?: number;
 }
 
 /**
@@ -434,17 +447,18 @@ export interface RevealOpts {
  */
 export function playEnter(
     root: HTMLElement,
-    { feel = 'cinematic', reduced = false, scrollOnly = false }: RevealOpts = {},
+    { feel = 'cinematic', reduced = false, scrollOnly = false, offset = 0 }: RevealOpts = {},
 ): RevealHandle {
     if (reduced || !supported()) return NOOP;
     const f = FEEL[feel];
     const anims: Animation[] = [];
     const deferred: HTMLElement[] = [];
     const slots = flatten(root, deferred);
-    // The lead is measured from the start of the container's *entrance*, which is
-    // itself held back by the beat between the two pages — so the gap is paid here
-    // too, or the content would start resolving while the old page is still there.
-    if (!scrollOnly) runSlots(slots, f, anims, f.gap + BASE.lead * f.mul);
+    // Measured from this call, which is the moment the page mounted — so the
+    // outgoing page's exit (`offset`) and the beat after it (`f.gap`) are both
+    // paid here, or the content would start resolving while the old page is
+    // still there.
+    if (!scrollOnly) runSlots(slots, f, anims, offset + f.gap + BASE.lead * f.mul);
     const scroll = observe(deferred, f);
     return {
         cancel() {

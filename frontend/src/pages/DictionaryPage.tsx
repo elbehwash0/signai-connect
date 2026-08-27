@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useMemo, type ReactNode } from 'react';
 import PageShell from '../components/ui/PageShell';
-import AuroraBackground from '../components/ui/AuroraBackground';
 import { IconButton } from '../components/ui/Button';
 import Drawer from '../components/ui/Drawer';
 import { Segmented } from '../components/ui/Pill';
@@ -603,7 +602,6 @@ export default function DictionaryPage() {
             footer={false}
             contained={false}
             className="flex flex-col gap-3 px-3 sm:px-6 lg:px-8 pt-2 pb-3 sm:pb-5"
-            background={<AuroraBackground />}
         >
             <h1 className="sr-only">Sign dictionary</h1>
 

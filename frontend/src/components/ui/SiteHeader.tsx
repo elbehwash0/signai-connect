@@ -158,6 +158,20 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
                 whole nav on every page before reaching the content. */}
             <a
                 href="#main"
+                onClick={(e) => {
+                    const target = liveMain();
+                    // No match at all: leave the fragment alone rather than
+                    // swallowing the click.
+                    if (!target) return;
+                    e.preventDefault();
+                    // Programmatic focus only — content must not become a tab stop.
+                    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+                    target.focus({ preventScroll: true });
+                    /* Separate from the focus so it honours `scroll-padding-top`
+                       (the sticky header's height) and `scroll-behavior` — which
+                       index.css switches to `auto` under reduced motion. */
+                    target.scrollIntoView({ behavior: 'auto', block: 'start' });
+                }}
                 className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-accent focus:text-on-accent focus:px-4 focus:py-2 focus:text-body-sm focus:font-semibold"
             >
                 Skip to content
@@ -317,6 +331,23 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
  * plain left-click: on the landing page it scrolls, and from anywhere else it
  * routes to `/#id`, where LandingPage's own hash effect scrolls on arrival.
  */
+/**
+ * Resolve the skip link's target the way `href="#main"` cannot.
+ *
+ * For the length of a route transition there are two pages in the document, and
+ * therefore two `#main`s. A fragment link resolves to the *first* one in document
+ * order, and that is the outgoing page — which is `inert`, so the browser refuses
+ * to focus it and the skip link silently does nothing for the 400 ms the reader is
+ * most likely to press it. The last `#main` that is not inside an `inert` subtree
+ * is the live page's.
+ */
+function liveMain(): HTMLElement | null {
+    const found = Array.from(document.querySelectorAll<HTMLElement>('#main, main')).filter(
+        (el) => !el.closest('[inert]'),
+    );
+    return found[found.length - 1] ?? null;
+}
+
 function HashLink({
     id,
     children,
@@ -336,7 +367,13 @@ function HashLink({
         e.preventDefault();
         onNavigate?.();
         if (pathname === '/') {
-            document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            /* `behavior: 'auto'` means "whatever `scroll-behavior` says", not
+               "jump". The document is `scroll-behavior: smooth`, so this scrolls
+               smoothly — and under `prefers-reduced-motion` index.css switches it
+               to `auto` and this jumps instead. A hard-coded `'smooth'` here
+               overrode that: it is the one form of scroll animation the OS setting
+               cannot turn off, because the JS argument outranks the stylesheet. */
+            document.getElementById(id)?.scrollIntoView({ behavior: 'auto', block: 'start' });
             // Keep the address bar honest so the section stays linkable.
             window.history.replaceState(null, '', `/#${id}`);
         } else {

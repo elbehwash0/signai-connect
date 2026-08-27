@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import PageShell from '../components/ui/PageShell';
-import AuroraBackground from '../components/ui/AuroraBackground';
 import Prose, { Callout, ProseList, Section, Term, type ProseSection } from '../components/ui/Prose';
 import Button from '../components/ui/Button';
 import { Cookie } from '../components/ui/icons';
@@ -37,7 +36,7 @@ export default function CookiePolicyPage() {
     };
 
     return (
-        <PageShell contained background={<AuroraBackground />}>
+        <PageShell contained>
             <Prose
                 title="Cookies and local storage"
                 updated="Last updated 26 August 2026"

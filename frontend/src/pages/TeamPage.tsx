@@ -1,5 +1,4 @@
 import PageShell, { PageHeading } from '../components/ui/PageShell';
-import AuroraBackground from '../components/ui/AuroraBackground';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 
@@ -60,7 +59,7 @@ const STACK = ['Python', 'Django', 'React', 'TypeScript', 'MediaPipe', 'Tailwind
  */
 export default function TeamPage() {
     return (
-        <PageShell contained background={<AuroraBackground />}>
+        <PageShell contained>
             <PageHeading
                 title="The team"
                 subtitle="Five people in Assiut building a translator between Arabic and Arabic sign language. Each of us owns a piece you can point at."

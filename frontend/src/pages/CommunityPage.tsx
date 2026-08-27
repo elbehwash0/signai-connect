@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageShell, { PageHeading } from '../components/ui/PageShell';
-import AuroraBackground from '../components/ui/AuroraBackground';
 import Card from '../components/ui/Card';
 import GlowCard from '../components/ui/GlowCard';
 import Button, { IconButton, MultiStateButton, type MultiState } from '../components/ui/Button';
@@ -268,7 +267,7 @@ export default function CommunityPage() {
         }
     };
     return (
-        <PageShell contained background={<AuroraBackground />}>
+        <PageShell contained>
             {/* Plain boxes. The mount stagger that used to drive these three
                 blocks wrote an inline `opacity` onto each one, and the reveal
                 engine skips any element another animation already owns — so this
@@ -417,7 +416,20 @@ export default function CommunityPage() {
                         const commentsOpen = Boolean(openComments[post.id]);
 
                         return (
-                            <Card key={post.id} className="flex flex-col gap-4">
+                            /* `cv-auto` skips rendering a post while it is far
+                               below the reader. The feed is the one unbounded list
+                               in the app and the most expensive thing in it per
+                               item — an avatar, a badge row, a reaction bar and a
+                               comment tree each — so the twentieth post costs
+                               nothing until it is approached. Safe on `<Card>`
+                               specifically: the paint containment it implies clips
+                               descendants, and nothing in a post is positioned
+                               outside the card. See `.cv-auto` in index.css for why
+                               it must never go on a `GlowCard`. */
+                            <Card
+                                key={post.id}
+                                className="cv-auto [--cv-h:300px] flex flex-col gap-4"
+                            >
                                 <div className="flex items-start gap-3">
                                     <UserAvatar
                                         url={post.userAvatar}

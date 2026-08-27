@@ -260,6 +260,38 @@ export interface RouteOpts {
     reduced?: boolean
 }
 
+/** The same three container numbers in milliseconds, for the imperative side. */
+export interface RouteTimings {
+    /** How long the outgoing container takes to leave. */
+    exit: number
+    /** The beat between the two pages. */
+    hold: number
+    /** How long the incoming container takes to arrive, once it starts. */
+    enter: number
+}
+
+/**
+ * The container timings as milliseconds.
+ *
+ * `RouteTransition` needs them as numbers rather than as a `Transition`: the two
+ * pages now overlap, so it has to know how long the outgoing one takes in order
+ * to hold the incoming page's content back by exactly that much, and how long the
+ * whole thing runs in order to stop pausing the ambient animations at the end of
+ * it rather than at a guessed ceiling. Derived from the same constants as
+ * `routeContainerFor`, so the two can never disagree.
+ */
+export function routeTimings({ feel = 'cinematic', reduced = false }: RouteOpts = {}): RouteTimings {
+    if (reduced) {
+        return {
+            exit: (ROUTE_OUT_STILL.duration ?? 0) * 1000,
+            hold: 0,
+            enter: (ROUTE_IN_STILL.duration ?? 0) * 1000,
+        }
+    }
+    const k = FEEL[feel]
+    return { exit: ROUTE.exit * k * 1000, hold: ROUTE.hold * k * 1000, enter: ROUTE.enter * k * 1000 }
+}
+
 export interface RouteContainerProps {
     initial: TargetAndTransition
     animate: TargetAndTransition
@@ -269,16 +301,27 @@ export interface RouteContainerProps {
 /**
  * The props for the element `AnimatePresence` keys on `pathname`.
  *
- * The enter carries the hold as a `delay`: the incoming page is mounted but at
- * zero opacity for 70ms, which is the empty beat between the old page leaving
- * and the new one arriving. Removing it makes the two halves touch and the
- * transition reads as a dissolve rather than a cut-and-arrive.
+ * The enter's `delay` is the outgoing page's whole exit plus the beat, because
+ * the incoming container is now mounted at the *start* of the transition rather
+ * than after it: the two pages overlap in the DOM so that React can pay the new
+ * page's mount cost while the old one is still on screen. See `RouteTransition`
+ * for why. The delay is what keeps the picture identical to the version that
+ * waited — the page is mounted, laid out and invisible for 400ms, and then
+ * arrives on exactly the frame it used to.
+ *
+ * The beat itself (70ms of nothing between out and in) is the difference between
+ * a cut-and-arrive and a dissolve. It is deliberately kept: what the reader was
+ * complaining about was never this 70ms, it was the unbounded mount stall that
+ * used to follow it.
  */
 export function routeContainerFor({ feel = 'cinematic', reduced = false }: RouteOpts = {}): RouteContainerProps {
     if (reduced) {
         return {
             initial: { opacity: 0 },
-            animate: { opacity: 1, transition: ROUTE_IN_STILL },
+            animate: {
+                opacity: 1,
+                transition: { ...ROUTE_IN_STILL, delay: ROUTE_OUT_STILL.duration },
+            },
             exit: { opacity: 0, transition: ROUTE_OUT_STILL },
         }
     }
@@ -289,7 +332,7 @@ export function routeContainerFor({ feel = 'cinematic', reduced = false }: Route
         animate: {
             opacity: 1,
             scale: 1,
-            transition: { duration: ROUTE.enter * k, ease, delay: ROUTE.hold * k },
+            transition: { duration: ROUTE.enter * k, ease, delay: (ROUTE.exit + ROUTE.hold) * k },
         },
         exit: {
             opacity: 0,
@@ -312,6 +355,5 @@ export const routeContainer = routeContainerFor()
  * properties to the compositor.
  *
  * What stays here is the outer half — one element, `opacity` and `scale`, no
- * filter — because that one *is* declarative, is driven by `AnimatePresence`, and
- * has to resolve an exit promise for `mode="wait"` to work at all.
+ * filter — because that one *is* declarative and is driven by `AnimatePresence`.
  */

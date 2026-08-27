@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import PageShell from '../components/ui/PageShell';
-import AuroraBackground from '../components/ui/AuroraBackground';
 import Card from '../components/ui/Card';
 import Button, { ButtonLink } from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
@@ -347,7 +346,6 @@ export default function LessonPlayPage() {
             fullHeight
             footer={false}
             contained={false}
-            background={<AuroraBackground />}
         >
             {/* `contained` is off above because its `py-14` and 1280px cap were spending
                 112px of height and ~280px of width that this page needs for the stage.

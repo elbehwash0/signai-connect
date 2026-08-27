@@ -265,15 +265,26 @@ export default function Aurora(props) {
         const root = document.documentElement;
         const update = (t) => {
             animateId = requestAnimationFrame(update);
-            /* ── Yield the frame while a route is changing ──
+            /* ── Yield the frame ──
                A full-viewport fragment shader plus this callback is the single
                largest recurring cost on the page, and a page transition is the
                one moment that needs the whole frame budget for the reveal's
                blur. The loop stays scheduled and the clock stays on wall time,
                so what the reader sees on the other side is the curtain a second
                further along — not a restart. At `speed` 0.45 that second of
-               drift is not perceptible; a dropped frame in the reveal is. */
-            if (root.hasAttribute('data-route-animating')) {
+               drift is not perceptible; a dropped frame in the reveal is.
+
+               `paused` is the same trade for a route that does not show this
+               layer at all — the landing hero and the auth screens cover it
+               completely. The context is deliberately kept alive, so arriving on
+               a page that *does* show it costs nothing; it simply stops drawing
+               while nobody can see it.
+
+               `frames > 0` guards both. Whatever else is true, the canvas draws
+               its first frame: a layer that is blank because it has never
+               rendered looks exactly like a layer that is broken, and this is the
+               line that keeps the two apart. */
+            if (frames > 0 && (propsRef.current.paused || root.hasAttribute('data-route-animating'))) {
                 lastT = t;
                 return;
             }

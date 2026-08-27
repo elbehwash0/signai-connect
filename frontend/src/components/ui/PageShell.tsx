@@ -1,5 +1,4 @@
-import { useLayoutEffect, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { type ReactNode } from 'react';
 import SiteFooter from './SiteFooter';
 import SplitHeadline from './SplitHeadline';
 
@@ -16,21 +15,23 @@ interface PageShellProps {
      * would drag the whole layout, canvas and all.
      */
     fullHeight?: boolean;
-    /**
-     * A decorative full-viewport layer painted behind the page (the dashboard's
-     * aurora). Purely visual — nothing interactive belongs in here.
-     *
-     * It is rendered into `#page-backdrop`, an app-level element *outside* the
-     * animated route container, and not into the page's own tree. It has to be:
-     * the layer is `position: fixed`, and the route container animates
-     * `transform`, which makes it a containing block — so a backdrop inside it is
-     * clipped to the container's box for the length of every transition. That is
-     * exactly the flat band that used to appear behind the header on arrival and
-     * fill in afterwards.
-     */
-    background?: ReactNode;
     className?: string;
 }
+
+/* A `background` prop was here, taking a decorative full-viewport layer and
+   portalling it into `#page-backdrop`. It is gone, and the aurora is mounted
+   once by `App`.
+
+   The portal was right about *where* the layer belongs — outside the animated
+   route container, which animates `transform` and so becomes a containing block
+   that clips a `position: fixed` child to its own box. It was wrong about *when*.
+   Fifteen pages passed the identical element, so the prop carried no information,
+   and every navigation unmounted the previous page's copy: Aurora's cleanup calls
+   `WEBGL_lose_context().loseContext()`, and the next page's copy compiled the
+   simplex-noise fragment shader again, synchronously, inside the frame the reader
+   was waiting on. That is the "motion background takes so much time to appear".
+   One context per session cannot do that. It also removes the `useLayoutEffect` +
+   `setHost` pair that used to force a second render of every page on mount. */
 
 /**
  * Main + background + footer, sized to fill the route container.
@@ -74,17 +75,8 @@ export default function PageShell({
     footer = true,
     contained = true,
     fullHeight = false,
-    background,
     className = '',
 }: PageShellProps) {
-    // Resolved in a layout effect rather than at render: the host is rendered by
-    // `App`, so on this component's first render it is not in the document yet.
-    // A layout effect plus one synchronous re-render still lands before paint.
-    const [host, setHost] = useState<HTMLElement | null>(null);
-    useLayoutEffect(() => {
-        setHost(document.getElementById('page-backdrop'));
-    }, []);
-
     return (
         <div
             data-reveal-root=""
@@ -102,11 +94,21 @@ export default function PageShell({
                     : 'flex-1',
             ].filter(Boolean).join(' ')}
         >
-            {background && host && createPortal(background, host)}
             <main
                 id="main"
+                /* The skip link's target. `tabIndex={-1}` is what makes it work:
+                   without it, activating `href="#main"` scrolls but leaves focus on
+                   the link in browsers that do not set a sequential-focus starting
+                   point, so the next Tab goes back into the header. `outline-none`
+                   because a `tabindex="-1"` element also takes focus when a
+                   pointer presses non-interactive text inside it, which would draw
+                   a ring around the whole page on an ordinary click. Nothing is
+                   lost: `<main>` is not a UI control, so no focus indicator is
+                   owed for it, and the reader's evidence that the skip worked is
+                   that the next Tab lands on the first control in the page. */
+                tabIndex={-1}
                 className={[
-                    'flex-1',
+                    'flex-1 outline-none',
                     // min-h-0 lets a flex child shrink below its content, which is
                     // what allows an inner list to scroll instead of pushing the
                     // page taller than the viewport.

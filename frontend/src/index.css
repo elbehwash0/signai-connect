@@ -234,13 +234,17 @@
 html[data-route-animating] .art-halo,
 html[data-route-animating] .art-float,
 html[data-route-animating] .card-orb,
-html[data-route-animating] .card-dust,
-html[data-route-animating] .shimmer,
+html[data-route-animating] .card-dust::before,
 html[data-route-animating] .border-glow-card:hover {
   animation-play-state: paused;
 }
+/* `.tile` joins the two below because its transition includes `box-shadow` and
+   `border-color` — paint, not composite. A pointer resting on a tile as the page
+   leaves would otherwise spend 180ms repainting a shadow inside a subtree that is
+   already being blurred out of existence. */
 html[data-route-animating] .art-lift,
-html[data-route-animating] .card-orbs {
+html[data-route-animating] .card-orbs,
+html[data-route-animating] .tile {
   transition: none;
 }
 
@@ -805,25 +809,46 @@ html[data-route-animating] .card-orbs {
      dot is large enough to be mistaken for content. */
   .card-dust {
     position: absolute;
+    /* The oversized lattice below is clipped to this box. Needed because a
+       `mask-image` tiles by default, so without the clip the repeated mask would
+       let the bleed show as extra bands outside the element. Nothing scrolls
+       here, so the clip costs nothing. */
+    overflow: hidden;
+    rotate: -14deg;
+    -webkit-mask-image: radial-gradient(60% 130% at 78% 50%, #000 0%, transparent 72%);
+    mask-image: radial-gradient(60% 130% at 78% 50%, #000 0%, transparent 72%);
+  }
+  /* The lattice itself moves, rather than the element, so dots appear out of
+     nothing at one end of the band and dissolve at the other — a current running
+     under the hand, with no edge to give away that it is a repeating tile.
+
+     It is a `::before` translating, and *not* the element's own
+     `background-position`, which is what this used to be. `background-position`
+     is a paint property: animating it re-rasterises the whole gradient tile every
+     frame, on the main thread, for the life of the page — 22 seconds a lap,
+     forever, on the busiest screen in the app. A `transform` on a layer the
+     compositor already owns is handed to the GPU and costs nothing per frame. The
+     pixels are identical.
+
+     One tile is 11px, so the 44px/-66px trip is a whole number of tiles in each
+     axis (4 and 6) and the loop has no visible seam. The bleed goes on the two
+     edges the lattice travels away from — left and bottom — and is the same whole
+     number of tiles, so the pattern at the extended origin lands on the grid. */
+  .card-dust::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 -66px -44px;
     background-image: radial-gradient(
       circle at 50% 50%,
       rgb(var(--orb-core) / 0.5) 0 1px,
       transparent 1.4px
     );
     background-size: 11px 11px;
-    rotate: -14deg;
-    -webkit-mask-image: radial-gradient(60% 130% at 78% 50%, #000 0%, transparent 72%);
-    mask-image: radial-gradient(60% 130% at 78% 50%, #000 0%, transparent 72%);
-    /* The lattice itself scrolls, rather than the element moving. Because the mask
-       is fixed to the element, dots appear out of nothing at one end of the band and
-       dissolve at the other — a current running under the hand, with no edge to give
-       away that it is a repeating tile. One tile is 11px, so a 44px/-66px trip is a
-       whole number of tiles in each axis and the loop has no visible seam. */
     animation: dust-drift 22s linear infinite;
   }
   @keyframes dust-drift {
     to {
-      background-position: 44px -66px;
+      transform: translate3d(44px, -66px, 0);
     }
   }
 
@@ -845,7 +870,7 @@ html[data-route-animating] .card-orbs {
     .group:hover .art-halo {
       animation-duration: 13s;
     }
-    .group:hover .card-dust {
+    .group:hover .card-dust::before {
       animation-duration: 9s;
     }
   }
@@ -856,7 +881,7 @@ html[data-route-animating] .card-orbs {
        stop, and the hover lift goes with them. The renders, spheres and dust stay
        exactly where they are. */
     .card-orb,
-    .card-dust,
+    .card-dust::before,
     .art-float,
     .art-halo {
       animation: none;
@@ -947,10 +972,11 @@ html[data-route-animating] .card-orbs {
   from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: translateY(0); }
 }
-@keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
+/* `@keyframes shimmer` was here — a 1.5s infinite `background-position` sweep for
+   skeleton placeholders. Deleted rather than converted: nothing in the app has
+   referenced `.shimmer` since the skeletons moved to `lib/skeleton.ts`, so it was
+   a paint-property animation kept alive only by a selector in the route-transition
+   pause list, which made that list describe work that was not happening. */
 @keyframes fade-only {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -961,22 +987,37 @@ html[data-route-animating] .card-orbs {
   .animate-fade-in-scale { animation: fade-in-scale 0.3s ease-out both; }
   .animate-slide-up { animation: slide-up 0.5s ease-out both; }
 
-  .shimmer {
-    background: linear-gradient(
-      90deg,
-      rgb(var(--surface)) 0%,
-      rgb(var(--surface-hover)) 50%,
-      rgb(var(--surface)) 100%
-    );
-    background-size: 200% 100%;
-    animation: shimmer 1.5s ease-in-out infinite;
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    .shimmer { animation: none; }
     .animate-fade-in,
     .animate-fade-in-scale,
     .animate-slide-up { animation: fade-only 0.2s ease-out both; }
+  }
+
+  /**
+   * Skip rendering a block while it is far off-screen.
+   *
+   * For long stacks of content the reader has not reached: a policy page's
+   * numbered sections, the community feed's posts. The browser skips layout,
+   * paint *and* any animation inside a skipped subtree, and renders it as it
+   * approaches the viewport — so a fifteen-section document costs one screen of
+   * layout on arrival instead of fifteen, which is time taken directly out of the
+   * frame that a route transition has to share with the reveal.
+   *
+   * `contain-intrinsic-size: auto <fallback>` is what makes it safe: `auto` tells
+   * the browser to remember the size the block actually had the first time it
+   * rendered and keep using that, so the scrollbar stops moving after one pass.
+   * The fallback is only the first guess, per call site via `--cv-h`.
+   *
+   * Two rules for where this may go, both learned the hard way elsewhere in this
+   * file. `content-visibility` implies `contain: paint`, which (1) clips
+   * descendants to the padding box — so never on a `GlowCard`, whose whole point
+   * is a bloom hanging 62–76px *outside* the card — and (2) makes the element a
+   * containing block, so never on an ancestor of anything `position: fixed`.
+   * The element's own border and shadow still paint, so a plain `<Card>` is fine.
+   */
+  .cv-auto {
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--cv-h, 480px);
   }
 
   /* Flat design has no gradient text; the old theme's .text-gradient is kept

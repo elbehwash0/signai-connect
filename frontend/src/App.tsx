@@ -17,9 +17,9 @@ import CookiePolicyPage from './pages/CookiePolicyPage';
 import TermsOfServicePage from './pages/TermsOfServicePage';
 import AccessibilityPage from './pages/AccessibilityPage';
 import ProtectedRoute from './components/ProtectedRoute';
-import ScrollToTop from './components/ScrollToTop';
 import SiteHeader from './components/ui/SiteHeader';
 import RouteTransition from './components/ui/RouteTransition';
+import AuroraBackground from './components/ui/AuroraBackground';
 import { ToastProvider } from './components/ui/ToastStack';
 
 /**
@@ -32,9 +32,17 @@ import { ToastProvider } from './components/ui/ToastStack';
  */
 const BARE_ROUTES = new Set(['/login', '/signup']);
 
+/**
+ * Routes that cover the ambient background with their own full-viewport art —
+ * the landing hero's video and the auth screens' clip. The aurora is hidden and
+ * paused on these rather than unmounted; see `AuroraBackground`.
+ */
+const OPAQUE_ROUTES = new Set(['/', '/login', '/signup']);
+
 function App() {
     const location = useLocation();
     const bare = BARE_ROUTES.has(location.pathname);
+    const ambient = !OPAQUE_ROUTES.has(location.pathname);
 
     return (
         <ToastProvider>
@@ -51,30 +59,51 @@ function App() {
                 on the route container, `flex-1 min-h-0` on a full-height page —
                 so nothing needs to know how tall the header is. */}
             <div className="relative flex min-h-screen flex-col bg-page text-ink">
-                {/* ── Page backdrop host ─────────────────────────────────────
-                    Where a page's decorative full-viewport layer (the aurora) is
-                    portalled to, by `PageShell`.
+                {/* ── Page backdrop ──────────────────────────────────────────
+                    The site's ambient layer, mounted once for the session.
 
-                    It is here, and not in the page, because it is `position:
-                    fixed` and the route container animates `transform` — which
-                    makes that container a containing block, so a fixed layer
-                    inside it is clipped to its box for the length of every
-                    transition. The container starts below the header, so the
-                    visible symptom was a flat band across the top of every
-                    incoming page that filled in once the animation ended.
+                    It is here, and not in the page, for two separate reasons.
+
+                    Layout: it is `position: fixed` and the route container
+                    animates `transform`, which makes that container a containing
+                    block — so a fixed layer inside it is clipped to its box for
+                    the length of every transition. The container starts below the
+                    header, so the visible symptom was a flat band across the top
+                    of every incoming page that filled in once the animation
+                    ended.
+
+                    Cost: fifteen pages used to pass their own
+                    `<AuroraBackground />` to `PageShell`, so navigating between
+                    any two of them destroyed a WebGL context and compiled the
+                    simplex-noise fragment shader again, synchronously, in the
+                    frame the reader was waiting on — and then the new canvas sat
+                    blank until `data-route-animating` cleared. That is what "the
+                    motion background takes so much time to appear" was. Mounted
+                    once, there is nothing to rebuild and nothing to wait for.
 
                     z-0 against the route container's z-10: a positioned element
                     paints above a static sibling's content regardless of the
                     depth of the z-index inside it, so the container has to be
-                    lifted explicitly rather than relying on `<main>`. */}
-                <div id="page-backdrop" aria-hidden="true" className="pointer-events-none fixed inset-0 z-0" />
+                    lifted explicitly rather than relying on `<main>`.
+
+                    Opacity, not conditional rendering — unmounting is the thing
+                    this change exists to stop. The fade is compositor-only, and
+                    a reader who asked for reduced motion gets the cut. */}
+                <div
+                    id="page-backdrop"
+                    aria-hidden="true"
+                    className={[
+                        'pointer-events-none fixed inset-0 z-0',
+                        'transition-opacity duration-500 motion-reduce:transition-none',
+                        ambient ? 'opacity-100' : 'opacity-0',
+                    ].join(' ')}
+                >
+                    <AuroraBackground paused={!ambient} />
+                </div>
 
                 {!bare && <SiteHeader transparent={location.pathname === '/'} />}
 
                 <RouteTransition locationKey={location.pathname} className="relative z-10 flex flex-1 flex-col">
-                    {/* Inside the route container, so it runs when the incoming
-                        page mounts rather than while the old one is leaving. */}
-                    <ScrollToTop />
                     {/* `location` is passed explicitly, not read from context: the
                         outgoing page is still mounted while it animates out, and
                         without the prop it would re-render as the *new* route

@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import PageShell from '../components/ui/PageShell';
-import AuroraBackground from '../components/ui/AuroraBackground';
 import Button, { IconButton } from '../components/ui/Button';
 import Drawer from '../components/ui/Drawer';
 import {
@@ -383,7 +382,6 @@ export default function TextToSignPage() {
             footer={false}
             contained={false}
             className="flex flex-col gap-3 px-3 sm:px-6 lg:px-8 pt-2 pb-3 sm:pb-5"
-            background={<AuroraBackground />}
         >
             {/* ── Toolbar ──
                 The direction switch has this row to itself. It used to sit under the

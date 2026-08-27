@@ -212,7 +212,11 @@ export default function AuthPage() {
             <div className="relative z-10 flex-1 flex items-center px-6 sm:px-12 md:px-20 py-6 sm:py-10">
                 <main
                     id="main"
-                    className="w-full flex flex-col items-center xl:items-start gap-5"
+                    /* See the note in PageShell: the skip link needs a focusable
+                       target, and `outline-none` keeps a plain click on the copy
+                       from ringing the whole column. */
+                    tabIndex={-1}
+                    className="w-full flex flex-col items-center xl:items-start gap-5 outline-none"
                 >
                     {/* The card arrives as one block from `lib/routeReveal`, which
                         walks this page as it walks every other. The stagger that used

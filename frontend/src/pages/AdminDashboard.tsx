@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PageShell, { PageHeading } from '../components/ui/PageShell';
-import AuroraBackground from '../components/ui/AuroraBackground';
 import Card, { CardHeader } from '../components/ui/Card';
 import Field from '../components/ui/Field';
 import Badge from '../components/ui/Badge';
@@ -173,7 +172,7 @@ export default function AdminDashboard() {
         : posts;
 
     return (
-        <PageShell contained background={<AuroraBackground />}>
+        <PageShell contained>
             {/* No wrapper stagger and no scroll wrappers. `lib/routeReveal` walks
                 this page like every other one: the heading and the statistics
                 arrive with the route, the table below the fold arrives when it is

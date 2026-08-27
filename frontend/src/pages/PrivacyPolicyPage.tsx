@@ -1,5 +1,4 @@
 import PageShell from '../components/ui/PageShell';
-import AuroraBackground from '../components/ui/AuroraBackground';
 import Prose, { Callout, ProseList, Section, Term, type ProseSection } from '../components/ui/Prose';
 import { Videocam } from '../components/ui/icons';
 
@@ -13,7 +12,7 @@ const sections: ProseSection[] = [
 
 export default function PrivacyPolicyPage() {
     return (
-        <PageShell contained background={<AuroraBackground />}>
+        <PageShell contained>
             <Prose
                 title="Privacy policy"
                 updated="Last updated 26 August 2026"

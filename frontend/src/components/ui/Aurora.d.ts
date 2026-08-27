@@ -12,6 +12,12 @@ export interface AuroraProps {
     mouseInteraction?: boolean;
     /** Scales the lean. 1 is the tuned default; 0 is the same as off. */
     mouseStrength?: number;
+    /**
+     * Stop drawing without tearing the context down — for a route that covers
+     * this layer completely. Read live each frame, so it is not part of the setup
+     * key; the first frame always draws regardless.
+     */
+    paused?: boolean;
     className?: string;
 }
 

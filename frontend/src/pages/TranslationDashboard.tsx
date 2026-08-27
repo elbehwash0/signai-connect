@@ -1,6 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import PageShell from '../components/ui/PageShell';
-import AuroraBackground from '../components/ui/AuroraBackground';
 import TranslationModes from '../components/ui/TranslationModes';
 import Drawer from '../components/ui/Drawer';
 import { IconButton } from '../components/ui/Button';
@@ -426,7 +425,6 @@ export default function TranslationDashboard() {
             footer={false}
             contained={false}
             className="flex flex-col gap-4 px-4 sm:px-6 lg:px-8 pt-3 pb-4 sm:pb-6"
-            background={<AuroraBackground />}
         >
             {/* ── Camera + panels ── */}
             <div className="flex-1 flex flex-col gap-3 min-h-0 min-w-0">

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import PageShell from '../components/ui/PageShell';
-import AuroraBackground from '../components/ui/AuroraBackground';
 import Card from '../components/ui/Card';
 import GlowCard from '../components/ui/GlowCard';
 import Button, { ButtonLink } from '../components/ui/Button';
@@ -294,7 +293,7 @@ export default function ProfilePage() {
     };
     if (loading) {
         return (
-            <PageShell contained background={<AuroraBackground />}>
+            <PageShell contained>
                 <Card>
                     <p role="status" className="text-body-sm text-ink-3">
                         Loading the profile…
@@ -306,7 +305,7 @@ export default function ProfilePage() {
 
     if (error || !profile) {
         return (
-            <PageShell contained background={<AuroraBackground />}>
+            <PageShell contained>
                 <Card className="text-center">
                     <p className="text-headline-section font-semibold tracking-tight text-ink">
                         {error || 'Profile not found'}
@@ -326,7 +325,7 @@ export default function ProfilePage() {
     }
 
     return (
-        <PageShell contained background={<AuroraBackground />}>
+        <PageShell contained>
             {/* Plain boxes — `lib/routeReveal` is the only reveal driver on this
                 page, as on every other. The mount stagger this used to run wrote
                 inline `opacity`, which is what made the walk skip these blocks. */}

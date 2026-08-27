@@ -5,10 +5,15 @@ import { useTheme } from '../../lib/theme';
 /**
  * AuroraBackground — the site's ambient background layer.
  *
- * Every page that wants the aurora passes this to `PageShell`'s `background`
- * prop. It exists so the theme ramp and the pointer lean live in one place
- * instead of being retyped per page; the dashboard grew both inline first, and a
- * second copy would already have drifted.
+ * Mounted exactly once, by `App`, into `#page-backdrop`. It used to be passed to
+ * `PageShell`'s `background` prop by each of the fifteen pages that wanted it,
+ * which meant the WebGL context was destroyed and the fragment shader recompiled
+ * on every navigation between any two of them — inside the frame the reader was
+ * already waiting on. One context per session is the whole reason this moved.
+ *
+ * Because it never unmounts, the routes that do *not* show it (the landing hero
+ * and the auth screens, which cover the viewport) hide it with opacity and pass
+ * `paused`, rather than taking it out of the tree.
  *
  * There is deliberately only one intensity. A dimmer "quiet" tone for the
  * working views was tried and pulled: at 0.2/0.3 behind a mask that ended at 62%
@@ -26,7 +31,7 @@ import { useTheme } from '../../lib/theme';
  * and build a new one on every toggle. Stops, blend and speed are read live each
  * frame, so those are free to differ.
  */
-export default function AuroraBackground() {
+export default function AuroraBackground({ paused = false }: { paused?: boolean }) {
     const [theme] = useTheme();
 
     const aurora = useMemo(
@@ -44,6 +49,9 @@ export default function AuroraBackground() {
             blend={aurora.blend}
             amplitude={aurora.amplitude}
             speed={aurora.speed}
+            /* Read live in the frame loop, so this is not part of Aurora's setup
+               key and toggling it never rebuilds the context. */
+            paused={paused}
             mouseInteraction
             /* Upstream's lean is 1.0. A little past it, so following the pointer
                is legible as a response rather than something you have to look

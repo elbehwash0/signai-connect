@@ -1,5 +1,4 @@
 import PageShell from '../components/ui/PageShell';
-import AuroraBackground from '../components/ui/AuroraBackground';
 import Prose, { Callout, ProseList, Section, Term, type ProseSection } from '../components/ui/Prose';
 import { ButtonLink } from '../components/ui/Button';
 import { Handshake } from '../components/ui/icons';
@@ -14,7 +13,7 @@ const sections: ProseSection[] = [
 
 export default function AccessibilityPage() {
     return (
-        <PageShell contained background={<AuroraBackground />}>
+        <PageShell contained>
             <Prose
                 title="Accessibility"
                 updated="Last updated 26 August 2026"
