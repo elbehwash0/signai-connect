@@ -246,6 +246,10 @@ variants: less travel, opacity feedback retained.
 - **✅ Heading text motion** added a local token-backed `TextAnimate` primitive
   for short headings only. It exposes one stable screen-reader label, splits the
   visual copy into words, and degrades to an opacity-only feedback state.
+- **✅ Interactive button treatment** the authentication submit action now uses
+  the expanding-surface idea as a native button: the accent dot and label travel
+  are transform-only, while the real loading spinner remains tied to the actual
+  request.
 
 ## Phase G — Verification
 

@@ -20,7 +20,7 @@ const BASE =
     'group inline-flex items-center justify-center gap-2 rounded-full font-medium ' +
     'transition-[transform,background-color,border-color,box-shadow,color,opacity] duration-200 ease-soft ' +
     'cursor-pointer select-none whitespace-nowrap ' +
-    'hover:-translate-y-px active:translate-y-0 active:scale-[0.98] ' +
+    'hover:-translate-y-1 active:translate-y-0 active:scale-[0.97] ' +
     'motion-reduce:transform-none motion-reduce:transition-none ' +
     'disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ' +
     'disabled:hover:translate-y-0 disabled:shadow-none';
@@ -102,6 +102,39 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
 });
 
 export default Button;
+
+/**
+ * The more expressive hover treatment for primary actions. The expanding dot
+ * stays behind the label, so the control remains one stable accessible name
+ * while the surface visibly responds to the pointer. It remains a native
+ * button so it can be used for form submits and keyboard activation.
+ */
+export function InteractiveHoverButton({
+    variant = 'primary',
+    size = 'md',
+    withArrow = true,
+    className = '',
+    children,
+    type = 'button',
+    ...rest
+}: ButtonProps) {
+    return (
+        <button
+            type={type}
+            className={buttonClass(variant, size, `relative overflow-hidden ${className}`)}
+            {...rest}
+        >
+            <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-4 top-1/2 size-2 -translate-y-1/2 scale-100 rounded-full bg-current opacity-25 transition-transform duration-200 ease-soft group-hover:scale-[14] motion-reduce:transition-none motion-reduce:scale-100"
+            />
+            <span className="relative z-10 inline-flex items-center gap-2 transition-transform duration-200 ease-soft group-hover:translate-x-1 motion-reduce:transform-none">
+                {children}
+                {withArrow && <Arrow />}
+            </span>
+        </button>
+    );
+}
 
 /**
  * A request-backed button whose label is always the request's real state.

@@ -42,6 +42,7 @@ interface NavItem {
    both behind ProtectedRoute, so for a signed-out visitor they were four-fifths
    of the nav pointing at the sign-in form. These four all render something. */
 const PUBLIC_LINKS: NavItem[] = [
+    { to: '/', label: 'Home' },
     { hash: 'features', label: 'How it works' },
     { hash: 'about', label: 'About' },
     { to: '/team', label: 'Team' },
@@ -49,6 +50,7 @@ const PUBLIC_LINKS: NavItem[] = [
 ];
 
 const APP_LINKS: NavItem[] = [
+    { to: '/dashboard', label: 'Dashboard' },
     { to: '/text-to-sign', label: 'Translate' },
     { to: '/dictionary', label: 'Dictionary' },
     { to: '/lessons', label: 'Lessons' },

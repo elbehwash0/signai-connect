@@ -6,7 +6,7 @@ import api from '../api';
 import HeroVideo from '../components/ui/HeroVideo';
 import Logo from '../components/ui/Logo';
 import ThemeToggle from '../components/ui/ThemeToggle';
-import Button from '../components/ui/Button';
+import Button, { InteractiveHoverButton } from '../components/ui/Button';
 import Field from '../components/ui/Field';
 import { useMotion } from '../lib/motion';
 import { Error as ErrorIcon, ProgressActivity } from '../components/ui/icons';
@@ -316,7 +316,7 @@ export default function AuthPage() {
                                 }
                             />
 
-                            <Button
+                            <InteractiveHoverButton
                                 type="submit"
                                 disabled={loading}
                                 withArrow={!loading}
@@ -328,7 +328,7 @@ export default function AuthPage() {
                                 {loading
                                     ? isSignup ? 'Creating account…' : 'Signing in…'
                                     : isSignup ? 'Create account' : 'Sign in'}
-                            </Button>
+                            </InteractiveHoverButton>
                         </motion.form>
 
                         <motion.p variants={m.fadeUp} className="mt-7 text-body-sm text-ink-2">

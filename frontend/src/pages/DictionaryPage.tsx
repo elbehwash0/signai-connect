@@ -661,7 +661,7 @@ export default function DictionaryPage() {
             <div className="flex-1 min-h-0 flex gap-3 lg:gap-4">
                 {/* ── Word list, above `lg` ── */}
                 <aside className="hidden lg:flex flex-col shrink-0 w-80 xl:w-96 rounded-3xl bg-card border border-line shadow-panel overflow-hidden">
-                    <div className="flex-1 min-h-0 overflow-y-auto p-2">{listPanel}</div>
+                    <div className="flex-1 min-h-0 overflow-y-auto scroll-smooth-region p-2">{listPanel}</div>
                 </aside>
 
                 {/* ── Stage ──

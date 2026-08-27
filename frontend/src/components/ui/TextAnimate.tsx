@@ -41,7 +41,7 @@ function animationVariants(animation: TextAnimation, reduced: boolean): Variants
     }
 
     const axis = animation.replace('slide', '').toLowerCase() as 'up' | 'down' | 'left' | 'right';
-    return directional(axis, { tier: 'ui' });
+    return directional(axis, { distance: 16, tier: 'gentle' });
 }
 
 function TextAnimateBase({

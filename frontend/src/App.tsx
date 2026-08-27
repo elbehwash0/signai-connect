@@ -31,14 +31,15 @@ function App() {
     return (
         <ToastProvider>
             <ScrollToTop />
-            <AnimatePresence mode="wait" initial={false}>
+            <div className="grid min-h-screen">
+            <AnimatePresence mode="sync" initial={false}>
                 <motion.div
                     key={routeKey}
-                    initial={m.reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                    initial={m.reduced ? { opacity: 0 } : { opacity: 0, y: 16 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={m.reduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                    transition={m.reduced ? { duration: 0.12, ease: 'linear' } : spring('ui')}
-                    className="min-h-screen bg-page"
+                    exit={m.reduced ? { opacity: 0 } : { opacity: 0, y: -16 }}
+                    transition={m.reduced ? { duration: 0.16, ease: 'linear' } : spring('gentle')}
+                    className="col-start-1 row-start-1 min-h-screen bg-page"
                 >
             <Routes location={location}>
                 <Route path="/" element={<LandingPage />} />
@@ -140,6 +141,7 @@ function App() {
             </Routes>
                 </motion.div>
             </AnimatePresence>
+            </div>
         </ToastProvider>
     );
 }

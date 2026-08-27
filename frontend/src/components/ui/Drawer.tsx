@@ -91,7 +91,7 @@ export default function Drawer({ open, onClose, title, children, footer }: Drawe
                             </IconButton>
                         </div>
 
-                        <div className="flex-1 min-h-0 overflow-y-auto p-2">{children}</div>
+                        <div className="flex-1 min-h-0 overflow-y-auto scroll-smooth-region p-2">{children}</div>
 
                         {footer && <div className="shrink-0 p-2 border-t border-line">{footer}</div>}
                     </motion.div>

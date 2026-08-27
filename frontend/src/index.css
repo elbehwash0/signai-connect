@@ -193,6 +193,13 @@
   }
 }
 
+/* Programmatic scrolling inside a fixed-height panel should use the same
+   smooth landing as document anchors. Wheel/touch input remains native. */
+.scroll-smooth-region {
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
 /* ── Scrollbar ── */
 ::-webkit-scrollbar {
   width: 10px;
