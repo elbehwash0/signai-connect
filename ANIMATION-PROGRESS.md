@@ -200,6 +200,8 @@ variants: less travel, opacity feedback retained.
 | `CookiePolicyPage.tsx` | shared prose reveal | ✅ done | policy content enters when the document body reaches the viewport; clear-data state remains immediate and honest |
 | `PrivacyPolicyPage.tsx` | shared prose reveal | ✅ done | privacy content enters when the document body reaches the viewport |
 | `TermsOfServicePage.tsx` | shared prose reveal | ✅ done | terms content enters when the document body reaches the viewport |
+| `CommunityPage.tsx` | feed reveal | ✅ done | the live feed enters on scroll while heading and composer remain immediately usable; loading and post state remain server-driven |
+| `ProfilePage.tsx` | posts reveal | ✅ done | profile identity remains immediate while the post feed enters on scroll; follow/edit/comment state remains unchanged |
 
 ## Phases E–G — pending
 
