@@ -228,7 +228,8 @@ variants: less travel, opacity feedback retained.
   mirrors travel and edge anchoring, and retains reduced-motion opacity feedback.
 - **✅ Motion audit** removed remaining `transition-all` interaction surfaces,
   replaced live width fills with transform fills, and gated active spinners and
-  pulses with reduced-motion fallbacks.
+  pulses with reduced-motion fallbacks, including shared reaction/avatar motion
+  and legacy shimmer utilities.
 
 ## Phase G — Verification
 

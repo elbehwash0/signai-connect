@@ -477,7 +477,7 @@ export default function TextToSignPage() {
                 {animState === 'generating' && (
                     <div className="absolute top-3 right-3 z-20 pointer-events-none">
                         <div className="flex items-center gap-2.5 rounded-full bg-black/55 backdrop-blur-sm px-4 py-2">
-                            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-white/80 animate-bounce" />
+                            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-white/80 animate-bounce motion-reduce:animate-none" />
                             <p className="text-micro font-semibold uppercase tracking-wider text-white/85">
                                 Building the animation…
                             </p>

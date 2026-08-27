@@ -16,7 +16,7 @@ export default function UserAvatar({
     title
 }: UserAvatarProps) {
     const isClickable = !!onClick;
-    const clickClasses = isClickable ? "cursor-pointer transition-transform duration-200 active:scale-95 hover:opacity-90" : "";
+    const clickClasses = isClickable ? "cursor-pointer transition-[transform,opacity] duration-200 motion-reduce:transform-none motion-reduce:transition-none active:scale-95 hover:opacity-90" : "";
     // A div with an onClick cannot be reached by Tab and does not fire on Enter.
     // Where the avatar is the control, make it behave like one.
     const a11y = isClickable

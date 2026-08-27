@@ -890,6 +890,10 @@
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+@keyframes fade-only {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 
 @layer utilities {
   .animate-fade-in { animation: fade-in 0.4s ease-out both; }
@@ -905,6 +909,13 @@
     );
     background-size: 200% 100%;
     animation: shimmer 1.5s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shimmer { animation: none; }
+    .animate-fade-in,
+    .animate-fade-in-scale,
+    .animate-slide-up { animation: fade-only 0.2s ease-out both; }
   }
 
   /* Flat design has no gradient text; the old theme's .text-gradient is kept
