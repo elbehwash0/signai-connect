@@ -1,12 +1,8 @@
 import type { ReactNode } from 'react';
-import SiteHeader from './SiteHeader';
 import SiteFooter from './SiteFooter';
-import { TextAnimate } from './TextAnimate';
 
 interface PageShellProps {
     children: ReactNode;
-    /** Drop the pill fills so a background video shows through (landing page). */
-    transparentHeader?: boolean;
     /** Hide the footer on full-height app screens (camera view, player). */
     footer?: boolean;
     /** Constrain and pad the main column. Off for pages that manage their own. */
@@ -28,14 +24,24 @@ interface PageShellProps {
 }
 
 /**
- * Header + main + footer.
+ * Main + background + footer, sized to fill the route container.
  *
  * Each page used to declare its own nav and footer — 18 `<nav>` elements and 8
  * `<footer>`s for 17 pages. A page body is now only its own content.
+ *
+ * The header is deliberately *not* here. `App.tsx` renders one `SiteHeader`
+ * above the animated route container, so it survives navigation: a header that
+ * unmounts on every route change resets `layoutId`, which is why the nav
+ * indicator used to appear in place instead of travelling. The footer stays
+ * inside — it belongs to the page and should leave with it.
+ *
+ * Sizing is pure flex, with no header-height arithmetic anywhere: the app shell
+ * is `min-h-screen flex flex-col`, the route container is `flex-1 flex-col`, and
+ * this fills it. A `fullHeight` page adds `min-h-0 overflow-hidden`, which lets
+ * it shrink to exactly the space left under the header and scroll internally.
  */
 export default function PageShell({
     children,
-    transparentHeader = false,
     footer = true,
     contained = true,
     fullHeight = false,
@@ -45,11 +51,13 @@ export default function PageShell({
     return (
         <div
             className={[
-                'relative flex flex-col bg-page text-ink',
-                fullHeight ? 'h-screen overflow-hidden' : 'min-h-screen',
-            ].join(' ')}
+                'relative flex flex-1 flex-col bg-page text-ink',
+                // min-h-0 only on the pinned pages. On a normal page it would let
+                // the shell collapse under its own content and put the footer
+                // halfway up the screen.
+                fullHeight ? 'min-h-0 overflow-hidden' : '',
+            ].filter(Boolean).join(' ')}
         >
-            <SiteHeader transparent={transparentHeader} />
             {/* ── Background layer ───────────────────────────────────────────
                 Ordered explicitly rather than with a negative z-index. This div
                 is a positioned child of a container that paints an opaque
@@ -57,6 +65,11 @@ export default function PageShell({
                 background — invisible. At z-0 it paints above the page colour,
                 and `<main>` is lifted to z-10 so every piece of content stays
                 over it. The header is already `relative z-40`.
+
+                It is `fixed`, so it must never sit under an ancestor that
+                animates `filter` — a filtered ancestor becomes the containing
+                block and the layer would scroll with the page. The route
+                container never blurs; only content blocks inside it do.
 
                 `pointer-events-none` is the contract: a click, a drag-select and
                 a scroll all have to pass through to the page. */}
@@ -99,11 +112,7 @@ export function PageHeading({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
                 <h1 className="text-hero sm:text-hero-lg font-semibold text-ink tracking-tight">
-                    {typeof title === 'string' ? (
-                        <TextAnimate by="word" animation="slideUp" startOnView={false}>
-                            {title}
-                        </TextAnimate>
-                    ) : title}
+                    {title}
                 </h1>
                 {subtitle && <p className="mt-2 text-body-sm text-ink-3 max-w-2xl">{subtitle}</p>}
             </div>

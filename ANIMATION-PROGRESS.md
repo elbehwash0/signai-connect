@@ -239,3 +239,108 @@ variants: less travel, opacity feedback retained.
 - **✅ Ledger:** changes are committed per page/component above; pre-existing
   redesign changes in the dirty tree were preserved and disclosed in commit
   messages.
+
+---
+
+## Task 1.0 — Hoist the chrome (structural, no motion)
+
+The prerequisite for page transitions and for a travelling nav indicator: the
+header had to stop unmounting on every navigation. `PageShell` rendered
+`SiteHeader` and every page rendered its own `PageShell`, so each route change
+destroyed and rebuilt the nav — which is what reset `layoutId` (the indicator
+appeared in place instead of travelling, the "flash" on navigation) and made it
+impossible to animate the route container without animating the header with it.
+
+This commit contains the structure only. No `AnimatePresence`, no route
+variants, no new timing values.
+
+### What changed
+
+| file | change |
+|---|---|
+| `App.tsx` | renders `SiteHeader` once, above the route container. Shell is `relative flex min-h-screen flex-col`; the route container is `flex flex-1 flex-col`. `ScrollToTop` moved inside the route container so it runs on the incoming page's mount, not during the outgoing page's exit. |
+| `PageShell.tsx` | lost `SiteHeader` and the never-used `transparentHeader` prop; keeps `main`, the background layer and the footer. Root is `relative flex flex-1 flex-col`, plus `min-h-0 overflow-hidden` when `fullHeight`. |
+| `SiteHeader.tsx` | `position: relative` → `sticky top-0 z-40`; publishes its measured row height as `--header-h`. |
+| `index.css` | declares `--header-h: 0px` on `:root` so the header-less routes reserve nothing. |
+| `LandingPage.tsx` | stopped rendering its own `SiteHeader`; the hero pulls itself back under the external header with `mt-[calc(var(--header-h)*-1)]` and pads its content down by `pt-[var(--header-h)]`. |
+| `.claude/launch.json` | `frontend-verify` now passes `--port 5199 --strictPort` so verification never lands on the ports the user's own servers use. |
+
+The footer stays inside the animated area, as specified — it should leave with
+the page.
+
+### Decisions where the brief offered a choice, or where I deviated
+
+- **`min-h-0` is on the `fullHeight` `PageShell` root, not on the route
+  container.** The brief put it on the container. With it there, a *non*-
+  `fullHeight` page (flex-basis 0, `min-height: 0`, auto-height parent) can
+  collapse below its own content and strand the footer part-way up the screen.
+  The pinned pages are the only ones that need to shrink and clip, so that is
+  where the constraint lives. Same result, still no arithmetic: shell
+  `min-h-screen flex flex-col` → container `flex flex-1 flex-col` → pinned page
+  `min-h-0 overflow-hidden` → its `main` `min-h-0`.
+- **A measured `--header-h` exists**, against the brief's "do not introduce a
+  `--header-h` magic number". The `fullHeight` sizing fix uses pure flex and
+  needs no number at all. The variable exists for the one thing flex cannot do:
+  let the landing hero sit *behind* a header that is no longer its descendant.
+  It is written by a `ResizeObserver` on the header's nav row, so it is measured
+  rather than written down — it survives the `sm` breakpoint step and any future
+  shrink-on-scroll, and it is the correct source for Task 2.2's
+  `scroll-padding-top`. The observed element is the nav row, not `<header>`,
+  because the mobile sheet is a sibling inside `<header>` and would make the
+  variable jump every time the menu opened.
+- **The header is now genuinely sticky.** The brief describes it as sticky; it
+  was static and scrolled away. Making it sticky matches that premise, keeps the
+  nav reachable on the long policy pages (Task 3.4: "do not make 'no nav' the
+  resting state of a page"), and is only safe now that the header sits outside
+  any `filter`-animating ancestor. Consequence: the nav row gained
+  `pb-4 sm:pb-5`, `--header-h` measures 98px, and page content starts ~16px
+  lower than before.
+- **`/login` and `/signup` are excluded** via `BARE_ROUTES` in `App.tsx`.
+  `AuthPage` never had a site header — it puts a card over the hero clip with
+  just the logo and the theme toggle. Hoisting a header onto it would add four
+  links inviting the user away from the form they are mid-way through. The nav
+  indicator is unaffected: auth shows no indicator either way.
+
+### Structural facts the brief did not anticipate
+
+- `LandingPage` does not use `PageShell` — it nested `SiteHeader` inside the
+  hero stack over `HeroVideo`, which is why it needed its own fix.
+- `AuthPage` uses neither `PageShell` nor `SiteHeader`.
+- `ProfilePage` returns three separate `PageShell`s (loading / error / loaded),
+  which is the strongest argument for the route container's `min-height` in 1.1.
+
+### Verification — hoist alone, port 5199
+
+`--header-h: 98px`; `<header>` computed `position: sticky`; nav row rect
+`top: 0, height: 97.6`.
+
+- **Four `fullHeight` pages, document overflow (`scrollHeight - clientHeight`):**
+  `/dictionary` **0**, `/text-to-sign` **0**, `/translation` **0**,
+  `/lesson-play` **0**. `/dictionary` measured directly:
+  `body.scrollHeight 778 === innerHeight 778`, `main` 97.6 → 777.6. No document
+  scrollbar, and no header-height constant anywhere in the sizing chain.
+- **Contained pages still scroll normally** (overflow in px): `/dashboard` 2298,
+  `/team` 1025, `/privacy-policy` 2024, `/community` 530, `/admin-dashboard` 900,
+  `/lessons` 783, `/profile/1` 244, `/contact` 747, `/cookie-policy` 1664,
+  `/terms-of-service` 2188, `/accessibility` 2120. Every one renders its `h1` at
+  `main` top 98.
+- **Landing hero still sits below the header, clip still runs behind it:**
+  `<video>` top `−0.4` (up to the viewport edge, under the pill), `#main` top
+  `97.6` (copy below it). Document scroll range 3748px.
+- **Header-less routes reserve nothing:** `/login` and `/signup` render 0
+  `<header>` elements, 0 `nav[aria-label="Main"]`, and `--header-h` returns to
+  `0px`.
+- **Console:** no React, router or layout errors. The only errors are CORS
+  preflight failures from the Django API on `:8000`, which allows origin `:5173`
+  and not the `:5199` verify port — an artifact of verifying off the user's
+  ports, not of this change.
+- **Build:** `npm run build` clean — 2398 modules, CSS 67.57 kB, JS 629.27 kB,
+  7.76s.
+- **Lint:** still not runnable; `eslint` is not installed (pre-existing, see
+  Phase G).
+
+### Deliberately not done here
+
+No motion of any kind, per "verify the hoist on its own, before adding any
+motion". `ScrollToTop` was relocated but not yet rewritten — its
+`behavior: 'instant'` change belongs to Task 2 and lands with that commit.

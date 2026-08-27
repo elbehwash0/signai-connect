@@ -79,6 +79,7 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
     const { isLoggedIn, isAdmin, name, userId, avatarUrl, logout } = useAuth();
     const [sheetOpen, setSheetOpen] = useState(false);
     const sheetRef = useRef<HTMLDivElement>(null);
+    const rowRef = useRef<HTMLElement>(null);
     const location = useLocation();
     const m = useMotion();
 
@@ -88,6 +89,33 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
 
     useFocusTrap(sheetRef, sheetOpen);
     useDismiss(sheetRef, sheetOpen, () => setSheetOpen(false));
+
+    /* Publish the header's own height as `--header-h`, measured rather than
+       written down. Two things read it: `scroll-padding-top` in index.css, so a
+       hash jump does not land with its heading under the pill, and the landing
+       hero, which pulls itself up under the header so the clip runs behind it.
+
+       Measured because the height is not a constant — it steps up at the `sm`
+       breakpoint, and would step again if the header ever shrank on scroll. The
+       observed element is the nav row, not `<header>`: the mobile sheet is a
+       sibling inside `<header>`, and including it would make the variable jump
+       every time the menu opened. */
+    useEffect(() => {
+        const el = rowRef.current;
+        if (!el) return;
+        const root = document.documentElement;
+        const write = () =>
+            root.style.setProperty('--header-h', `${Math.round(el.getBoundingClientRect().height)}px`);
+        write();
+        const ro = new ResizeObserver(write);
+        ro.observe(el);
+        return () => {
+            ro.disconnect();
+            // Back to the 0px declared in index.css, so the routes that render no
+            // header (sign-in, sign-up) do not reserve space for one.
+            root.style.removeProperty('--header-h');
+        };
+    }, []);
 
     // A menu left open across a navigation covers the page the user just asked for.
     useEffect(() => setSheetOpen(false), [location.pathname]);
@@ -121,7 +149,11 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
         : 'bg-surface border border-line shadow-sm';
 
     return (
-        <header className="relative z-40">
+        /* Sticky, not static. The header is rendered once by App.tsx above the
+           animated route container and never unmounts, so it is the one piece of
+           chrome that can stay put while a page leaves — and a nav that scrolls
+           away is a nav that is absent for most of a long page. */
+        <header className="sticky top-0 z-40">
             {/* First stop for a keyboard user, so they are not forced through the
                 whole nav on every page before reaching the content. */}
             <a
@@ -132,8 +164,9 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
             </a>
 
             <nav
+                ref={rowRef}
                 aria-label="Main"
-                className="flex items-center justify-center pt-4 sm:pt-6 px-4 sm:px-8 gap-2 sm:gap-3"
+                className="flex items-center justify-center pt-4 sm:pt-6 pb-4 sm:pb-5 px-4 sm:px-8 gap-2 sm:gap-3"
             >
                 {/* Signed in, the mark is the way back to the hub rather than to the
                     marketing page, which is where a signed-in user least wants to go. */}

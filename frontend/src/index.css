@@ -59,6 +59,16 @@
        as the panel touching the page, and a wide soft one that lifts it. */
     --shadow-panel: 0 2px 4px rgb(30 64 175 / 0.05), 0 24px 60px -20px rgb(30 64 175 / 0.18);
 
+    /* The height of the sticky header, republished by SiteHeader from a
+       ResizeObserver on its nav row. Declared here so the two consumers — the
+       landing hero's pull-up and `scroll-padding-top` below — resolve to
+       something sane on the routes that render no header at all (sign-in,
+       sign-up), and on the first paint before the observer has run.
+
+       Never hard-code this number: the row is taller at the `sm` breakpoint and
+       would change again if the header ever shrank on scroll. */
+    --header-h: 0px;
+
     color-scheme: light;
   }
 

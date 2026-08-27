@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import HeroVideo from '../components/ui/HeroVideo';
-import SiteHeader from '../components/ui/SiteHeader';
 import SiteFooter from '../components/ui/SiteFooter';
 import Card from '../components/ui/Card';
 import Badge, { BadgeLink } from '../components/ui/Badge';
@@ -71,10 +70,18 @@ export default function LandingPage() {
     const signs = wordCount ? wordCount.toLocaleString('en-US') : null;
 
     return (
-        <div className="relative min-h-screen bg-page text-ink">
+        <div className="relative flex-1 bg-page text-ink">
             {/* ── Hero ──
                 The clip fills the viewport behind everything, navbar included: no
                 frame, no border, no radius, and nothing drawn on top of it.
+
+                The header is no longer a child of this stack — App.tsx renders it
+                once for the whole app, above the route container — so the hero
+                pulls itself up by the header's own measured height to get back
+                underneath it, and pads its content down by the same amount so the
+                copy still starts below the pills. Measured, not written down:
+                `--header-h` comes from a ResizeObserver in SiteHeader, so this
+                survives the `sm` breakpoint step and any future shrink-on-scroll.
 
                 Nothing on top of the hand is the point. The faded hand was a
                 bottom-up scrim of the page colour, added to keep this copy
@@ -88,12 +95,10 @@ export default function LandingPage() {
 
                 No `overflow-hidden` here — it would clip the header's dropdown and
                 mobile sheet. HeroVideo clips itself. */}
-            <div className="relative min-h-[100svh]">
+            <div className="relative min-h-[100svh] mt-[calc(var(--header-h)*-1)]">
                 <HeroVideo scrim />
 
-                <div className="relative z-10 flex flex-col min-h-[100svh]">
-                    <SiteHeader />
-
+                <div className="relative z-10 flex flex-col min-h-[100svh] pt-[var(--header-h)]">
                     <motion.section
                         id="main"
                         variants={m.stagger}
