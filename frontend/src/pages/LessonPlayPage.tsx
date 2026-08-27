@@ -97,7 +97,7 @@ function StageArrow({
             disabled={disabled}
             aria-label={label}
             title={label}
-            className={`group absolute top-1/2 z-20 -translate-y-1/2 inline-flex size-14 items-center justify-center rounded-full shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md transition-all duration-200 enabled:cursor-pointer enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+            className={`group absolute top-1/2 z-20 -translate-y-1/2 inline-flex size-14 items-center justify-center rounded-full shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md transition-[transform,background-color,border-color,box-shadow,color,opacity] duration-200 motion-reduce:transform-none enabled:cursor-pointer enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                 finish
                     ? 'border border-accent bg-accent text-on-accent enabled:hover:bg-accent-hover'
                     : 'border border-white/15 bg-white/10 text-white/80 enabled:hover:border-white/30 enabled:hover:bg-white/20 enabled:hover:text-white'

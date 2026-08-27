@@ -401,7 +401,7 @@ export default function TextToSignPage() {
                     onClick={() => setHistoryOpen(true)}
                     aria-haspopup="dialog"
                     aria-expanded={historyOpen}
-                    className="inline-flex items-center gap-2 shrink-0 rounded-full bg-surface border border-line px-4 min-h-11 text-body-sm font-medium text-ink-2 hover:text-ink hover:border-line-strong hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer"
+                    className="inline-flex items-center gap-2 shrink-0 rounded-full bg-surface border border-line px-4 min-h-11 text-body-sm font-medium text-ink-2 hover:text-ink hover:border-line-strong hover:-translate-y-0.5 active:translate-y-0 transition-[transform,border-color,color,box-shadow] duration-200 ease-soft motion-reduce:transform-none cursor-pointer"
                 >
                     <HistoryIcon size={16} aria-hidden="true" />
                     <span className="hidden sm:inline">Your sentences</span>
@@ -748,7 +748,7 @@ function HistoryList({
                                     onClick={(e) => onDelete(e, c.id)}
                                     aria-label={`Delete "${c.text}"`}
                                     title="Delete"
-                                    className="shrink-0 inline-flex items-center justify-center w-11 h-11 rounded-lg text-ink-3 opacity-60 hover:opacity-100 hover:text-danger hover:bg-danger/10 focus-visible:opacity-100 transition-all duration-200 cursor-pointer"
+                                    className="shrink-0 inline-flex items-center justify-center w-11 h-11 rounded-lg text-ink-3 opacity-60 hover:opacity-100 hover:text-danger hover:bg-danger/10 focus-visible:opacity-100 transition-[background-color,color,opacity] duration-200 ease-soft motion-reduce:transition-none cursor-pointer"
                                 >
                                     <Delete size={15} aria-hidden="true" />
                                 </button>

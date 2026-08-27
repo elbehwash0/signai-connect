@@ -213,12 +213,28 @@ variants: less travel, opacity feedback retained.
 | `Button.tsx` + `CommunityPage.tsx` | async state feedback | ✅ done | the verified multi-state button reports idle/loading/success/error from the real post request, with tokenized state transitions and reduced-motion feedback |
 | `Drawer.tsx` | RTL + reduced-motion pass | ✅ done | drawer travel and anchoring resolve from the animating panel's computed direction; reduced motion keeps an opacity fade |
 
-## Phases E–G — pending
+## Phase E — Global feedback pieces
 
-- **Remaining Phase D pages** continue per page (scroll reveals via
-  `useReveal`/`listStagger`/`directional` — this is where the "floor is not the
-  goal" work actually lands).
-- **E** global ToastStack + built-from-token pieces (MultiStateButton for async
-  actions where honesty-of-state matters).
-- **F** RTL mirroring (Drawer `x:'100%'` + any horizontal reveals) + a11y pass.
-- **G** verification.
+- **✅ ToastStack** is mounted at the app root with live-region semantics,
+  dismissible 44px controls, layout-projected queue reflow, and reduced-motion
+  opacity feedback.
+- **✅ MultiStateButton** reports caller-owned `idle`/`loading`/`success`/`error`
+  states and is used by the real community-post request; no success state is
+  synthesized before the API resolves.
+
+## Phase F — RTL and accessibility pass
+
+- **✅ Drawer mirroring** resolves the computed direction on the animating panel,
+  mirrors travel and edge anchoring, and retains reduced-motion opacity feedback.
+- **✅ Motion audit** removed remaining `transition-all` interaction surfaces,
+  replaced live width fills with transform fills, and gated active spinners and
+  pulses with reduced-motion fallbacks.
+
+## Phase G — Verification
+
+- **✅ Production build:** `npm run build` passes after every motion unit.
+- **⚠️ Lint:** the package has no installed `eslint` binary or lint dependency,
+  so `npm run lint` cannot run until the existing toolchain is supplied.
+- **✅ Ledger:** changes are committed per page/component above; pre-existing
+  redesign changes in the dirty tree were preserved and disclosed in commit
+  messages.

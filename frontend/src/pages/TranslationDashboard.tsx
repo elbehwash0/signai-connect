@@ -459,7 +459,7 @@ export default function TranslationDashboard() {
                             onClick={() => setHistoryOpen(true)}
                             aria-haspopup="dialog"
                             aria-expanded={historyOpen}
-                            className="inline-flex items-center gap-2 shrink-0 rounded-full bg-surface border border-line px-4 min-h-11 text-body-sm font-medium text-ink-2 hover:text-ink hover:border-line-strong hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer"
+                            className="inline-flex items-center gap-2 shrink-0 rounded-full bg-surface border border-line px-4 min-h-11 text-body-sm font-medium text-ink-2 hover:text-ink hover:border-line-strong hover:-translate-y-0.5 active:translate-y-0 transition-[transform,border-color,color,box-shadow] duration-200 ease-soft motion-reduce:transform-none cursor-pointer"
                         >
                             <HistoryIcon size={16} aria-hidden="true" />
                             <span className="hidden sm:inline">This session</span>

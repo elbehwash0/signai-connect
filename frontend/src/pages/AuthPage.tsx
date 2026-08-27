@@ -201,7 +201,7 @@ export default function AuthPage() {
                     to="/"
                     className="group inline-flex items-center gap-2.5 text-ink hover:text-accent transition-colors duration-200"
                 >
-                    <span className="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-surface border border-line shadow-sm group-hover:-translate-y-0.5 transition-transform duration-200">
+                    <span className="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-surface border border-line shadow-sm group-hover:-translate-y-0.5 transition-transform duration-200 motion-reduce:transform-none">
                         <Logo size={18} />
                     </span>
                     <span className="text-nav-lg font-semibold tracking-tight">SignAI</span>
@@ -387,7 +387,7 @@ function GoogleButton({
             type="button"
             onClick={onClick}
             disabled={loading}
-            className="flex items-center justify-center gap-3 w-full min-h-11 py-2.5 rounded-full bg-card border border-line text-body-sm font-medium text-ink hover:bg-surface hover:border-line-strong transition-all duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="flex items-center justify-center gap-3 w-full min-h-11 py-2.5 rounded-full bg-card border border-line text-body-sm font-medium text-ink hover:bg-surface hover:border-line-strong transition-[background-color,border-color,box-shadow,opacity] duration-200 ease-soft motion-reduce:transition-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
             {loading ? (
                 <>
