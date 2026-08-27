@@ -203,6 +203,7 @@ variants: less travel, opacity feedback retained.
 | `CommunityPage.tsx` | feed reveal | ✅ done | the live feed enters on scroll while heading and composer remain immediately usable; loading and post state remain server-driven |
 | `ProfilePage.tsx` | posts reveal | ✅ done | profile identity remains immediate while the post feed enters on scroll; follow/edit/comment state remains unchanged |
 | `AdminDashboard.tsx` | dashboard reveal | ✅ done | live stats and moderation content reveal at their viewport boundary; tab navigation and server values remain immediate/state-driven |
+| `UserDashboard.tsx` | measured band reveals | ✅ done | dashboard bands reveal once in reading order using shared UI/stagger tokens; local page curves and fake timing were removed |
 
 ## Phases E–G — pending
 
