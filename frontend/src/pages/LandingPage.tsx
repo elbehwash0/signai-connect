@@ -8,7 +8,7 @@ import Card from '../components/ui/Card';
 import Badge, { BadgeLink } from '../components/ui/Badge';
 import { ButtonLink } from '../components/ui/Button';
 import { useAuth } from '../lib/auth';
-import { useMotion } from '../lib/motion';
+import { useMotion, useReveal } from '../lib/motion';
 import { fetchAvailableWords } from '../lib/signApi';
 import {
     Forum,
@@ -39,6 +39,7 @@ import {
  */
 export default function LandingPage() {
     const m = useMotion();
+    const ctaReveal = useReveal<HTMLElement>({ amount: 0.1 });
     const { isLoggedIn } = useAuth();
     const [wordCount, setWordCount] = useState<number | null>(null);
 
@@ -70,21 +71,37 @@ export default function LandingPage() {
     const signs = wordCount ? wordCount.toLocaleString('en-US') : null;
 
     return (
-        <div className="relative min-h-screen overflow-hidden bg-page text-ink">
-            {/* ── Hero ── */}
-            <div className="relative min-h-screen">
-                <HeroVideo scrim="soft" />
+        <div className="relative min-h-screen bg-page text-ink">
+            {/* ── Hero ──
+                The clip fills the viewport behind everything, navbar included: no
+                frame, no border, no radius, and nothing drawn on top of it.
 
-                <div className="relative z-10 flex flex-col min-h-screen">
-                    <SiteHeader transparent />
+                Nothing on top of the hand is the point. The faded hand was a
+                bottom-up scrim of the page colour, added to keep this copy
+                legible — but the hand is in the bottom half of the frame, so it
+                dimmed the subject. A left-to-right version fails the same way:
+                the hand starts 39% into the frame, so any wash wide enough to
+                cover this column still lands on it. What the dark theme gets
+                instead is a corner gradient too small to reach the hand, and the
+                light theme gets none at all — there the clip's ground already is
+                the page colour.
 
-                    <div className="flex-1 flex items-end pb-10 sm:pb-16 lg:pb-20 px-6 sm:px-12 md:px-20 lg:px-28">
-                        <motion.div
-                            variants={m.stagger}
-                            initial="hidden"
-                            animate="show"
-                            className="max-w-xs"
-                        >
+                No `overflow-hidden` here — it would clip the header's dropdown and
+                mobile sheet. HeroVideo clips itself. */}
+            <div className="relative min-h-[100svh]">
+                <HeroVideo scrim />
+
+                <div className="relative z-10 flex flex-col min-h-[100svh]">
+                    <SiteHeader />
+
+                    <motion.section
+                        id="main"
+                        variants={m.stagger}
+                        initial="hidden"
+                        animate="show"
+                        className="flex-1 flex items-end pb-10 sm:pb-16 lg:pb-20 px-6 sm:px-12 md:px-20 lg:px-28"
+                    >
+                        <div className="max-w-xs">
                             <motion.div variants={m.fadeUp} className="mb-3">
                                 <BadgeLink to={isLoggedIn ? '/dictionary' : '/signup'}>
                                     {signs ? `${signs} signs in the dictionary` : 'Arabic and English sign language'}
@@ -93,27 +110,28 @@ export default function LandingPage() {
 
                             <motion.h1
                                 variants={m.fadeUp}
-                                className="text-hero sm:text-hero-lg font-medium text-ink mb-3"
+                                className="text-hero sm:text-hero-lg font-medium tracking-tight text-ink mb-3"
                             >
-                                Turn Arabic or English into sign language, instantly.
+                                Type Arabic or English. Watch it signed.
                             </motion.h1>
 
-                            <motion.p variants={m.fadeUp} className="text-body-sm text-ink-2 mb-3">
-                                Type a sentence and watch it signed. Or point your camera at a sign and
-                                read it back as text.
+                            <motion.p variants={m.fadeUp} className="text-body-sm text-ink-3 mb-4">
+                                Every word becomes a recorded sign, played back as one animation.
                             </motion.p>
 
                             <motion.div variants={m.fadeUp}>
-                                <ButtonLink
-                                    to={isLoggedIn ? '/text-to-sign' : '/login'}
-                                    variant="outline"
-                                    withArrow
-                                >
-                                    {isLoggedIn ? 'Try the translator' : 'Sign in to translate'}
-                                </ButtonLink>
+                                {isLoggedIn ? (
+                                    <ButtonLink to="/text-to-sign" variant="outline" withArrow>
+                                        Open the translator
+                                    </ButtonLink>
+                                ) : (
+                                    <ButtonLink to="/login" variant="outline" withArrow>
+                                        Sign in to translate
+                                    </ButtonLink>
+                                )}
                             </motion.div>
-                        </motion.div>
-                    </div>
+                        </div>
+                    </motion.section>
                 </div>
             </div>
 
@@ -251,7 +269,11 @@ export default function LandingPage() {
             </Section>
 
             {/* ── CTA ── */}
-            <section className="px-6 sm:px-12 lg:px-20 pb-6">
+            <motion.section
+                {...ctaReveal}
+                variants={m.fadeUp}
+                className="px-6 sm:px-12 lg:px-20 pb-6"
+            >
                 <div className="mx-auto max-w-container-max rounded-3xl bg-surface border border-line px-6 sm:px-12 py-14 text-center">
                     <h2 className="text-hero sm:text-hero-lg font-semibold text-ink">
                         {isLoggedIn ? 'Translate your next sentence' : 'Translate your first sentence'}
@@ -275,7 +297,7 @@ export default function LandingPage() {
                         )}
                     </div>
                 </div>
-            </section>
+            </motion.section>
 
             <SiteFooter />
         </div>
@@ -332,7 +354,7 @@ function TextLink({ to, label }: { to: string; label: string }) {
             {label}
             <span
                 aria-hidden="true"
-                className="inline-block transition-transform duration-200 group-hover:translate-x-0.5"
+                className="inline-block transition-transform duration-200 motion-reduce:transform-none group-hover:translate-x-0.5"
             >
                 →
             </span>

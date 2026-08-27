@@ -204,6 +204,8 @@ variants: less travel, opacity feedback retained.
 | `ProfilePage.tsx` | posts reveal | ✅ done | profile identity remains immediate while the post feed enters on scroll; follow/edit/comment state remains unchanged |
 | `AdminDashboard.tsx` | dashboard reveal | ✅ done | live stats and moderation content reveal at their viewport boundary; tab navigation and server values remain immediate/state-driven |
 | `UserDashboard.tsx` | measured band reveals | ✅ done | dashboard bands reveal once in reading order using shared UI/stagger tokens; local page curves and fake timing were removed |
+| `LandingPage.tsx` | section + CTA reveals | ✅ done | existing section reveals now include the final CTA surface; all reveal variants remain reduced-motion aware |
+| `AuthPage.tsx` | honest loading feedback | ✅ done | the real submit spinner now has a reduced-motion form while the form remains mount-immediate for keyboard users |
 
 ## Phases E–G — pending
 

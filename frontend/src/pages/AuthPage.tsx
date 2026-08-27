@@ -179,181 +179,190 @@ export default function AuthPage() {
     };
 
     return (
-        <div className="min-h-screen bg-page text-ink">
-            <div className="grid lg:grid-cols-2 min-h-screen">
-                {/* ── Form column ── */}
-                <div className="flex flex-col px-6 sm:px-12 lg:px-16 py-5 sm:py-6">
-                    <div className="flex items-center justify-between">
-                        <Link
-                            to="/"
-                            className="group inline-flex items-center gap-2.5 text-ink hover:text-accent transition-colors duration-200"
-                        >
-                            <span className="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-surface border border-line">
-                                <Logo size={18} />
-                            </span>
-                            <span className="text-nav-lg font-semibold tracking-tight">SignAI</span>
-                        </Link>
-                        <ThemeToggle />
-                    </div>
+        /* Same full-bleed clip as the landing page, so arriving here does not feel
+           like a different site. It replaces two earlier attempts that both failed
+           for the same reason — a hard vertical seam down the middle in one, a
+           framed panel next to a framed form in the other. A single backdrop with
+           the form floating on it has no seam to match and no frame to line up,
+           and nothing is drawn over the clip, so the hand never fades out.
 
-                    <main id="main" className="flex-1 flex items-center py-10 sm:py-14">
-                        <motion.div
-                            variants={m.stagger}
-                            initial="hidden"
-                            animate="show"
-                            className="w-full max-w-md"
+           The form is pinned to the left edge rather than centred in a max-width
+           container: the hand sits at a fixed *fraction* of the frame, so its left
+           edge moves right as the viewport widens, while a centred container moves
+           right faster and eventually walks the card into it. Left-aligned copy is
+           also what the design does, for the same reason. */
+        <div className="relative min-h-screen bg-page text-ink flex flex-col overflow-hidden">
+            {/* Decorative, and only above xl. Narrower than that the clip is a band
+                at the top (see the `band:` screen) and the form would sit on it. */}
+            <HeroVideo className="hidden xl:block" />
+
+            <div className="relative z-10 flex items-center justify-between px-4 sm:px-8 pt-4 sm:pt-6">
+                <Link
+                    to="/"
+                    className="group inline-flex items-center gap-2.5 text-ink hover:text-accent transition-colors duration-200"
+                >
+                    <span className="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-surface border border-line shadow-sm group-hover:-translate-y-0.5 transition-transform duration-200">
+                        <Logo size={18} />
+                    </span>
+                    <span className="text-nav-lg font-semibold tracking-tight">SignAI</span>
+                </Link>
+                <ThemeToggle />
+            </div>
+
+            {/* Padding stops at md rather than following the hero's lg:px-28: the
+                card is wider than the hero's copy column, and at 1280 the hand's
+                left edge is at x 484. */}
+            <div className="relative z-10 flex-1 flex items-center px-6 sm:px-12 md:px-20 py-6 sm:py-10">
+                <main
+                    id="main"
+                    className="w-full flex flex-col items-center xl:items-start gap-5"
+                >
+                    <motion.div
+                        variants={m.stagger}
+                        initial="hidden"
+                        animate="show"
+                        className="w-full max-w-md xl:max-w-sm rounded-3xl border border-line/60 bg-card shadow-panel p-6 sm:p-8"
+                    >
+                        <motion.h1
+                            variants={m.fadeUp}
+                            className="text-hero sm:text-hero-lg font-semibold tracking-tight text-ink"
                         >
-                            <motion.h1
-                                variants={m.fadeUp}
-                                className="text-hero sm:text-hero-lg font-semibold text-ink"
+                            {isSignup ? 'Create your account' : 'Welcome back'}
+                        </motion.h1>
+                        <motion.p variants={m.fadeUp} className="mt-2 mb-7 text-body-sm text-ink-2">
+                            {isSignup
+                                ? 'An account keeps your translation history and lesson progress between visits.'
+                                : 'Sign in to reach the translator, the dictionary and your lessons.'}
+                        </motion.p>
+
+                        {/* A form-level failure belongs at the top of the form, next
+                            to the button that produced it — and announced, since
+                            nothing else about the page changes. */}
+                        {error && (
+                            <div
+                                role="alert"
+                                className="flex items-start gap-2.5 mb-5 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-body-sm text-danger"
                             >
-                                {isSignup ? 'Create your account' : 'Welcome back'}
-                            </motion.h1>
-                            <motion.p variants={m.fadeUp} className="mt-2 mb-7 text-body-sm text-ink-2">
-                                {isSignup
-                                    ? 'An account keeps your translation history and lesson progress between visits.'
-                                    : 'Sign in to reach the translator, the dictionary and your lessons.'}
-                            </motion.p>
+                                <ErrorIcon size={17} aria-hidden="true" className="mt-0.5 shrink-0" />
+                                <span>{error}</span>
+                            </div>
+                        )}
 
-                            {/* A form-level failure belongs at the top of the form, next
-                                to the button that produced it — and announced, since
-                                nothing else about the page changes. */}
-                            {error && (
-                                <div
-                                    role="alert"
-                                    className="flex items-start gap-2.5 mb-5 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-body-sm text-danger"
-                                >
-                                    <ErrorIcon size={17} aria-hidden="true" className="mt-0.5 shrink-0" />
-                                    <span>{error}</span>
+                        <motion.div variants={m.fadeUp}>
+                            <GoogleButton
+                                loading={googleLoading}
+                                onClick={triggerGoogleLogin}
+                                label={isSignup ? 'Sign up with Google' : 'Log in with Google'}
+                            />
+                        </motion.div>
+
+                        <motion.div variants={m.fadeUp} className="flex items-center gap-4 my-6">
+                            <span className="h-px flex-1 bg-line" />
+                            <span className="text-micro font-semibold uppercase tracking-wider text-ink-3">
+                                or with email
+                            </span>
+                            <span className="h-px flex-1 bg-line" />
+                        </motion.div>
+
+                        <motion.form variants={m.fadeUp} onSubmit={handleSubmit} className="space-y-4">
+                            {isSignup && (
+                                <div className="flex flex-col sm:flex-row gap-4">
+                                    <Field
+                                        label="First name"
+                                        className="flex-1"
+                                        autoComplete="given-name"
+                                        placeholder="Jane"
+                                        required
+                                        value={firstName}
+                                        onChange={(e) => setFirstName(e.target.value)}
+                                    />
+                                    <Field
+                                        label="Last name"
+                                        className="flex-1"
+                                        autoComplete="family-name"
+                                        placeholder="Doe"
+                                        required
+                                        value={lastName}
+                                        onChange={(e) => setLastName(e.target.value)}
+                                    />
                                 </div>
                             )}
 
-                            <motion.div variants={m.fadeUp}>
-                                <GoogleButton
-                                    loading={googleLoading}
-                                    onClick={triggerGoogleLogin}
-                                    label={isSignup ? 'Sign up with Google' : 'Log in with Google'}
-                                />
-                            </motion.div>
+                            <Field
+                                label="Email address"
+                                type="email"
+                                autoComplete="email"
+                                placeholder="name@example.com"
+                                required
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                            />
 
-                            <motion.div variants={m.fadeUp} className="flex items-center gap-4 my-6">
-                                <span className="h-px flex-1 bg-line" />
-                                <span className="text-micro font-semibold uppercase tracking-wider text-ink-3">
-                                    or with email
-                                </span>
-                                <span className="h-px flex-1 bg-line" />
-                            </motion.div>
+                            <Field
+                                label="Password"
+                                type="password"
+                                autoComplete={isSignup ? 'new-password' : 'current-password'}
+                                placeholder={isSignup ? 'Create a password' : 'Enter your password'}
+                                required
+                                minLength={isSignup ? 8 : undefined}
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                /* The exact rules the server enforces, stated before
+                                   submitting rather than as a rejection afterwards. */
+                                hint={
+                                    isSignup
+                                        ? 'At least 8 characters, with an uppercase letter, a lowercase letter, a digit and a symbol.'
+                                        : undefined
+                                }
+                            />
 
-                            <motion.form variants={m.fadeUp} onSubmit={handleSubmit} className="space-y-4">
-                                {isSignup && (
-                                    <div className="flex flex-col sm:flex-row gap-4">
-                                        <Field
-                                            label="First name"
-                                            className="flex-1"
-                                            autoComplete="given-name"
-                                            placeholder="Jane"
-                                            required
-                                            value={firstName}
-                                            onChange={(e) => setFirstName(e.target.value)}
-                                        />
-                                        <Field
-                                            label="Last name"
-                                            className="flex-1"
-                                            autoComplete="family-name"
-                                            placeholder="Doe"
-                                            required
-                                            value={lastName}
-                                            onChange={(e) => setLastName(e.target.value)}
-                                        />
-                                    </div>
+                            <Button
+                                type="submit"
+                                disabled={loading}
+                                withArrow={!loading}
+                                className="w-full mt-2"
+                            >
+                                {loading && (
+                                    <ProgressActivity size={17} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
                                 )}
+                                {loading
+                                    ? isSignup ? 'Creating account…' : 'Signing in…'
+                                    : isSignup ? 'Create account' : 'Sign in'}
+                            </Button>
+                        </motion.form>
 
-                                <Field
-                                    label="Email address"
-                                    type="email"
-                                    autoComplete="email"
-                                    placeholder="name@example.com"
-                                    required
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                />
+                        <motion.p variants={m.fadeUp} className="mt-7 text-body-sm text-ink-2">
+                            {isSignup ? 'Already have an account? ' : "Don't have an account? "}
+                            <button
+                                type="button"
+                                onClick={() => switchTo(isSignup ? 'login' : 'signup')}
+                                className="font-semibold text-accent hover:text-accent-hover transition-colors duration-200 cursor-pointer"
+                            >
+                                {isSignup ? 'Sign in' : 'Create one'}
+                            </button>
+                        </motion.p>
+                    </motion.div>
 
-                                <Field
-                                    label="Password"
-                                    type="password"
-                                    autoComplete={isSignup ? 'new-password' : 'current-password'}
-                                    placeholder={isSignup ? 'Create a password' : 'Enter your password'}
-                                    required
-                                    minLength={isSignup ? 8 : undefined}
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    /* The exact rules the server enforces, stated before
-                                       submitting rather than as a rejection afterwards. */
-                                    hint={
-                                        isSignup
-                                            ? 'At least 8 characters, with an uppercase letter, a lowercase letter, a digit and a symbol.'
-                                            : undefined
-                                    }
-                                />
-
-                                <Button
-                                    type="submit"
-                                    disabled={loading}
-                                    withArrow={!loading}
-                                    className="w-full mt-2"
-                                >
-                                    {loading && (
-                                        <ProgressActivity size={17} aria-hidden="true" className="animate-spin" />
-                                    )}
-                                    {loading
-                                        ? isSignup ? 'Creating account…' : 'Signing in…'
-                                        : isSignup ? 'Create account' : 'Sign in'}
-                                </Button>
-                            </motion.form>
-
-                            <motion.p variants={m.fadeUp} className="mt-7 text-body-sm text-ink-2">
-                                {isSignup ? 'Already have an account? ' : "Don't have an account? "}
-                                <button
-                                    type="button"
-                                    onClick={() => switchTo(isSignup ? 'login' : 'signup')}
-                                    className="font-semibold text-accent hover:text-accent-hover transition-colors duration-200 cursor-pointer"
-                                >
-                                    {isSignup ? 'Sign in' : 'Create one'}
-                                </button>
-                            </motion.p>
-                        </motion.div>
-                    </main>
-
-                    <p className="text-micro text-ink-3">
-                        By continuing you agree to our{' '}
-                        <Link to="/terms-of-service" className="text-accent hover:text-accent-hover transition-colors duration-200">
-                            terms
-                        </Link>{' '}
-                        and{' '}
-                        <Link to="/privacy-policy" className="text-accent hover:text-accent-hover transition-colors duration-200">
-                            privacy policy
-                        </Link>
-                        .
+                    {/* Under the card rather than over the clip, so its contrast is
+                        a known quantity instead of whatever frame is playing. */}
+                    <p className="hidden xl:block w-full max-w-sm text-body-sm text-ink-3">
+                        Type a sentence and watch a skeleton sign it, word by word — or sign to the
+                        camera and read the words back.
                     </p>
-                </div>
-
-                {/* ── Visual column. Decorative, so it is dropped entirely below lg
-                       rather than shrunk into a strip above the form. ── */}
-                <div className="relative hidden lg:block">
-                    <HeroVideo scrim="soft" />
-                    <div className="relative z-10 h-full flex items-end p-12 xl:p-16">
-                        <div className="max-w-sm">
-                            <p className="text-hero font-medium text-ink">
-                                Arabic and English, signed.
-                            </p>
-                            <p className="mt-2 text-body-sm text-ink-2">
-                                Type a sentence and watch a skeleton sign it, word by word — or sign to
-                                the camera and read the words back.
-                            </p>
-                        </div>
-                    </div>
-                </div>
+                </main>
             </div>
+
+            <p className="relative z-10 px-6 sm:px-12 md:px-20 pb-5 text-micro text-ink-3">
+                By continuing you agree to our{' '}
+                <Link to="/terms-of-service" className="text-accent hover:text-accent-hover transition-colors duration-200">
+                    terms
+                </Link>{' '}
+                and{' '}
+                <Link to="/privacy-policy" className="text-accent hover:text-accent-hover transition-colors duration-200">
+                    privacy policy
+                </Link>
+                .
+            </p>
         </div>
     );
 }
