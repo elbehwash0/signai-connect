@@ -1,203 +1,130 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import PageShell from '../components/ui/PageShell';
+import AuroraBackground from '../components/ui/AuroraBackground';
+import Prose, { Callout, ProseList, Section, Term, type ProseSection } from '../components/ui/Prose';
+import { ButtonLink } from '../components/ui/Button';
+import { Handshake } from '../components/ui/icons';
 
-const sections = [
-  { id: 'commitment', label: 'Our Commitment', icon: 'handshake' },
-  { id: 'standards', label: 'Accessibility Standards', icon: 'rule' },
-  { id: 'features', label: 'Key Features', icon: 'featured_play_list' },
-  { id: 'feedback', label: 'Feedback', icon: 'forum' },
+const sections: ProseSection[] = [
+    { id: 'commitment', label: 'Our commitment' },
+    { id: 'standards', label: 'Standards we target' },
+    { id: 'what-works', label: 'What is in place' },
+    { id: 'gaps', label: 'Known gaps' },
+    { id: 'feedback', label: 'Telling us' },
 ];
 
 export default function AccessibilityPage() {
-  const navigate = useNavigate();
-  const [activeSection, setActiveSection] = useState('commitment');
+    return (
+        <PageShell contained background={<AuroraBackground />}>
+            <Prose
+                title="Accessibility"
+                updated="Last updated 26 August 2026"
+                intro="An app about sign language has no excuse for being hard to use. This page states what is actually true of the interface today, and what is not yet."
+                sections={sections}
+            >
+                <Section id="commitment" n={1} title="Our commitment">
+                    <Callout icon={Handshake} title="Written from the code, not from an aspiration" tone="accent">
+                        <p>
+                            Every claim below describes behaviour you can check in the interface right
+                            now. Where something is planned but not built, it is in{' '}
+                            <Term>Known gaps</Term> instead of being listed as a feature.
+                        </p>
+                    </Callout>
+                    <p>
+                        SignAI's audience includes deaf and hard-of-hearing users, learners with
+                        limited Arabic literacy, and people using the app one-handed on a phone. Those
+                        needs shape the interface rather than being layered on afterwards.
+                    </p>
+                </Section>
 
-  useEffect(() => {
-    const observers: IntersectionObserver[] = [];
-    sections.forEach(({ id }) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const obs = new IntersectionObserver(
-        ([entry]) => { if (entry.isIntersecting) setActiveSection(id); },
-        { rootMargin: '-30% 0px -60% 0px', threshold: 0 }
-      );
-      obs.observe(el);
-      observers.push(obs);
-    });
-    return () => observers.forEach(o => o.disconnect());
-  }, []);
+                <Section id="standards" n={2} title="Standards we target">
+                    <p>
+                        The interface is built against WCAG 2.2 Level AA. That is the target, not a
+                        certification — no third-party audit has been carried out, and saying
+                        otherwise would be a claim we cannot back.
+                    </p>
+                    <p>
+                        Colour is defined once as a set of semantic tokens and reused everywhere,
+                        which is why light and dark both hold their contrast instead of one being an
+                        afterthought.
+                    </p>
+                </Section>
 
-  const scrollTo = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-  };
+                <Section id="what-works" n={3} title="What is in place">
+                    <ProseList>
+                        <li>
+                            <Term>Contrast in both themes.</Term> Body text and controls meet the AA
+                            contrast ratio in light and dark alike, because both are generated from
+                            the same token set rather than hand-picked per page.
+                        </li>
+                        <li>
+                            <Term>Reduced motion is honoured.</Term> If your system asks for less
+                            motion, the entry animations collapse to a plain fade and the hero video
+                            does not autoplay. This is wired through every animated component, not
+                            just the front page.
+                        </li>
+                        <li>
+                            <Term>Touch targets.</Term> Buttons and inputs are at least 44px tall,
+                            with icon-only buttons carrying a real accessible name rather than a
+                            tooltip.
+                        </li>
+                        <li>
+                            <Term>Keyboard reachable.</Term> Navigation, forms, the translator and the
+                            dictionary filters all work from the keyboard, and focus rings are visible
+                            rather than removed for neatness.
+                        </li>
+                        <li>
+                            <Term>Form errors are announced.</Term> Validation messages sit next to
+                            the field they belong to and are marked so a screen reader reads them when
+                            they appear.
+                        </li>
+                        <li>
+                            <Term>Status is never colour alone.</Term> Anything shown with a coloured
+                            dot or badge also carries a text label.
+                        </li>
+                    </ProseList>
+                </Section>
 
-  return (
-    <div className="min-h-screen flex flex-col" style={{ backgroundColor: '#11131b', color: '#e1e2ed', fontFamily: 'Lexend, sans-serif' }}>
-      {/* TopNavBar */}
-      <header
-        className="fixed top-0 w-full z-50 border-b border-white/[0.06] shadow-sm"
-        style={{ backgroundColor: 'rgba(2,8,23,0.8)', backdropFilter: 'blur(12px)' }}>
-        <div className="flex justify-between items-center px-6 h-16 w-full mx-auto" style={{ maxWidth: '1280px' }}>
-          <div className="text-xl font-bold tracking-tight text-slate-100 cursor-pointer" onClick={() => navigate('/')}>
-            Arabic SignAI&nbsp;
-          </div>
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => navigate('/contact')}
-              className="flex items-center gap-2 text-slate-100 hover:text-blue-400 transition-colors active:scale-95 duration-200 text-sm font-semibold">
-              Support
-            </button>
-          </div>
-        </div>
-      </header>
+                <Section id="gaps" n={4} title="Known gaps">
+                    <p>
+                        These are real and outstanding. They are listed so that nobody discovers them
+                        the hard way.
+                    </p>
+                    <ProseList>
+                        <li>
+                            <Term>No signed interface.</Term> The app teaches and translates sign
+                            language, but its own navigation and instructions are text. Signed
+                            walkthroughs of the core flows are not built.
+                        </li>
+                        <li>
+                            <Term>The skeleton player has no captions.</Term> Generated animations
+                            show the sign but do not display the gloss alongside it in every view.
+                        </li>
+                        <li>
+                            <Term>Camera recognition needs good conditions.</Term> It expects
+                            reasonable lighting and a clear view of both hands, which is an
+                            accessibility limit as much as a technical one.
+                        </li>
+                        <li>
+                            <Term>No independent audit.</Term> Testing so far is our own, with
+                            keyboard, screen reader and reduced-motion checks — not an external
+                            review.
+                        </li>
+                    </ProseList>
+                </Section>
 
-      <main className="flex-grow pt-24 pb-20 w-full mx-auto px-6 flex flex-col lg:flex-row gap-10" style={{ maxWidth: '1280px' }}>
-        {/* Sidebar */}
-        <aside
-          className="sticky hidden lg:flex flex-col gap-4 p-6 rounded-lg border-r border-white/[0.06] shrink-0"
-          style={{ top: '6rem', height: 'calc(100vh - 6rem)', width: '16rem', backgroundColor: 'rgba(15,23,42,0.5)', backdropFilter: 'blur(12px)' }}>
-          <div>
-            <h2 className="text-sm font-semibold text-slate-100 mb-1">Table of Contents</h2>
-            <p className="text-xs text-[#8888A0] mb-4">Legal Documentation</p>
-          </div>
-          <nav className="flex flex-col gap-2 text-sm">
-            {sections.map(({ id, label, icon }) => {
-              const isActive = activeSection === id;
-              return (
-                <button key={id} onClick={() => scrollTo(id)}
-                  className="flex items-center gap-2 pl-4 py-2 rounded transition-all text-left"
-                  style={{
-                    color: isActive ? '#3b82f6' : '#94a3b8',
-                    fontWeight: isActive ? '600' : '400',
-                    borderLeft: isActive ? '2px solid #3b82f6' : '2px solid transparent',
-                    backgroundColor: isActive ? 'rgba(30,41,59,0.3)' : 'transparent',
-                  }}
-                  onMouseEnter={e => { if (!isActive) { e.currentTarget.style.color = '#e2e8f0'; e.currentTarget.style.backgroundColor = 'rgba(30,41,59,0.5)'; } }}
-                  onMouseLeave={e => { if (!isActive) { e.currentTarget.style.color = '#94a3b8'; e.currentTarget.style.backgroundColor = 'transparent'; } }}>
-                  <span className="material-symbols-outlined text-lg">{icon}</span>
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
-
-        {/* Content */}
-        <div className="flex-1 w-full max-w-4xl">
-          <div className="mb-12">
-            <h1 className="text-4xl font-black text-slate-100 mb-2" style={{ letterSpacing: '-0.02em' }}>Accessibility Statement</h1>
-            <p className="text-lg text-[#8888A0]">Last Updated: April 2026</p>
-          </div>
-
-          <div className="space-y-12">
-            {/* Our Commitment */}
-            <section id="commitment" className="rounded-xl p-6 border border-white/[0.06] shadow-sm relative overflow-hidden" style={{ backgroundColor: '#272a32' }}>
-              <div className="absolute top-0 right-0 w-64 h-64 rounded-full pointer-events-none -mr-20 -mt-20"
-                style={{ background: 'rgba(178,197,255,0.05)', filter: 'blur(40px)' }} />
-              <h2 className="text-2xl font-bold text-slate-100 mb-4 flex items-center gap-3">
-                <span className="material-symbols-outlined" style={{ color: '#b2c5ff' }}>handshake</span>
-                Our Commitment
-              </h2>
-              <p className="text-base text-[#8888A0] mb-4 leading-relaxed">
-                SignAI Velocity is dedicated to ensuring that our educational platform is accessible to everyone, regardless of ability or technology. We believe in providing an inclusive learning environment, specifically tailored for users of Arabic Sign Language (ArSL) and those with diverse cognitive or physical needs.
-              </p>
-              <p className="text-base text-[#8888A0] leading-relaxed">
-                Our team continually works to improve the user experience for everyone, applying the relevant accessibility standards to our corporate modern, glassmorphic interface to ensure maximum contrast and readability without compromising our high-performance aesthetic.
-              </p>
-            </section>
-
-            {/* Standards */}
-            <section id="standards" className="rounded-xl p-6 border border-white/[0.06] shadow-sm" style={{ backgroundColor: '#272a32' }}>
-              <h2 className="text-2xl font-bold text-slate-100 mb-4 flex items-center gap-3">
-                <span className="material-symbols-outlined" style={{ color: '#43f575' }}>rule</span>
-                Accessibility Standards
-              </h2>
-              <p className="text-base text-[#8888A0] mb-6 leading-relaxed">
-                We strive to adhere to the Web Content Accessibility Guidelines (WCAG) 2.2 Level AA standards. These guidelines explain how to make web content more accessible for people with disabilities and more user-friendly for everyone.
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {[
-                  { icon: 'contrast', color: '#d0bcff', label: 'High Contrast Typography', desc: 'We utilize the Lexend typeface designed specifically to improve reading proficiency, paired with maximum contrast color tokens (e.g., #e1e2ed on #11131b) to reduce cognitive load and visual strain.' },
-                  { icon: 'keyboard_tab', color: '#01d85c', label: 'Keyboard Navigation', desc: 'All interactive elements, including our complex data visualizations and bento grid layouts, are fully navigable via keyboard, ensuring smooth progression through learning modules.' },
-                ].map(item => (
-                  <div key={item.label} className="p-6 rounded-lg border border-white/[0.06] transition-colors" style={{ backgroundColor: '#1d1f27' }}
-                    onMouseEnter={e => ((e.currentTarget as HTMLDivElement).style.borderColor = 'rgba(178,197,255,0.5)')}
-                    onMouseLeave={e => ((e.currentTarget as HTMLDivElement).style.borderColor = '')}>
-                    <span className="material-symbols-outlined mb-3 text-3xl block" style={{ color: item.color }}>{item.icon}</span>
-                    <h3 className="text-sm font-semibold text-slate-100 mb-2">{item.label}</h3>
-                    <p className="text-base text-[#8888A0]">{item.desc}</p>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Key Features */}
-            <section id="features" className="rounded-xl p-6 border border-white/[0.06] shadow-sm" style={{ backgroundColor: '#272a32' }}>
-              <h2 className="text-2xl font-bold text-slate-100 mb-6 flex items-center gap-3">
-                <span className="material-symbols-outlined" style={{ color: '#8454ee' }}>featured_play_list</span>
-                Key Features for Sign Language Users
-              </h2>
-              <ul className="space-y-4">
-                {[
-                  { icon: 'closed_caption', color: '#b2c5ff', bg: 'rgba(178,197,255,0.1)', label: 'Native ArSL Integration', desc: 'Core navigation and transactional flows feature optional Arabic Sign Language video overlays, replacing text-heavy instructions with clear visual guidance.' },
-                  { icon: 'motion_sensor_active', color: '#43f575', bg: 'rgba(67,245,117,0.1)', label: 'Reduced Motion Modes', desc: 'While our platform features glassmorphic depth, users can disable backdrop blurs and complex transitions to minimize vestibular triggers.' },
-                  { icon: 'touch_app', color: '#d0bcff', bg: 'rgba(208,188,255,0.1)', label: 'Expanded Touch Targets', desc: 'All primary actions (buttons, cards) adhere to a minimum 44x44px touch target size, utilizing our base-4 unit system for predictable interaction zones.' },
-                ].map(item => (
-                  <li key={item.label} className="flex gap-4 items-start p-4 rounded-lg border border-white/[0.06]" style={{ backgroundColor: '#1d1f27' }}>
-                    <div className="p-2 rounded-full mt-1" style={{ backgroundColor: item.bg }}>
-                      <span className="material-symbols-outlined" style={{ color: item.color }}>{item.icon}</span>
+                <Section id="feedback" n={5} title="Telling us">
+                    <p>
+                        If something blocks you, the fastest fix starts with hearing about it. Tell us
+                        what you were trying to do, what happened, and what you were using — browser,
+                        screen reader, phone or desktop.
+                    </p>
+                    <div className="pt-1">
+                        <ButtonLink to="/contact" variant="outline">
+                            Report an accessibility problem
+                        </ButtonLink>
                     </div>
-                    <div>
-                      <h4 className="text-sm font-semibold text-slate-100 mb-1">{item.label}</h4>
-                      <p className="text-base text-[#8888A0]">{item.desc}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            {/* Feedback */}
-            <section id="feedback" className="rounded-xl p-6 border border-white/[0.06] shadow-sm" style={{ backgroundColor: '#272a32' }}>
-              <h2 className="text-2xl font-bold text-slate-100 mb-4 flex items-center gap-3">
-                <span className="material-symbols-outlined" style={{ color: '#ffb4ab' }}>forum</span>
-                Feedback &amp; Support
-              </h2>
-              <p className="text-base text-[#8888A0] mb-6">
-                We welcome your feedback on the accessibility of SignAI Velocity. Please let us know if you encounter accessibility barriers.
-              </p>
-              <div className="p-6 rounded-lg border border-white/[0.06] flex flex-col md:flex-row gap-6 items-center justify-between" style={{ backgroundColor: '#1d1f27' }}>
-                <div>
-                  <p className="text-sm font-semibold text-slate-100 mb-1">Contact our Accessibility Team</p>
-                  <p className="text-base text-[#8888A0]">Response time is typically within 2 business days.</p>
-                </div>
-                <button
-                  onClick={() => navigate('/contact')}
-                  className="text-sm font-semibold px-6 py-3 rounded-lg transition-all flex items-center gap-2 whitespace-nowrap text-white active:scale-95"
-                  style={{ backgroundColor: '#2b6cee' }}
-                  onMouseEnter={e => ((e.currentTarget as HTMLButtonElement).style.boxShadow = '0 0 15px rgba(43,108,238,0.5)')}
-                  onMouseLeave={e => ((e.currentTarget as HTMLButtonElement).style.boxShadow = '')}>
-                  <span className="material-symbols-outlined">mail</span>
-                  Email Accessibility Support
-                </button>
-              </div>
-            </section>
-          </div>
-        </div>
-      </main>
-
-      {/* Footer */}
-      <footer className="w-full border-t border-white/[0.06] mt-20" style={{ backgroundColor: '#020817' }}>
-        <div className="mx-auto py-12 px-6 flex flex-col md:flex-row justify-between items-center gap-6" style={{ maxWidth: '1280px' }}>
-          <div className="text-lg font-black text-slate-200 cursor-pointer" onClick={() => navigate('/')}>Arabic SignAI&nbsp;</div>
-          <div className="flex flex-wrap gap-4 justify-center text-xs">
-            <button onClick={() => navigate('/privacy-policy')} className="text-slate-500 hover:text-slate-300 transition-colors">Privacy</button>
-            <button onClick={() => navigate('/terms-of-service')} className="text-slate-500 hover:text-slate-300 transition-colors">Terms</button>
-            <button onClick={() => navigate('/cookie-policy')} className="text-slate-500 hover:text-slate-300 transition-colors">Cookies</button>
-            <span className="text-[#6C5CE7] font-medium">Accessibility</span>
-          </div>
-          <div className="text-xs text-slate-500">© 2026 SignAI Velocity. All rights reserved.</div>
-        </div>
-      </footer>
-    </div>
-  );
+                </Section>
+            </Prose>
+        </PageShell>
+    );
 }
