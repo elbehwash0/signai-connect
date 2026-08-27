@@ -125,7 +125,7 @@ export default function LessonPlayPage() {
     const unitId = Number.parseInt(params.get('unit') || '1', 10) || 1;
     const words = UNIT_WORDS[unitId] || UNIT_WORDS[1];
     const myId = localStorage.getItem('user_id') || '';
-    const { fadeUp, stagger } = useMotion();
+    const { fadeUp, reduced } = useMotion();
 
     const [idx, setIdx] = useState(0);
     /* Which way the last move went, so the word block knows which way to slide. */
@@ -134,7 +134,7 @@ export default function LessonPlayPage() {
     const [unitFinished, setUnitFinished] = useState(false);
     const [celebrate, setCelebrate] = useState(false);
     const [anim, setAnim] = useState<AnimState>('idle');
-    const wordVariants = useMotion().reduced
+    const wordVariants = reduced
         ? fadeUp
         : directional(dir > 0 ? 'left' : 'right', { distance: 12, tier: 'ui' });
 
@@ -352,14 +352,17 @@ export default function LessonPlayPage() {
             {/* `contained` is off above because its `py-14` and 1280px cap were spending
                 112px of height and ~280px of width that this page needs for the stage.
                 The padding here is this page's own, deliberately tighter. */}
-            <motion.div
-                initial="hidden"
-                animate="show"
-                variants={stagger}
-                className="mx-auto flex h-full w-full max-w-[1400px] flex-col justify-center gap-3 px-4 py-4 sm:px-6 lg:px-8"
-            >
+            {/* No wrapper stagger. `lib/routeReveal` walks this page like every
+                other one, and it is the reason the stage is safe: `blurs()` returns
+                false for any element that is or contains the canvas stage, so the
+                figure never has a filter put on it. The mount stagger that used to
+                be here wrote an inline `opacity` onto all five blocks, which makes
+                the walk skip them — and it re-ran on every remount of the page.
+                The word block below keeps its own animation: it is keyed on the
+                sign index, so it is local state, not a route reveal. */}
+            <div className="mx-auto flex h-full w-full max-w-[1400px] flex-col justify-center gap-3 px-4 py-4 sm:px-6 lg:px-8">
                 {/* ── Header ── back out, which unit, where in it. */}
-                <motion.div variants={fadeUp} className="flex shrink-0 items-center justify-between gap-3">
+                <div className="flex shrink-0 items-center justify-between gap-3">
                     <ButtonLink to="/lessons" variant="ghost" size="sm">
                         <ArrowBack aria-hidden="true" className="size-4" />
                         All units
@@ -370,14 +373,14 @@ export default function LessonPlayPage() {
                             Sign {idx + 1} of {words.length}
                         </p>
                     </div>
-                </motion.div>
+                </div>
 
                 {/* ── The rail ──
                     What the sidebar list was actually for: position in the unit, and a
                     way to jump. One segment per sign — filled for the ones behind you,
                     accented for the one you are on, dim and unclickable for the ones
                     still locked. */}
-                <motion.div variants={fadeUp} className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1.5">
                     {words.map((w, i) => {
                         const locked = !unitFinished && i > maxUnlocked;
                         const current = i === idx;
@@ -402,7 +405,7 @@ export default function LessonPlayPage() {
                             />
                         );
                     })}
-                </motion.div>
+                </div>
 
                 {/* ── Stage ──
                     A landscape box, not a square: the figure is drawn standing in the
@@ -416,10 +419,7 @@ export default function LessonPlayPage() {
                     `flex-1 min-h-0` cannot do that: the stage is the only thing here
                     that gives ground. The cap stops it turning into a letterbox on a
                     very tall display, the floor keeps it usable on a very short one. */}
-                <motion.div
-                    variants={fadeUp}
-                    className="relative flex max-h-[780px] min-h-[220px] w-full flex-1 shrink"
-                >
+                <div className="relative flex max-h-[780px] min-h-[220px] w-full flex-1 shrink">
                     <Card padding="none" className="relative w-full min-h-0 overflow-hidden">
                         <div ref={stageRef} className="absolute inset-0">
                             <canvas ref={canvasRef} className="size-full" />
@@ -463,7 +463,7 @@ export default function LessonPlayPage() {
                         finish={lastSign && !unitFinished}
                         label={lastSign && !unitFinished ? 'Finish unit' : 'Next sign'}
                     />
-                </motion.div>
+                </div>
 
                 {/* ── The word ──
                     One at a time. A key change remounts the block, which replays the
@@ -472,10 +472,7 @@ export default function LessonPlayPage() {
                     small and the fade carries it, so stepping quickly reads as one
                     settled change instead of a flash. The min-height is what stops the
                     buttons below jumping as a long word replaces a short. */}
-                <motion.div
-                    variants={fadeUp}
-                    className="flex min-h-[92px] shrink-0 flex-col items-center justify-center text-center"
-                >
+                <div className="flex min-h-[92px] shrink-0 flex-col items-center justify-center text-center">
                     <motion.div
                         key={idx}
                         variants={wordVariants}
@@ -491,19 +488,19 @@ export default function LessonPlayPage() {
                         </h1>
                         <p className="mt-1 text-body-lg text-ink-3">{word.english}</p>
                     </motion.div>
-                </motion.div>
+                </div>
 
                 {/* ── Hint ──
                     The Replay and Next buttons that used to sit here are gone at
                     request; the arrows either side of the stage (and the keyboard's)
                     are the whole control surface now, and each sign plays itself as
                     you land on it. */}
-                <motion.div variants={fadeUp} className="flex shrink-0 flex-col items-center">
+                <div className="flex shrink-0 flex-col items-center">
                     <p className="hidden text-micro text-ink-faint sm:block">
                         Use the arrow keys to move between signs
                     </p>
-                </motion.div>
-            </motion.div>
+                </div>
+            </div>
 
             {celebrate && (
                 <div className="fixed inset-0 z-50 grid place-items-center bg-page/80 p-6 backdrop-blur-sm">

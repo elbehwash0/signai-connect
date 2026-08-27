@@ -2,8 +2,6 @@ import PageShell, { PageHeading } from '../components/ui/PageShell';
 import AuroraBackground from '../components/ui/AuroraBackground';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
-import { motion } from 'framer-motion';
-import { useMotion, useReveal } from '../lib/motion';
 
 /**
  * The five people who built SignAI.
@@ -49,14 +47,18 @@ const TEAM = [
    nowhere in this repository. */
 const STACK = ['Python', 'Django', 'React', 'TypeScript', 'MediaPipe', 'Tailwind'];
 
+/**
+ * No reveal props anywhere below, and that is the point.
+ *
+ * This page used to drive its own two scroll reveals with `useReveal` + Motion
+ * variants. `lib/routeReveal` now walks every page's DOM and reveals what it
+ * finds — on arrival for what is above the fold, on scroll for what is not — so a
+ * page that also animates its own blocks is a second driver on the same elements:
+ * the grid's cards ended up owned by both, and anything Motion had already written
+ * an inline `opacity` onto was skipped by the walk and so never got the blur.
+ * One system, no per-page wiring, and the same effect on every page.
+ */
 export default function TeamPage() {
-    const { fadeUp, stagger } = useMotion();
-    // The grid sits high on the page (reveals on load); "Built with" is below the
-    // fold, so each arrives as it scrolls into view rather than firing unseen on
-    // mount. useReveal supplies the scroll trigger; the variants stay reduced-aware.
-    const grid = useReveal<HTMLUListElement>();
-    const built = useReveal<HTMLElement>();
-
     return (
         <PageShell contained background={<AuroraBackground />}>
             <PageHeading
@@ -64,15 +66,9 @@ export default function TeamPage() {
                 subtitle="Five people in Assiut building a translator between Arabic and Arabic sign language. Each of us owns a piece you can point at."
             />
 
-            <motion.ul
-                ref={grid.ref}
-                initial={grid.initial}
-                animate={grid.animate}
-                variants={stagger}
-                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-            >
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {TEAM.map(({ name, role, desc }) => (
-                    <motion.li key={name} variants={fadeUp}>
+                    <li key={name}>
                         <Card interactive padding="md" className="h-full">
                             <div className="flex items-center gap-4">
                                 <span
@@ -92,17 +88,11 @@ export default function TeamPage() {
                             </div>
                             <p className="mt-4 text-body-base leading-relaxed text-ink-3">{desc}</p>
                         </Card>
-                    </motion.li>
+                    </li>
                 ))}
-            </motion.ul>
+            </ul>
 
-            <motion.section
-                ref={built.ref}
-                initial={built.initial}
-                animate={built.animate}
-                variants={fadeUp}
-                className="mt-14 border-t border-line pt-10"
-            >
+            <section className="mt-14 border-t border-line pt-10">
                 <h2 className="mb-5 text-micro font-semibold uppercase tracking-wider text-ink-faint">
                     Built with
                 </h2>
@@ -113,7 +103,7 @@ export default function TeamPage() {
                         </li>
                     ))}
                 </ul>
-            </motion.section>
+            </section>
         </PageShell>
     );
 }

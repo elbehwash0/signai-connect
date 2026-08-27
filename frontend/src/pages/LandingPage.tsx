@@ -1,13 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import HeroVideo from '../components/ui/HeroVideo';
 import SiteFooter from '../components/ui/SiteFooter';
 import Card from '../components/ui/Card';
 import Badge, { BadgeLink } from '../components/ui/Badge';
 import { ButtonLink } from '../components/ui/Button';
+import SplitHeadline from '../components/ui/SplitHeadline';
 import { useAuth } from '../lib/auth';
-import { useMotion, useReveal } from '../lib/motion';
 import { fetchAvailableWords } from '../lib/signApi';
 import {
     Forum,
@@ -37,8 +36,6 @@ import {
  *    login form.
  */
 export default function LandingPage() {
-    const m = useMotion();
-    const ctaReveal = useReveal<HTMLElement>({ amount: 0.1 });
     const { isLoggedIn } = useAuth();
     const [wordCount, setWordCount] = useState<number | null>(null);
 
@@ -70,7 +67,7 @@ export default function LandingPage() {
     const signs = wordCount ? wordCount.toLocaleString('en-US') : null;
 
     return (
-        <div className="relative flex-1 bg-page text-ink">
+        <div data-reveal-root="" className="relative flex-1 bg-page text-ink">
             {/* ── Hero ──
                 The clip fills the viewport behind everything, navbar included: no
                 frame, no border, no radius, and nothing drawn on top of it.
@@ -99,32 +96,31 @@ export default function LandingPage() {
                 <HeroVideo scrim />
 
                 <div className="relative z-10 flex flex-col min-h-[100svh] pt-[var(--header-h)]">
-                    <motion.section
+                    {/* The hero is what the route reveal walks into. `HeroVideo` is
+                        a sibling above and marked `data-reveal="none"`: a blurred
+                        clip costs a full-viewport composited layer per frame, and
+                        it is the one element on the page that must never pay for
+                        the entrance. */}
+                    <section
                         id="main"
-                        variants={m.stagger}
-                        initial="hidden"
-                        animate="show"
                         className="flex-1 flex items-end pb-10 sm:pb-16 lg:pb-20 px-6 sm:px-12 md:px-20 lg:px-28"
                     >
                         <div className="max-w-xs">
-                            <motion.div variants={m.fadeUp} className="mb-3">
+                            <div data-reveal="kicker" className="mb-3">
                                 <BadgeLink to={isLoggedIn ? '/dictionary' : '/signup'}>
                                     {signs ? `${signs} signs in the dictionary` : 'Arabic and English sign language'}
                                 </BadgeLink>
-                            </motion.div>
+                            </div>
 
-                            <motion.h1
-                                variants={m.fadeUp}
-                                className="text-hero sm:text-hero-lg font-medium tracking-tight text-ink mb-3"
-                            >
+                            <SplitHeadline className="text-hero sm:text-hero-lg font-medium tracking-tight text-ink mb-3">
                                 Type Arabic or English. Watch it signed.
-                            </motion.h1>
+                            </SplitHeadline>
 
-                            <motion.p variants={m.fadeUp} className="text-body-sm text-ink-3 mb-4">
+                            <p className="text-body-sm text-ink-3 mb-4">
                                 Every word becomes a recorded sign, played back as one animation.
-                            </motion.p>
+                            </p>
 
-                            <motion.div variants={m.fadeUp}>
+                            <div>
                                 {isLoggedIn ? (
                                     <ButtonLink to="/text-to-sign" variant="outline" withArrow>
                                         Open the translator
@@ -134,9 +130,9 @@ export default function LandingPage() {
                                         Sign in to translate
                                     </ButtonLink>
                                 )}
-                            </motion.div>
+                            </div>
                         </div>
-                    </motion.section>
+                    </section>
                 </div>
             </div>
 
@@ -274,11 +270,9 @@ export default function LandingPage() {
             </Section>
 
             {/* ── CTA ── */}
-            <motion.section
-                {...ctaReveal}
-                variants={m.fadeUp}
-                className="px-6 sm:px-12 lg:px-20 pb-6"
-            >
+            {/* The reveal is `lib/routeReveal`'s scroll observer, like every other
+                block below the fold — see the note above `Section`. */}
+            <section className="px-6 sm:px-12 lg:px-20 pb-6">
                 <div className="mx-auto max-w-container-max rounded-3xl bg-surface border border-line px-6 sm:px-12 py-14 text-center">
                     <h2 className="text-hero sm:text-hero-lg font-semibold text-ink">
                         {isLoggedIn ? 'Translate your next sentence' : 'Translate your first sentence'}
@@ -302,14 +296,21 @@ export default function LandingPage() {
                         )}
                     </div>
                 </div>
-            </motion.section>
+            </section>
 
             <SiteFooter />
         </div>
     );
 }
 
-/* ─────────────────────────── section scaffolding ─────────────────────────── */
+/* ─────────────────────────── section scaffolding ───────────────────────────
+ *
+ * No reveal wiring in here. `lib/routeReveal` walks the page and reveals what it
+ * finds — the hero on arrival, everything below the fold as it scrolls in — so a
+ * section that also declared its own `whileInView` stagger was a second driver
+ * on the same elements, and the inline `opacity` Motion wrote made the walk skip
+ * them, which is why they were the blocks that never blurred.
+ */
 
 function Section({
     id,
@@ -322,29 +323,17 @@ function Section({
     lead: string;
     children: ReactNode;
 }) {
-    const m = useMotion();
     return (
         /* scroll-mt clears the floating nav pill, so a /#features deep link does
            not land with the heading hidden underneath it. */
         <section id={id} className="px-6 sm:px-12 lg:px-20 py-16 sm:py-20 scroll-mt-28">
-            <motion.div
-                variants={m.stagger}
-                initial="hidden"
-                whileInView="show"
-                viewport={{ once: true, amount: 0.15 }}
-                className="mx-auto max-w-container-max"
-            >
-                <motion.h2
-                    variants={m.fadeUp}
-                    className="text-hero sm:text-hero-lg font-semibold text-ink max-w-2xl"
-                >
+            <div className="mx-auto max-w-container-max">
+                <h2 className="text-hero sm:text-hero-lg font-semibold text-ink max-w-2xl">
                     {title}
-                </motion.h2>
-                <motion.p variants={m.fadeUp} className="mt-3 mb-10 text-body-sm text-ink-2 max-w-2xl">
-                    {lead}
-                </motion.p>
-                <motion.div variants={m.fadeUp}>{children}</motion.div>
-            </motion.div>
+                </h2>
+                <p className="mt-3 mb-10 text-body-sm text-ink-2 max-w-2xl">{lead}</p>
+                <div>{children}</div>
+            </div>
         </section>
     );
 }

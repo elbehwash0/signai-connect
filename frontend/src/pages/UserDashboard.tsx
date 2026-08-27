@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, type Variants } from 'framer-motion';
+import { motion } from 'framer-motion';
 import PageShell, { PageHeading } from '../components/ui/PageShell';
 import Button, { Arrow, ButtonLink } from '../components/ui/Button';
 import UserAvatar from '../components/UserAvatar';
@@ -8,7 +8,7 @@ import AuroraBackground from '../components/ui/AuroraBackground';
 import GlowCard from '../components/ui/GlowCard';
 import { fetchDictionaryWords } from '../lib/signApi';
 import { readUnits, nextUnit, signsReached, signsDone, UNIT_WORDS, type Unit } from '../lib/lessons';
-import { listStagger, spring, useMotion, useReveal } from '../lib/motion';
+import { spring, useMotion } from '../lib/motion';
 import api from '../api';
 import {
     Translate,
@@ -43,10 +43,13 @@ interface Sentence extends StoredSentence {
 type Icon = LucideIcon;
 
 /* ── Motion ──
-   The dashboard uses the shared UI tier for card/content entry and the named
-   stagger rates for each reading band. Scroll reveals keep below-fold data from
-   firing on route mount before the user reaches it; the hook's reduced-motion
-   form still leaves a plain opacity transition as feedback. */
+   The one animation this page owns is the unit ring, which draws a real figure
+   and so has to be its own thing. Everything else — every card, every band, the
+   renders and the recent list — arrives from `lib/routeReveal`, which walks the
+   page on arrival and on scroll. The three `useReveal` scroll wrappers and the
+   variant propagation that ran through them are gone: they wrote inline
+   `opacity` onto the cards, which made the engine skip those cards entirely, so
+   the dashboard was the page where the blur was most conspicuously missing. */
 
 /* ── Art ──────────────────────────────────────────────────────────────────────
    Cut by frontend/scripts/extract-mockup-art.py, which writes both a .png and a
@@ -195,13 +198,6 @@ function translatorLink(text: string) {
  * page, so an untouched account reads as untouched.
  */
 export default function UserDashboard() {
-    const m = useMotion();
-    const enter = m.fadeUp;
-    const row = (delay: number): Variants => listStagger('base', { delayChildren: delay });
-    const directionsReveal = useReveal<HTMLElement>({ amount: 0.1 });
-    const destinationsReveal = useReveal<HTMLElement>({ amount: 0.1 });
-    const activityReveal = useReveal<HTMLDivElement>({ amount: 0.1 });
-
     // The aurora background and its per-theme ramp now live in
     // `AuroraBackground`, so the other pages that use it cannot drift from this
     // one.
@@ -330,9 +326,7 @@ export default function UserDashboard() {
                     gives the render its full size *and* a two-line body. The
                     render is what moved this breakpoint; before it, 1024 was
                     comfortable. */}
-                <motion.section
-                    {...directionsReveal}
-                    variants={row(0.03)}
+                <section
                     aria-labelledby="do-h"
                     className="grid gap-4 sm:gap-5 xl:grid-cols-2"
                 >
@@ -341,7 +335,6 @@ export default function UserDashboard() {
                     </h2>
 
                     <FeatureCard
-                        variants={enter}
                         icon={Translate}
                         art={ART.textToSign}
                         eyebrow="Text → sign"
@@ -357,7 +350,6 @@ export default function UserDashboard() {
                     </FeatureCard>
 
                     <FeatureCard
-                        variants={enter}
                         icon={Videocam}
                         art={ART.signToText}
                         eyebrow="Sign → text"
@@ -384,14 +376,12 @@ export default function UserDashboard() {
                             Open the camera
                         </ButtonLink>
                     </FeatureCard>
-                </motion.section>
+                </section>
 
                 {/* ── Band 2: the three places to go ──
                     Same card, one size down. Each one carries a figure that
                     belongs to it rather than a separate row of statistics. */}
-                <motion.section
-                    {...destinationsReveal}
-                    variants={row(0.14)}
+                <section
                     aria-labelledby="go-h"
                     className="grid gap-4 sm:gap-5 sm:grid-cols-2 lg:grid-cols-3"
                 >
@@ -400,7 +390,6 @@ export default function UserDashboard() {
                     </h2>
 
                     <DestinationCard
-                        variants={enter}
                         to="/lessons"
                         icon={School}
                         art={ART.lessons}
@@ -423,7 +412,6 @@ export default function UserDashboard() {
                     />
 
                     <DestinationCard
-                        variants={enter}
                         to="/dictionary"
                         icon={Gesture}
                         art={ART.dictionary}
@@ -448,7 +436,6 @@ export default function UserDashboard() {
                     />
 
                     <DestinationCard
-                        variants={enter}
                         to="/community"
                         icon={Groups}
                         art={ART.community}
@@ -462,15 +449,11 @@ export default function UserDashboard() {
                            a deliberate wide card. */
                         wide
                     />
-                </motion.section>
+                </section>
 
                 {/* ── Band 3: what you made, and what you are in the middle of ── */}
-                <motion.div
-                    {...activityReveal}
-                    variants={row(0.24)}
-                    className="grid gap-4 sm:gap-5 lg:grid-cols-[1.6fr_1fr] items-start"
-                >
-                    <motion.section variants={enter} aria-labelledby="recent-h" className="flex">
+                <div className="grid gap-4 sm:gap-5 lg:grid-cols-[1.6fr_1fr] items-start">
+                    <section aria-labelledby="recent-h" className="flex">
                         <GlowCard className="w-full">
                             <header className="flex items-center justify-between gap-4 border-b border-line px-4 sm:px-5 py-3.5">
                             <h2 id="recent-h" className="text-nav-lg font-semibold tracking-tight text-ink">
@@ -508,17 +491,16 @@ export default function UserDashboard() {
                             </>
                         )}
                         </GlowCard>
-                    </motion.section>
+                    </section>
 
                     {next ? (
                         <UnitPanel
-                            variants={enter}
                             unit={next}
                             reached={signsReached(next, myId)}
                             done={signsDone(next, myId)}
                         />
                     ) : (
-                        <motion.section variants={enter} className="flex">
+                        <section className="flex">
                             <GlowCard className="w-full" inner="p-5 sm:p-6">
                                 <p className="inline-flex items-center gap-2 text-body-sm font-medium text-success">
                                     <CheckCircle size={16} aria-hidden="true" />
@@ -535,9 +517,9 @@ export default function UserDashboard() {
                                     All units
                                 </ButtonLink>
                             </GlowCard>
-                        </motion.section>
+                        </section>
                     )}
-                </motion.div>
+                </div>
             </div>
         </PageShell>
     );
@@ -600,8 +582,8 @@ const BLANK =
  * take nothing. The PNG line is why the .png files are in the served directory
  * at all — without it they would be 810 KB of dead weight in every build.
  *
- * The <img> is wrapped rather than animated directly: framer-motion owns the
- * wrapper's transform for the entry, CSS owns the image's own transform for the
+ * The <img> is wrapped rather than animated directly: the wrapper is the box the
+ * reveal engine's transform lands on, CSS owns the image's own transform for the
  * hover lift, and neither can overwrite the other.
  */
 
@@ -633,10 +615,8 @@ function CardArt({
      */
     float?: 'a' | 'b' | 'c';
 }) {
-    const m = useMotion();
     return (
-        <motion.span
-            variants={m.scaleIn}
+        <span
             aria-hidden="true"
             className={`pointer-events-none shrink-0 ${className}`}
         >
@@ -661,7 +641,7 @@ function CardArt({
                     transition and `.art-float` the idle keyframes; on a single
                     element the animation would win and hover would do nothing. The
                     entrance transform lives a level further out again, on the
-                    motion.span, for the same reason. */}
+                    wrapper span, for the same reason. */}
                 <span className="art-lift relative block size-full">
                     <span className={`art-float art-float-${float} relative block size-full`}>
                         <picture className="relative block size-full">
@@ -687,12 +667,11 @@ function CardArt({
                     </span>
                 </span>
             </span>
-        </motion.span>
+        </span>
     );
 }
 
 function FeatureCard({
-    variants,
     icon: Icon,
     art,
     eyebrow,
@@ -707,7 +686,6 @@ function FeatureCard({
     artClass = '-mr-4 mt-1 hidden h-[168px] w-[268px] sm:block sm:-mr-7',
     children,
 }: {
-    variants: Variants;
     icon: Icon;
     art: Art;
     eyebrow: string;
@@ -746,7 +724,7 @@ function FeatureCard({
     children: ReactNode;
 }) {
     return (
-        <motion.section variants={variants} aria-labelledby={titleId} className="flex">
+        <section aria-labelledby={titleId} className="flex">
             <GlowCard className="w-full" inner="tile group flex flex-col p-6 sm:p-9">
             {/* The stretched link. First child, so it sits under everything that
                 follows and never intercepts a control's click. */}
@@ -808,12 +786,11 @@ function FeatureCard({
                 differently their copy wraps. */}
             <div className="relative z-10 mt-auto pt-6">{children}</div>
             </GlowCard>
-        </motion.section>
+        </section>
     );
 }
 
 function DestinationCard({
-    variants,
     to,
     icon: Icon,
     art,
@@ -824,7 +801,6 @@ function DestinationCard({
     wide = false,
     aside = false,
 }: {
-    variants: Variants;
     to: string;
     icon: Icon;
     art: Art;
@@ -844,10 +820,7 @@ function DestinationCard({
     aside?: boolean;
 }) {
     return (
-        <motion.article
-            variants={variants}
-            className={`flex ${wide ? 'sm:col-span-2 lg:col-span-1' : ''}`}
-        >
+        <article className={`flex ${wide ? 'sm:col-span-2 lg:col-span-1' : ''}`}>
             <Link to={to} className="tile flex w-full">
                 <GlowCard className="w-full" inner="flex flex-col p-5 sm:p-6">
                 <CardOrbs orbs={orbs} />
@@ -908,7 +881,7 @@ function DestinationCard({
                 </div>
                 </GlowCard>
             </Link>
-        </motion.article>
+        </article>
     );
 }
 
@@ -1026,12 +999,10 @@ const RING = 2 * Math.PI * 30;
  * arriving, and it waits out the card's own entry before it starts.
  */
 function UnitPanel({
-    variants,
     unit,
     reached,
     done,
 }: {
-    variants: Variants;
     unit: Unit;
     reached: number;
     done: number;
@@ -1043,7 +1014,7 @@ function UnitPanel({
     const words = UNIT_WORDS[unit.id] ?? [];
 
     return (
-        <motion.section variants={variants} aria-labelledby="unit-h" className="flex">
+        <section aria-labelledby="unit-h" className="flex">
             <GlowCard className="w-full">
             <div className="flex items-center gap-4 p-5 sm:p-6">
                 <div
@@ -1104,21 +1075,18 @@ function UnitPanel({
                 /* The signs themselves, ticked off in order — the player unlocks
                    them sequentially, so the first `done` of them are the ones
                    already watched. A bar cannot say which signs those were.
-                   They arrive after the ring, one after another, in the order
-                   you will meet them. */
-                <motion.ul
-                    variants={listStagger('base', { delayChildren: 0.22 })}
-                    className="space-y-2 px-5 pb-1 sm:px-6"
-                >
+
+                   This list used to stagger its own items through variant
+                   propagation from the reveal wrapper three levels up. The panel
+                   now arrives as one block from `lib/routeReveal`, and a second
+                   stagger inside a block that is itself blurring in is motion
+                   nobody can read. */
+                <ul className="space-y-2 px-5 pb-1 sm:px-6">
                     {words.map((w, i) => {
                         const complete = i < done;
                         const current = i === done;
                         return (
-                            <motion.li
-                                key={w.english}
-                                variants={m.fadeIn}
-                                className="flex items-center gap-2.5"
-                            >
+                            <li key={w.english} className="flex items-center gap-2.5">
                                 <span
                                     aria-hidden="true"
                                     className={[
@@ -1146,10 +1114,10 @@ function UnitPanel({
                                 </span>
                                 <span className="truncate text-micro text-ink-faint">{w.english}</span>
                                 {complete && <span className="sr-only">— done</span>}
-                            </motion.li>
+                            </li>
                         );
                     })}
-                </motion.ul>
+                </ul>
             )}
 
             <div className="p-5 sm:p-6">
@@ -1165,6 +1133,6 @@ function UnitPanel({
                 </Link>
             </div>
             </GlowCard>
-        </motion.section>
+        </section>
     );
 }

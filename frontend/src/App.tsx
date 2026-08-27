@@ -19,6 +19,7 @@ import AccessibilityPage from './pages/AccessibilityPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import ScrollToTop from './components/ScrollToTop';
 import SiteHeader from './components/ui/SiteHeader';
+import RouteTransition from './components/ui/RouteTransition';
 import { ToastProvider } from './components/ui/ToastStack';
 
 /**
@@ -50,12 +51,34 @@ function App() {
                 on the route container, `flex-1 min-h-0` on a full-height page —
                 so nothing needs to know how tall the header is. */}
             <div className="relative flex min-h-screen flex-col bg-page text-ink">
+                {/* ── Page backdrop host ─────────────────────────────────────
+                    Where a page's decorative full-viewport layer (the aurora) is
+                    portalled to, by `PageShell`.
+
+                    It is here, and not in the page, because it is `position:
+                    fixed` and the route container animates `transform` — which
+                    makes that container a containing block, so a fixed layer
+                    inside it is clipped to its box for the length of every
+                    transition. The container starts below the header, so the
+                    visible symptom was a flat band across the top of every
+                    incoming page that filled in once the animation ended.
+
+                    z-0 against the route container's z-10: a positioned element
+                    paints above a static sibling's content regardless of the
+                    depth of the z-index inside it, so the container has to be
+                    lifted explicitly rather than relying on `<main>`. */}
+                <div id="page-backdrop" aria-hidden="true" className="pointer-events-none fixed inset-0 z-0" />
+
                 {!bare && <SiteHeader transparent={location.pathname === '/'} />}
 
-                <div className="flex flex-1 flex-col">
+                <RouteTransition locationKey={location.pathname} className="relative z-10 flex flex-1 flex-col">
                     {/* Inside the route container, so it runs when the incoming
                         page mounts rather than while the old one is leaving. */}
                     <ScrollToTop />
+                    {/* `location` is passed explicitly, not read from context: the
+                        outgoing page is still mounted while it animates out, and
+                        without the prop it would re-render as the *new* route
+                        half-way through leaving. */}
                     <Routes location={location}>
                         <Route path="/" element={<LandingPage />} />
                         <Route path="/login" element={<AuthPage />} />
@@ -154,7 +177,7 @@ function App() {
                         />
                         <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
-                </div>
+                </RouteTransition>
             </div>
         </ToastProvider>
     );

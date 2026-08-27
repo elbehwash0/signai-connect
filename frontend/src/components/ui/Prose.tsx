@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { motion } from 'framer-motion';
-import { useMotion, useReveal } from '../../lib/motion';
+import SplitHeadline from './SplitHeadline';
 import type { LucideIcon } from './icons';
 
 /**
@@ -60,28 +59,35 @@ export default function Prose({
     children: ReactNode;
 }) {
     const active = useActiveSection(sections);
-    const { fadeUp, stagger } = useMotion();
-    const contentReveal = useReveal<HTMLDivElement>({ amount: 0.1 });
 
     return (
-        <motion.div initial="hidden" animate="show" variants={stagger} className="w-full">
-            <motion.header variants={fadeUp} className="mb-10 max-w-[720px]">
-                <h1 className="text-hero-lg font-semibold tracking-tight text-ink sm:text-hero-xl">
+        // No reveal wiring here either — `lib/routeReveal` owns it, on arrival and
+        // on scroll, for every page.
+        //
+        // The `lg:sticky` contents list is the reason this block used to run its
+        // own Motion fade: a `filter` on any ancestor of a sticky element makes
+        // that ancestor the containing block, and the list would stop sticking and
+        // scroll away with the text. The engine handles that case itself — `blurs()`
+        // returns false for a `sticky` or `fixed` element, so the list arrives on
+        // opacity and y alone while the article beside it gets the blur.
+        <div className="w-full">
+            <header className="mb-10 max-w-[720px]">
+                <SplitHeadline className="text-hero-lg font-semibold tracking-tight text-ink sm:text-hero-xl">
                     {title}
-                </h1>
-                {updated && <p className="mt-3 text-micro text-ink-faint">{updated}</p>}
+                </SplitHeadline>
+                {updated && (
+                    <p data-reveal="kicker" className="mt-3 text-micro text-ink-faint">
+                        {updated}
+                    </p>
+                )}
                 {intro && <p className="mt-4 text-body-lg text-ink-3">{intro}</p>}
-            </motion.header>
+            </header>
 
-            <motion.div
-                {...contentReveal}
-                variants={fadeUp}
-                className="flex flex-col gap-10 lg:flex-row lg:gap-14"
-            >
+            <div className="flex flex-col gap-10 lg:flex-row lg:gap-14">
                 <Contents sections={sections} active={active} />
                 <article className="min-w-0 flex-1 space-y-12 lg:max-w-[760px]">{children}</article>
-            </motion.div>
-        </motion.div>
+            </div>
+        </div>
     );
 }
 

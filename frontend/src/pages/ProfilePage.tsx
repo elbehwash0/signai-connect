@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import PageShell from '../components/ui/PageShell';
 import AuroraBackground from '../components/ui/AuroraBackground';
 import Card from '../components/ui/Card';
@@ -12,7 +11,6 @@ import Drawer from '../components/ui/Drawer';
 import { ArrowBack, Forum, PostAdd } from '../components/ui/icons';
 import UserAvatar from '../components/UserAvatar';
 import { PostMenu, REACTIONS, ReactionControl, when } from '../components/PostActions';
-import { useMotion, useReveal } from '../lib/motion';
 import api from '../api';
 
 /**
@@ -90,8 +88,6 @@ export default function ProfilePage() {
     const myIdStr = localStorage.getItem('user_id') || '';
     const myId = Number(myIdStr);
     const isMe = myIdStr === userId;
-    const { fadeUp, stagger } = useMotion();
-    const postsReveal = useReveal<HTMLDivElement>({ amount: 0.1 });
 
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [loading, setLoading] = useState(true);
@@ -331,11 +327,14 @@ export default function ProfilePage() {
 
     return (
         <PageShell contained background={<AuroraBackground />}>
-            <motion.div initial="hidden" animate="show" variants={stagger}>
+            {/* Plain boxes — `lib/routeReveal` is the only reveal driver on this
+                page, as on every other. The mount stagger this used to run wrote
+                inline `opacity`, which is what made the walk skip these blocks. */}
+            <div>
                 {/* The identity card is the only glowing card here. It is the
                     page's subject; the posts under it are a feed, and a feed of
                     glowing cards would read as a theme rather than as emphasis. */}
-                <motion.div variants={fadeUp}>
+                <div>
                     <GlowCard
                         radius={16}
                         inner="flex flex-col items-center gap-5 p-5 sm:flex-row sm:items-start sm:p-6"
@@ -390,20 +389,13 @@ export default function ProfilePage() {
                             )}
                         </div>
                     </GlowCard>
-                </motion.div>
+                </div>
 
-                <motion.h2
-                    variants={fadeUp}
-                    className="mt-6 text-headline-section font-semibold tracking-tight text-ink"
-                >
+                <h2 className="mt-6 text-headline-section font-semibold tracking-tight text-ink">
                     {isMe ? 'Your posts' : `Posts by ${profile.userName}`}
-                </motion.h2>
+                </h2>
 
-                <motion.div
-                    {...postsReveal}
-                    variants={fadeUp}
-                    className="mt-4 flex flex-col gap-4"
-                >
+                <div className="mt-4 flex flex-col gap-4">
                     {profile.posts.length === 0 && (
                         <Card className="text-center">
                             <PostAdd aria-hidden="true" className="mx-auto size-6 text-ink-faint" />
@@ -608,8 +600,8 @@ export default function ProfilePage() {
                             </Card>
                         );
                     })}
-                </motion.div>
-            </motion.div>
+                </div>
+            </div>
 
             <Drawer
                 open={editing}

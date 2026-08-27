@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import PageShell, { PageHeading } from '../components/ui/PageShell';
 import AuroraBackground from '../components/ui/AuroraBackground';
 import Card, { CardHeader } from '../components/ui/Card';
@@ -13,7 +12,6 @@ import UserAvatar from '../components/UserAvatar';
 import AIToolsPanel from '../components/AIToolsPanel';
 import UserManagementPanel from '../components/UserManagementPanel';
 import { fetchAvailableWords } from '../lib/signApi';
-import { useMotion, useReveal } from '../lib/motion';
 import { useToast } from '../components/ui/ToastStack';
 import api from '../api';
 
@@ -88,10 +86,7 @@ function Stat({ label, value }: { label: string; value?: number }) {
 export default function AdminDashboard() {
     const myId = localStorage.getItem('user_id') || '';
     const [params, setParams] = useSearchParams();
-    const { fadeUp, stagger } = useMotion();
     const { toast } = useToast();
-    const statsReveal = useReveal<HTMLDivElement>({ amount: 0.1 });
-    const moderationReveal = useReveal<HTMLDivElement>({ amount: 0.1 });
 
     const param = params.get('tab');
     const tab: Tab =
@@ -179,64 +174,56 @@ export default function AdminDashboard() {
 
     return (
         <PageShell contained background={<AuroraBackground />}>
-            <motion.div initial="hidden" animate="show" variants={stagger}>
-                <motion.div variants={fadeUp}>
-                    <PageHeading
-                        title="Admin"
-                        subtitle={`Signed in as ${adminName}${isSuperAdmin ? ' · super admin' : ''}.`}
-                        action={
-                            <Segmented
-                                options={TABS}
-                                value={tab}
-                                onChange={(v) => setParams(v === 'dashboard' ? {} : { tab: v })}
-                                label="Admin section"
-                            />
-                        }
+            {/* No wrapper stagger and no scroll wrappers. `lib/routeReveal` walks
+                this page like every other one: the heading and the statistics
+                arrive with the route, the table below the fold arrives when it is
+                scrolled to. The mount stagger that used to be here wrote inline
+                `opacity` onto each block, which is precisely what makes the walk
+                skip an element — so the admin page animated twice and blurred
+                never. */}
+            <PageHeading
+                title="Admin"
+                subtitle={`Signed in as ${adminName}${isSuperAdmin ? ' · super admin' : ''}.`}
+                action={
+                    <Segmented
+                        options={TABS}
+                        value={tab}
+                        onChange={(v) => setParams(v === 'dashboard' ? {} : { tab: v })}
+                        label="Admin section"
                     />
-                </motion.div>
-                {tab === 'ai-tools' ? (
-                    <motion.div variants={fadeUp}>
-                        <AIToolsPanel />
-                    </motion.div>
-                ) : tab === 'user-management' ? (
-                    <motion.div variants={fadeUp}>
-                        <UserManagementPanel />
-                    </motion.div>
-                ) : (
-                    <>
-                        <motion.div
-                            {...statsReveal}
-                            variants={fadeUp}
-                            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-                        >
-                            <Stat label="Registered users" value={stats?.totalUsers} />
-                            <Stat label="Active users" value={stats?.activeUsers} />
-                            <Stat label="Community posts" value={stats?.totalPosts} />
-                            {signCount !== null && (
-                                <Stat label="Signs the animator can render" value={signCount} />
-                            )}
-                        </motion.div>
+                }
+            />
+            {tab === 'ai-tools' ? (
+                <AIToolsPanel />
+            ) : tab === 'user-management' ? (
+                <UserManagementPanel />
+            ) : (
+                <>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <Stat label="Registered users" value={stats?.totalUsers} />
+                        <Stat label="Active users" value={stats?.activeUsers} />
+                        <Stat label="Community posts" value={stats?.totalPosts} />
+                        {signCount !== null && (
+                            <Stat label="Signs the animator can render" value={signCount} />
+                        )}
+                    </div>
 
-                        <motion.div
-                            {...moderationReveal}
-                            variants={fadeUp}
-                            className="mt-4"
-                        >
-                            <Card>
-                                <CardHeader
-                                    title="Accounts by role"
-                                    subtitle="From /admin/stats/, counted at page load."
-                                />
-                                <div className="mt-4 flex flex-wrap gap-2">
-                                    <Badge tone="accent">Students {stats?.studentUsers ?? '—'}</Badge>
-                                    <Badge tone="neutral">Teachers {stats?.teacherUsers ?? '—'}</Badge>
-                                    <Badge tone="warn">Admins {stats?.adminUsers ?? '—'}</Badge>
-                                </div>
-                            </Card>
-                        </motion.div>
+                    <div className="mt-4">
+                        <Card>
+                            <CardHeader
+                                title="Accounts by role"
+                                subtitle="From /admin/stats/, counted at page load."
+                            />
+                            <div className="mt-4 flex flex-wrap gap-2">
+                                <Badge tone="accent">Students {stats?.studentUsers ?? '—'}</Badge>
+                                <Badge tone="neutral">Teachers {stats?.teacherUsers ?? '—'}</Badge>
+                                <Badge tone="warn">Admins {stats?.adminUsers ?? '—'}</Badge>
+                            </div>
+                        </Card>
+                    </div>
 
-                        <motion.div variants={fadeUp} className="mt-4">
-                            <Card padding="none">
+                    <div className="mt-4">
+                        <Card padding="none">
                                 <div className="flex flex-wrap items-end justify-between gap-4 p-5 sm:p-6">
                                     <div className="min-w-0">
                                         <h2 className="text-headline-section font-semibold tracking-tight text-ink">
@@ -328,11 +315,10 @@ export default function AdminDashboard() {
                                         </tbody>
                                     </table>
                                 </div>
-                            </Card>
-                        </motion.div>
-                    </>
-                )}
-            </motion.div>
+                        </Card>
+                    </div>
+                </>
+            )}
         </PageShell>
     );
 }

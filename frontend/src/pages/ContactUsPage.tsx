@@ -5,8 +5,6 @@ import GlowCard from '../components/ui/GlowCard';
 import { ButtonLink } from '../components/ui/Button';
 import { Mail, LocationOn, Schedule } from '../components/ui/icons';
 import type { LucideIcon } from '../components/ui/icons';
-import { motion } from 'framer-motion';
-import { useMotion, useReveal } from '../lib/motion';
 
 /**
  * Contact details, not a contact form.
@@ -28,11 +26,8 @@ const DETAILS: { icon: LucideIcon; label: string; value: string; href?: string }
     { icon: Schedule, label: 'When we read it', value: 'Sunday to Thursday, 9:00–18:00 EET' },
 ];
 
+/** Reveals are `lib/routeReveal`'s, site-wide — see the note in `TeamPage`. */
 export default function ContactUsPage() {
-    const { fadeUp, stagger } = useMotion();
-    const details = useReveal<HTMLDivElement>();
-    const reporting = useReveal<HTMLDivElement>();
-
     return (
         <PageShell contained background={<AuroraBackground />}>
             <PageHeading
@@ -40,17 +35,9 @@ export default function ContactUsPage() {
                 subtitle="One mailbox, read by the people who build SignAI. Tell us what you were doing and what went wrong, and you will get a reply from someone who can fix it."
             />
 
-            <motion.div
-                {...details}
-                variants={stagger}
-                className="grid max-w-3xl gap-4 sm:grid-cols-2"
-            >
+            <div className="grid max-w-3xl gap-4 sm:grid-cols-2">
                 {DETAILS.map(({ icon: Icon, label, value, href }, i) => (
-                    <motion.div
-                        key={label}
-                        variants={fadeUp}
-                        className={i === 0 ? 'sm:col-span-2' : undefined}
-                    >
+                    <div key={label} className={i === 0 ? 'sm:col-span-2' : undefined}>
                         <Card padding="md">
                             <div className="flex items-start gap-4">
                                 <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-surface text-accent">
@@ -73,15 +60,11 @@ export default function ContactUsPage() {
                                 </div>
                             </div>
                         </Card>
-                    </motion.div>
+                    </div>
                 ))}
-            </motion.div>
+            </div>
 
-            <motion.div
-                {...reporting}
-                variants={fadeUp}
-                className="mt-10 max-w-3xl"
-            >
+            <div className="mt-10 max-w-3xl">
                 {/* The glow goes on the panel that asks for something, not on the
                     four contact-detail cards above it — those are reference, and
                     lighting all five would leave the page with no focal point. */}
@@ -103,7 +86,7 @@ export default function ContactUsPage() {
                         </ButtonLink>
                     </div>
                 </GlowCard>
-            </motion.div>
+            </div>
         </PageShell>
     );
 }

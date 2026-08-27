@@ -1,154 +1,225 @@
 import { useState } from 'react';
+import { motion } from 'framer-motion';
+import Card from './ui/Card';
+import Button from './ui/Button';
+import Field, { Select } from './ui/Field';
+import { Videocam, DeleteSweep, Build, MovieFilter, PlayArrow, Warning, Check } from './ui/icons';
+import { SIGN_API_BASE } from '../lib/signApi';
+import { useMotion } from '../lib/motion';
 
+/**
+ * Operator tools that run on the animation service's own machine.
+ *
+ * Every button here POSTs to the api-server on {@link SIGN_API_BASE} — it is not
+ * the Django backend, so it does not go through `src/api.ts`. The old copy hard-
+ * coded `http://localhost:3001` in the fetch and then said "port 3001" in its
+ * error text, which is wrong the moment `VITE_SIGN_API_URL` points elsewhere;
+ * both now read the same constant.
+ *
+ * These are not idempotent reads. Clearing a word's cache deletes rendered
+ * frames, and three of the four spawn a process (a camera window, a recorder, a
+ * CLI) on the machine running the service, not in the browser — so the panel says
+ * so rather than implying something happens on this page.
+ */
+type Result = { ok: boolean; text: string } | null;
+
+const ACTIONS = [
+    { value: 'status', label: 'Status check' },
+    { value: 'words', label: 'Animate words' },
+    { value: 'fix', label: 'Fix word clip' },
+    { value: 'unfix', label: 'Unfix word clip' },
+    { value: 'sfix', label: 'Apply special fix' },
+    { value: 'unsfix', label: 'Remove special fix' },
+    { value: 'list-fixed', label: 'List fixed clips' },
+];
+
+function Tool({
+    icon: Icon,
+    title,
+    body,
+    children,
+}: {
+    icon: typeof Videocam;
+    title: string;
+    body: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <Card className="flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+                <Icon aria-hidden="true" className="size-4 text-accent" />
+                <h3 className="text-label-bold text-ink">{title}</h3>
+            </div>
+            <p className="flex-1 text-body-sm text-ink-3">{body}</p>
+            {children}
+        </Card>
+    );
+}
 export default function AIToolsPanel() {
+    const m = useMotion();
     const [cacheWord, setCacheWord] = useState('');
     const [sfixWord, setSfixWord] = useState('');
-    const [animatorAction, setAnimatorAction] = useState('status');
-    const [animatorWord, setAnimatorWord] = useState('');
-    const [msg, setMsg] = useState<{type: 'error'|'success', text: string} | null>(null);
+    const [action, setAction] = useState('status');
+    const [actionWord, setActionWord] = useState('');
+    const [busy, setBusy] = useState<string | null>(null);
+    const [result, setResult] = useState<Result>(null);
 
-    const callApi = async (endpoint: string, body?: any) => {
-        setMsg(null);
+    const call = async (endpoint: string, body?: unknown) => {
+        setResult(null);
+        setBusy(endpoint);
         try {
-            const res = await fetch(`http://localhost:3001/api/${endpoint}`, {
+            const res = await fetch(`${SIGN_API_BASE}/api/${endpoint}`, {
                 method: 'POST',
                 headers: body ? { 'Content-Type': 'application/json' } : undefined,
-                body: body ? JSON.stringify(body) : undefined
+                body: body ? JSON.stringify(body) : undefined,
             });
-            const data = await res.json();
-            if (res.ok) {
-                setMsg({ type: 'success', text: data.message || 'Success!' });
-            } else {
-                setMsg({ type: 'error', text: data.message || 'An error occurred.' });
-            }
-        } catch (e: any) {
-            setMsg({ type: 'error', text: 'Could not connect to API Bridge (port 3001).' });
+            const data = await res.json().catch(() => ({}));
+            setResult({
+                ok: res.ok,
+                text: data.message || (res.ok ? 'Done.' : `The service refused (${res.status}).`),
+            });
+        } catch {
+            /* Nothing answered, so no reply to report. Naming the address is what
+               lets an operator check whether the service is running at all. */
+            setResult({
+                ok: false,
+                text: `No answer from the animation service on ${SIGN_API_BASE}. Nothing was run.`,
+            });
+        } finally {
+            setBusy(null);
         }
     };
 
-    return (
-        <div className="flex flex-col gap-6 w-full max-w-[1200px] mx-auto p-4 md:p-8">
-            <div className="flex flex-col gap-2">
-                <h2 className="text-white text-3xl font-bold tracking-tight">AI Training & Dataset Management</h2>
-                <p className="text-[#94a3b8] text-base">Manage the sign language AI datasets, cache, and ML avatar functionalities.</p>
-            </div>
+    const needsWord = action !== 'list-fixed';
 
-            {msg && (
-                <div className={`px-4 py-3 rounded-xl text-sm font-medium border ${msg.type === 'error' ? 'bg-red-500/10 border-red-500/30 text-red-400' : 'bg-green-500/10 border-green-500/30 text-green-400'}`}>
-                    {msg.text.split('\n').map((line, i) => <div key={i}>{line}</div>)}
-                </div>
+    return (
+        <div className="flex flex-col gap-4">
+            {/* Self-contained, and the only animation left in this panel: the
+                result card is feedback for something that just happened, so it
+                fades in on its own `initial`/`animate` rather than through a
+                wrapper stagger. The wrapper stagger it used to inherit from ran on
+                every mount of the panel and wrote an inline `opacity` onto both
+                blocks, which is what stops `lib/routeReveal` from revealing them. */}
+            {result && (
+                <motion.div initial="hidden" animate="show" variants={m.fadeUp}>
+                    <Card padding="sm">
+                        <div className="flex items-start gap-3">
+                            {result.ok ? (
+                                <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+                            ) : (
+                                <Warning
+                                    aria-hidden="true"
+                                    className="mt-0.5 size-4 shrink-0 text-warn"
+                                />
+                            )}
+                            <div
+                                role="status"
+                                className="min-w-0 whitespace-pre-wrap text-body-sm text-ink-3"
+                            >
+                                {result.text}
+                            </div>
+                        </div>
+                    </Card>
+                </motion.div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                
-                {/* 1. Collect Custom Data */}
-                <div className="flex flex-col gap-4 rounded-xl p-6 bg-[#1a2233] border border-[#2d3748] shadow-sm">
-                    <div className="flex items-center gap-3 mb-2">
-                        <span className="material-symbols-outlined text-[#2b6cee] text-2xl">videocam</span>
-                        <h3 className="text-white text-lg font-bold">Collect Custom Data</h3>
-                    </div>
-                    <p className="text-[#94a3b8] text-sm flex-1">
-                        Launch the data collector camera to record and process new dataset entries for sign language recognition.
-                    </p>
-                    <button 
-                        onClick={() => callApi('collect-data')}
-                        className="w-full bg-[#6C5CE7] hover:bg-blue-600 text-white font-medium py-2 px-4 rounded-lg flex items-center justify-center gap-2 mt-2 transition-colors"
+            <div className="grid gap-4 lg:grid-cols-2">
+                <Tool
+                    icon={Videocam}
+                    title="Collect dataset clips"
+                    body="Opens the data-collector camera window on the machine running the animation service, not in this browser."
+                >
+                    <Button
+                        variant="outline"
+                        disabled={busy === 'collect-data'}
+                        onClick={() => call('collect-data')}
                     >
-                        <span className="material-symbols-outlined text-sm">open_in_new</span> Launch Collector
-                    </button>
-                </div>
+                        {busy === 'collect-data' ? 'Starting…' : 'Launch collector'}
+                    </Button>
+                </Tool>
 
-                {/* 2. Clear Word Cache */}
-                <div className="flex flex-col gap-4 rounded-xl p-6 bg-[#1a2233] border border-[#2d3748] shadow-sm">
-                    <div className="flex items-center gap-3 mb-2">
-                        <span className="material-symbols-outlined text-red-400 text-2xl">delete_sweep</span>
-                        <h3 className="text-white text-lg font-bold">Clear Word Cache</h3>
-                    </div>
-                    <p className="text-[#94a3b8] text-sm mb-2">
-                        Delete cached ML landmarks and rendered frames for a specific word (clears both Arabic and English variants).
-                    </p>
-                    <input 
-                        type="text" 
-                        placeholder="Enter word (e.g., hello or مرحبا)" 
+                <Tool
+                    icon={DeleteSweep}
+                    title="Clear a word's cache"
+                    body="Deletes the cached landmarks and rendered frames for one word, in both its Arabic and English forms. The next request re-renders it."
+                >
+                    <Field
+                        label="Word"
                         value={cacheWord}
                         onChange={(e) => setCacheWord(e.target.value)}
-                        className="w-full bg-[#06060b] text-white border border-[#2d3748] rounded-lg px-4 py-2 focus:outline-none focus:border-[#6C5CE7]"
+                        placeholder="hello or مرحبا"
                     />
-                    <button 
-                        onClick={() => callApi('clear-cache', { word: cacheWord })}
-                        disabled={!cacheWord.trim()}
-                        className="w-full bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 font-medium py-2 px-4 rounded-lg flex items-center justify-center gap-2 mt-auto transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    <Button
+                        variant="danger"
+                        disabled={!cacheWord.trim() || busy === 'clear-cache'}
+                        onClick={() => {
+                            if (!confirm(`Delete the cached clip for "${cacheWord.trim()}"?`)) return;
+                            call('clear-cache', { word: cacheWord.trim() });
+                        }}
                     >
-                        <span className="material-symbols-outlined text-sm">delete</span> Clear Cache
-                    </button>
-                </div>
+                        Clear cache
+                    </Button>
+                </Tool>
 
-                {/* 3. Animator V2 Utilities */}
-                <div className="flex flex-col gap-4 rounded-xl p-6 bg-[#1a2233] border border-[#2d3748] shadow-sm">
-                    <div className="flex items-center gap-3 mb-2">
-                        <span className="material-symbols-outlined text-[#01d85c] text-2xl">build</span>
-                        <h3 className="text-white text-lg font-bold">Animator V2 Utilities</h3>
-                    </div>
-                    <p className="text-[#94a3b8] text-sm mb-2">
-                        Run advanced ML utilities on the sign animator pipeline.
-                    </p>
-                    
-                    <select 
-                        value={animatorAction} 
-                        onChange={(e) => setAnimatorAction(e.target.value)}
-                        className="w-full bg-[#06060b] text-white border border-[#2d3748] rounded-lg px-4 py-2 focus:outline-none focus:border-[#6C5CE7]"
+                <Tool
+                    icon={Build}
+                    title="Animator utilities"
+                    body="Runs the animator CLI on the service machine and reports back whatever it printed."
+                >
+                    <Select
+                        label="Utility"
+                        value={action}
+                        onChange={(e) => setAction(e.target.value)}
                     >
-                        <option value="status">Status Check (--status)</option>
-                        <option value="words">Animate Words (--words)</option>
-                        <option value="fix">Fix Word Clip (--fix)</option>
-                        <option value="unfix">Unfix Word Clip (--unfix)</option>
-                        <option value="sfix">Apply Special Fix (--sfix)</option>
-                        <option value="unsfix">Remove Special Fix (--unsfix)</option>
-                        <option value="list-fixed">List Fixed Clips (--list-fixed)</option>
-                    </select>
-
-                    <input 
-                        type="text" 
-                        placeholder={animatorAction === 'list-fixed' ? "Not required" : "Enter word(s) separated by space"} 
-                        value={animatorWord}
-                        onChange={(e) => setAnimatorWord(e.target.value)}
-                        disabled={animatorAction === 'list-fixed'}
-                        className="w-full bg-[#06060b] text-white border border-[#2d3748] rounded-lg px-4 py-2 focus:outline-none focus:border-[#6C5CE7] disabled:opacity-50 disabled:cursor-not-allowed"
+                        {ACTIONS.map((a) => (
+                            <option key={a.value} value={a.value}>
+                                {a.label}
+                            </option>
+                        ))}
+                    </Select>
+                    <Field
+                        label="Word or words"
+                        value={actionWord}
+                        onChange={(e) => setActionWord(e.target.value)}
+                        disabled={!needsWord}
+                        hint={
+                            needsWord
+                                ? 'Separate several with spaces.'
+                                : 'This utility takes no word.'
+                        }
                     />
-
-                    <button 
-                        onClick={() => callApi('animator-utility', { action: animatorAction, word: animatorWord })}
-                        className="w-full bg-[#01d85c]/10 hover:bg-[#01d85c]/20 text-[#01d85c] border border-[#01d85c]/20 font-medium py-2 px-4 rounded-lg flex items-center justify-center gap-2 mt-auto transition-colors"
+                    <Button
+                        variant="outline"
+                        disabled={
+                            busy === 'animator-utility' || (needsWord && !actionWord.trim())
+                        }
+                        onClick={() =>
+                            call('animator-utility', { action, word: actionWord.trim() })
+                        }
                     >
-                        <span className="material-symbols-outlined text-sm">play_arrow</span> Run Utility
-                    </button>
-                </div>
+                        <PlayArrow aria-hidden="true" className="size-4" />
+                        Run
+                    </Button>
+                </Tool>
 
-                {/* 4. Record Special Fix (SFIX) */}
-                <div className="flex flex-col gap-4 rounded-xl p-6 bg-[#1a2233] border border-[#2d3748] shadow-sm">
-                    <div className="flex items-center gap-3 mb-2">
-                        <span className="material-symbols-outlined text-purple-400 text-2xl">movie_filter</span>
-                        <h3 className="text-white text-lg font-bold">Record Special Fix (SFIX)</h3>
-                    </div>
-                    <p className="text-[#94a3b8] text-sm mb-2">
-                        Launch the SFIX recorder to capture an independent, high-priority avatar animation for a specific word.
-                    </p>
-                    <input 
-                        type="text" 
-                        placeholder="Enter word to record" 
+                <Tool
+                    icon={MovieFilter}
+                    title="Record a special fix"
+                    body="Opens the SFIX recorder on the service machine to capture a hand-made clip that overrides the generated one for a word."
+                >
+                    <Field
+                        label="Word to record"
                         value={sfixWord}
                         onChange={(e) => setSfixWord(e.target.value)}
-                        className="w-full bg-[#06060b] text-white border border-[#2d3748] rounded-lg px-4 py-2 focus:outline-none focus:border-[#6C5CE7]"
                     />
-                    <button 
-                        onClick={() => callApi('sfix-record', { word: sfixWord })}
-                        disabled={!sfixWord.trim()}
-                        className="w-full bg-purple-500/10 hover:bg-purple-500/20 text-purple-400 border border-purple-500/20 font-medium py-2 px-4 rounded-lg flex items-center justify-center gap-2 mt-auto transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    <Button
+                        variant="outline"
+                        disabled={!sfixWord.trim() || busy === 'sfix-record'}
+                        onClick={() => call('sfix-record', { word: sfixWord.trim() })}
                     >
-                        <span className="material-symbols-outlined text-sm">fiber_manual_record</span> Launch SFIX Recorder
-                    </button>
-                </div>
-
+                        Launch recorder
+                    </Button>
+                </Tool>
             </div>
         </div>
     );

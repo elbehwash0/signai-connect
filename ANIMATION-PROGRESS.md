@@ -344,3 +344,268 @@ the page.
 No motion of any kind, per "verify the hoist on its own, before adding any
 motion". `ScrollToTop` was relocated but not yet rewritten — its
 `behavior: 'instant'` change belongs to Task 2 and lands with that commit.
+
+## Task 1 — Page transitions (blur-through, cinematic)
+
+Two layers, kept apart on purpose:
+
+1. the **route container** fades and scales — one element, no filter, driven by
+   Motion through `AnimatePresence mode="wait"`;
+2. the **content inside it** resolves from blurred to sharp, staggered and
+   weighted by role, driven by the Web Animations API in `lib/routeReveal.ts`.
+
+### Why the content half is not Motion
+
+Three things were measured before the engine was written, and each one is a
+reason the first Motion cut read as "laggy":
+
+- **`willChange` is a MotionValue Motion owns.** Setting `style.willChange` on a
+  `motion` element is overwritten on the next frame; Motion decides when a layer
+  is promised and when it is dropped, and it keeps the promise for the life of the
+  component in several paths. Layers that are never dropped are the cost paid on
+  every later scroll and hover, not during the transition itself.
+- **Motion applies styles by assignment and never deletes them.** An element that
+  finishes a `filter` animation is left holding `filter: blur(0px)`. That is still
+  a filter: still a containing block, still a composited layer, forever.
+- **Exit hangs on object identity.** A `variants` object recreated each render
+  makes `AnimatePresence` re-resolve the exit target mid-flight, and the promise
+  that gates the incoming mount can simply not settle.
+
+WAAPI has none of those. `element.animate()` hands `opacity`/`transform`/`filter`
+straight to the compositor, `fill: 'backwards'` covers the delay without writing
+anything to `element.style`, and the effect is *removed* on finish — so an element
+lands on no filter at all rather than a zero-radius one. `will-change` is promised
+by hand for exactly the length of one animation and withdrawn in `anim.finished`
+(both the resolve and the reject path, so a cancelled animation releases too).
+
+### The timings are the demo's cinematic mode, to the millisecond
+
+`page-transition-demos.html`, cinematic = base × 2.2:
+
+| | value |
+|---|---|
+| container exit | 330 ms → `scale(0.9775)` |
+| hold between | 70 ms |
+| container enter | 616 ms from `scale(1.018)` |
+| transform origin | `50% 18%` |
+| easing | `cubic-bezier(0.16, 1, 0.3, 1)` |
+| reveal lead | 88 ms |
+| reveal step | 121 ms |
+| headline word step | 74.8 ms |
+| grid extra lead / per card | 132 ms / 83.6 ms |
+| blur / lift | `8 × 1.5 × weight` px / `12 × 1.5 × weight` px |
+| exit blur / lift | 7.5 px / −6 px over 280 ms |
+
+**The "faster and not as smooth" defect, found and fixed.** The first cut gave
+every element one flat duration of 710 ms. 710 ms is what the *kicker* weight
+resolves to. The demo's duration is a function of weight:
+
+```
+durationFor(w, mul) = 616 × mul × 1.15 × (0.9 + 0.15 × w)
+```
+
+so at cinematic the block is 744 ms, the headline 781 ms and the kicker 712 ms.
+A flat value collapses the whole choreography onto the shortest of the three,
+which is exactly the "faster, less smooth" the report described. Weights:
+`h1` 1.35, block 1.0, card 0.9, canvas/camera stage 0.85, kicker 0.7.
+
+### "Applied to all elements, not only to the text" — the actual cause
+
+`flatten()` deliberately **skips any element that already carries an inline
+`opacity` or `transform`**, because that means another animation owns it and
+driving it too would fight. Every per-page Motion reveal — `useReveal` scroll
+wrappers and `initial="hidden" animate="show"` mount staggers — writes exactly
+that inline `opacity`. So the blocks that had their own reveal were precisely the
+blocks the route walk stepped over: they faded themselves in on mount and never
+blurred.
+
+That is visible in the report's own screenshot: blurred headline and subtitle,
+four **sharp** team cards underneath.
+
+`lib/routeReveal` is now the single reveal system site-wide. Twelve files had a
+competing driver; all twelve are converted:
+
+| file | what was removed |
+|---|---|
+| `LandingPage.tsx` | `Section` `whileInView` stagger, CTA `useReveal` |
+| `TeamPage.tsx` | two `useReveal` scroll reveals |
+| `ContactUsPage.tsx` | mount stagger |
+| `LessonsPage.tsx` | mount stagger |
+| `components/ui/Prose.tsx` | `contentReveal` (all four policy pages) |
+| `UserDashboard.tsx` | three `useReveal` bands + variant propagation |
+| `AdminDashboard.tsx` | whole mount-stagger tree, one nesting level |
+| `CommunityPage.tsx` | mount stagger (wrappers kept as plain `div`s) |
+| `ProfilePage.tsx` | mount stagger (same) |
+| `components/AIToolsPanel.tsx` | wrapper stagger + grid `fadeUp` |
+| `components/UserManagementPanel.tsx` | wrapper stagger + two `fadeUp` blocks |
+| `LessonPlayPage.tsx` | wrapper stagger + five `fadeUp` blocks |
+| `TextToSignPage.tsx` | composer-bar mount fade |
+| `AuthPage.tsx` | card stagger + six `fadeUp` children |
+
+The last five were **not** in the original list; they were found by grepping for
+`variants=` after the first nine were done. Five is the number that says the
+right way to find these is a grep, not a reading.
+
+`useReveal` is deleted from `lib/motion.ts` rather than kept-and-unused: what it
+returns is the thing that breaks the transition, so leaving it in the façade is
+leaving the trap armed. `listStagger` stays, with a comment narrowing it to lists
+whose *items change* (an item added, a filter applied) — never a page's arrival.
+
+**What survives as local animation**, because each is honest state feedback that
+cannot collide with a route transition: `AIToolsPanel`'s result card (starts
+`null`), `LessonPlayPage`'s word block (keyed on the sign index),
+`UserDashboard`'s progress ring (`motion.circle`, a real figure, 68 px repaint),
+`DropdownMenu`, `ToastStack`, `SiteHeader`'s mobile sheet.
+
+### Measured: reveal targets per route
+
+Counted by walking `flatten()` over each route at 1280 × 860 (a temporary
+`public/__probe.js`, deleted before this commit). "Slots" are the reveal groups
+the walk finds; "animations" is how many WAAPI animations they expand into.
+
+| route | slots | animations | what the walk found |
+|---|---|---|---|
+| `/team` | 5 | 10 | 2 headline words, subtitle, **track of 5 member cards**, section, footer |
+| `/` | 5 | 11 | hero block, 7 headline words, blurb, CTA, section heading |
+| `/dictionary` | 3 | 6 | `h1`, track of 3, track of 2 |
+| `/dashboard` | 3 | 9 | **tracks of 2, 3 and 4 cards** |
+| `/translation` | 3 | 5 | track of 3, two blocks |
+| `/text-to-sign` | 2 | 4 | track of 3, one block |
+| `/lesson-play` | 4 | 10 | tracks of 2, 4 and 3, one block |
+
+Before the `flatten()` fixes and the driver removal, `/team` was **2 slots → 8
+animations** with the five member cards absent from the walk, and `/dashboard`,
+`/lesson-play` and `/auth` contributed **nothing at all** — their entire content
+tree was Motion-owned. The dashboard being the worst-reported page and the
+dashboard having three whole tracks skipped are the same fact.
+
+Departure from the demo, recorded: it blurs a grid **and** its cards. That is
+parent-and-child blur — two composited layers for one visual result, which its
+own notes warn against. Only the cards animate here; their delays are the demo's
+to the millisecond.
+
+### Measured: the white rectangle
+
+`transform` — not only `filter` — creates a containing block, so every
+`position: fixed` descendant of the animating route container was being clipped to
+that box mid-transition. The full-viewport backdrop was one of them, which is why
+the first paint of a new route showed a flat near-white band behind the floating
+header pill and then snapped to full-bleed aurora when the animation ended.
+
+Verified structurally after the fix, at 1280 × 860 on `/lesson-play`:
+
+```
+#page-backdrop        position: fixed, z-index 0, rect 1280 × 860 at top 0
+  descendant of route container?   false
+SiteHeader            descendant of route container?   false
+```
+
+Both are siblings of the route container now, not children: the container is
+`relative z-10` over the `z-0` backdrop, and `SiteHeader` was hoisted into
+`App.tsx` in Task 1.0. Neither can be clipped or blurred by it.
+
+### Measured: the dictionary's infinitely tall skeleton
+
+Diagnosis is flex main-size resolution. In a column flex container the main size
+comes from `flex-basis`, so `flex-1` (= `flex: 1 1 0%`) makes a `height` on the
+same element unreachable; `min-h-screen` is a *minimum*, so every `flex-1` under
+it resolves against an indefinite height and an inner `overflow-y-auto` reports
+its full content height instead of scrolling. The four pinned pages now take
+`h-[calc(100svh_-_var(--header-h))] min-h-0 overflow-hidden` **instead of**
+`flex-1`.
+
+Measured on `/dictionary` at 1280 × 860 after the fix:
+
+```
+document.scrollHeight   860      (== innerHeight: the page itself does not scroll)
+reveal root height      762
+inner scroller height   676
+inner scroller content  11704    (scrolls inside its box, as intended)
+```
+
+The container was ~11,888 px tall before. The 11,704 px is now content inside a
+676 px scroller, which is the whole point.
+
+`/translation`, `/text-to-sign` and `/lesson-play` all report
+`document.scrollHeight === innerHeight === 860` too, so the same class of bug is
+absent from the other three pinned pages.
+
+### Measured: the canvas stage is never filtered
+
+`blurs()` returns false for three cases — an element marked
+`data-reveal="plain"`, anything `position: sticky | fixed`, and anything that *is*
+or *contains* the canvas stage. Walking every ancestor of the `<canvas>` up to
+`<body>` and reading computed `filter`:
+
+```
+/translation    filtered ancestors of canvas: []
+/text-to-sign   filtered ancestors of canvas: []
+/lesson-play    filtered ancestors of canvas: []
+```
+
+That rule is also why `Prose`'s `lg:sticky` contents list no longer needs a Motion
+fade of its own: as a `sticky` element it gets opacity and `y` from the engine and
+no filter, so it keeps sticking. Same for `DictionaryPage`'s sticky filter bar.
+
+### Layer hygiene
+
+- Four **static** `will-change` declarations were removed from `index.css`. A
+  static `will-change: transform` in a stylesheet is a promise that never ends: it
+  keeps a composited layer alive for the life of the page, so it is a cost on every
+  later scroll and hover, paid to make one entrance cheaper.
+- `grep -rn "will-change" frontend/src` → three comments, zero declarations.
+- `grep -rn "willChange" frontend/src` → set/clear pairs only, in
+  `routeReveal.ts` (`enter`, `exit`, `release`) and `RouteTransition.tsx`.
+- `grep -rn "blur(0px)" frontend/src` → two hits, both WAAPI **keyframe** values
+  (`to.filter` on enter, `from.filter` on exit). Never a settled DOM value: the
+  effect is removed on finish, so the element holds no `filter` property at all.
+- `grep -rn "stiffness" frontend/src` → `lib/transitions.ts` only. (Task 3's
+  `INDICATOR_SPRING` will be the one addition.)
+- Blur radius is clamped by area: `trim = min(1, sqrt(REF_AREA / (w × h)))`, floored
+  at 0.45. Blur is priced per pixel of the layer it rasterises, so a hero-sized box
+  at a card's radius is the most expensive frame on the page. The radius sheds, the
+  duration does not — the choreography is unchanged, which is the right thing to
+  trade under a 4× CPU throttle.
+- `Aurora.jsx` yields a frame while `html[data-route-animating]` is set, and its
+  colour ramp is memoised — it was allocating a new array per frame.
+
+### Accessibility
+
+- The headline split keeps the full text readable: an `sr-only` copy of the whole
+  heading, with the per-word spans marked `aria-hidden`. A gradient `<em>` inside a
+  heading survives because the splitter walks child nodes rather than reading
+  `textContent`.
+- Focus moves to the incoming `h1` / skip target on a `requestAnimationFrame`, and
+  is **not** gated on the animation finishing — a keyboard user does not wait
+  616 ms for the page to accept them.
+- Reduced motion is a container crossfade only, ~90 ms out and ~130 ms in, with the
+  content engine a complete no-op (no blur, no stagger, no split). It reads the
+  OS toggle live through `useReducedMotionSafe`, so flipping the setting takes
+  effect without a reload.
+
+### Honest limits of this verification
+
+- **The enter pass could not be watched.** The verification pane does not
+  composite: `innerWidth`/`innerHeight` start at 0 until a viewport is forced,
+  `document.timeline.currentTime` stays 0, rAF and IntersectionObserver do not
+  fire, and Motion's container animation never appears in `document.getAnimations()`
+  — so `AnimatePresence mode="wait"` never resolves and the incoming route never
+  mounts. Screenshots fail. Everything above is either static DOM geometry,
+  computed style, or a synchronous `flatten()` walk, all of which are real. The
+  choreography *in flight* is not something this environment can show.
+- Because animations never progress there, `will-change` was still present on
+  reveal targets when probed. That is the environment, not the code:
+  `anim.finished` is what releases it, and it cannot resolve on a paused timeline.
+  In a real browser the resolve and reject paths both call `release()`.
+- **`npm run lint` cannot run: eslint is not installed in this project.** That is
+  pre-existing, not something this task changed. `npm run build` (`tsc -b && vite
+  build`) is clean — 2401 modules, 17.76 s — and `tsc -b` is what catches the
+  unused imports and dead bindings left behind by removing fourteen animation
+  drivers.
+- Before/after Performance-panel numbers are owed by Task 2 and are not in this
+  section. Asserting an improvement without them would be exactly the kind of
+  claim this file exists to avoid.
+
+
+
+

@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
 import { Link, useSearchParams } from 'react-router-dom';
 import PageShell from '../components/ui/PageShell';
 import AuroraBackground from '../components/ui/AuroraBackground';
@@ -12,7 +11,6 @@ import {
 } from '../lib/skeleton';
 import { buildDrawer, type FrameDrawer } from '../lib/signPlayback';
 import { requestSign, fetchAvailableWords, type SignResponse } from '../lib/signApi';
-import { useMotion } from '../lib/motion';
 import {
     Backspace, ChatBubbleOutline, Close, Delete, HistoryIcon, Mic, Send, Warning,
 } from '../components/ui/icons';
@@ -69,7 +67,6 @@ function unsignedWords(mappings: WordMapping[]) {
 export default function TextToSignPage() {
     const myId = localStorage.getItem('user_id') || '';
     const recognitionRef = useRef<any>(null);
-    const m = useMotion();
 
     /* ?q= prefills the box, so another page can hand a sentence over — the
        dashboard's composer and its history rows both do. Read once, at mount:
@@ -611,12 +608,11 @@ export default function TextToSignPage() {
                         </p>
                     )}
 
-                    <motion.div
-                        variants={m.fadeUp}
-                        initial="hidden"
-                        animate="show"
-                        className="w-full max-w-3xl flex items-center gap-1.5 rounded-2xl bg-card border border-line shadow-lg p-2 focus-within:border-accent/60 transition-colors duration-200"
-                    >
+                    {/* Plain. The one-shot mount fade this used to run said nothing
+                        about state — the bar is always there — and the inline
+                        `opacity` it wrote is what makes `lib/routeReveal` skip an
+                        element. The engine owns the arrival now. */}
+                    <div className="w-full max-w-3xl flex items-center gap-1.5 rounded-2xl bg-card border border-line shadow-lg p-2 focus-within:border-accent/60 transition-colors duration-200">
                         <IconButton
                             label="Clear the box"
                             onClick={() => setInputText('')}
@@ -659,7 +655,7 @@ export default function TextToSignPage() {
                             <Send size={16} aria-hidden="true" />
                             <span className="hidden sm:inline">Send</span>
                         </Button>
-                    </motion.div>
+                    </div>
                 </div>
             </div>
 

@@ -1,5 +1,4 @@
 import { useState, useEffect, type FormEvent } from 'react';
-import { motion } from 'framer-motion';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useGoogleLogin } from '@react-oauth/google';
 import api from '../api';
@@ -8,7 +7,6 @@ import Logo from '../components/ui/Logo';
 import ThemeToggle from '../components/ui/ThemeToggle';
 import Button from '../components/ui/Button';
 import Field from '../components/ui/Field';
-import { useMotion } from '../lib/motion';
 import { Error as ErrorIcon, ProgressActivity } from '../components/ui/icons';
 
 type AuthMode = 'signup' | 'login';
@@ -16,7 +14,6 @@ type AuthMode = 'signup' | 'login';
 export default function AuthPage() {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-    const m = useMotion();
 
     const [authMode, setAuthMode] = useState<AuthMode>(() => {
         const mode = searchParams.get('mode');
@@ -217,23 +214,21 @@ export default function AuthPage() {
                     id="main"
                     className="w-full flex flex-col items-center xl:items-start gap-5"
                 >
-                    <motion.div
-                        variants={m.stagger}
-                        initial="hidden"
-                        animate="show"
-                        className="w-full max-w-md xl:max-w-sm rounded-3xl border border-line/60 bg-card shadow-panel p-6 sm:p-8"
-                    >
-                        <motion.h1
-                            variants={m.fadeUp}
-                            className="text-hero sm:text-hero-lg font-semibold tracking-tight text-ink"
-                        >
+                    {/* The card arrives as one block from `lib/routeReveal`, which
+                        walks this page as it walks every other. The stagger that used
+                        to run here wrote an inline `opacity` onto the heading, the
+                        blurb, the buttons and the form — the exact thing that makes
+                        the walk skip an element — so the auth card animated itself in
+                        and then sat still through the route transition. */}
+                    <div className="w-full max-w-md xl:max-w-sm rounded-3xl border border-line/60 bg-card shadow-panel p-6 sm:p-8">
+                        <h1 className="text-hero sm:text-hero-lg font-semibold tracking-tight text-ink">
                             {isSignup ? 'Create your account' : 'Welcome back'}
-                        </motion.h1>
-                        <motion.p variants={m.fadeUp} className="mt-2 mb-7 text-body-sm text-ink-2">
+                        </h1>
+                        <p className="mt-2 mb-7 text-body-sm text-ink-2">
                             {isSignup
                                 ? 'An account keeps your translation history and lesson progress between visits.'
                                 : 'Sign in to reach the translator, the dictionary and your lessons.'}
-                        </motion.p>
+                        </p>
 
                         {/* A form-level failure belongs at the top of the form, next
                             to the button that produced it — and announced, since
@@ -248,23 +243,23 @@ export default function AuthPage() {
                             </div>
                         )}
 
-                        <motion.div variants={m.fadeUp}>
+                        <div>
                             <GoogleButton
                                 loading={googleLoading}
                                 onClick={triggerGoogleLogin}
                                 label={isSignup ? 'Sign up with Google' : 'Log in with Google'}
                             />
-                        </motion.div>
+                        </div>
 
-                        <motion.div variants={m.fadeUp} className="flex items-center gap-4 my-6">
+                        <div className="flex items-center gap-4 my-6">
                             <span className="h-px flex-1 bg-line" />
                             <span className="text-micro font-semibold uppercase tracking-wider text-ink-3">
                                 or with email
                             </span>
                             <span className="h-px flex-1 bg-line" />
-                        </motion.div>
+                        </div>
 
-                        <motion.form variants={m.fadeUp} onSubmit={handleSubmit} className="space-y-4">
+                        <form onSubmit={handleSubmit} className="space-y-4">
                             {isSignup && (
                                 <div className="flex flex-col sm:flex-row gap-4">
                                     <Field
@@ -329,9 +324,9 @@ export default function AuthPage() {
                                     ? isSignup ? 'Creating account…' : 'Signing in…'
                                     : isSignup ? 'Create account' : 'Sign in'}
                             </Button>
-                        </motion.form>
+                        </form>
 
-                        <motion.p variants={m.fadeUp} className="mt-7 text-body-sm text-ink-2">
+                        <p className="mt-7 text-body-sm text-ink-2">
                             {isSignup ? 'Already have an account? ' : "Don't have an account? "}
                             <button
                                 type="button"
@@ -340,8 +335,8 @@ export default function AuthPage() {
                             >
                                 {isSignup ? 'Sign in' : 'Create one'}
                             </button>
-                        </motion.p>
-                    </motion.div>
+                        </p>
+                    </div>
 
                     {/* Under the card rather than over the clip, so its contrast is
                         a known quantity instead of whatever frame is playing. */}

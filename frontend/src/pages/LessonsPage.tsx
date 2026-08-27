@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import PageShell, { PageHeading } from '../components/ui/PageShell';
 import AuroraBackground from '../components/ui/AuroraBackground';
 import GlowCard from '../components/ui/GlowCard';
@@ -8,7 +7,6 @@ import Badge from '../components/ui/Badge';
 import Button, { ButtonLink } from '../components/ui/Button';
 import ProgressRing from '../components/ui/ProgressRing';
 import { Lock, PlayArrow, Replay } from '../components/ui/icons';
-import { listStagger, useMotion, useReveal } from '../lib/motion';
 import api from '../api';
 import { readUnits, signsDone, unitsKey, type Unit } from '../lib/lessons';
 
@@ -28,8 +26,6 @@ import { readUnits, signsDone, unitsKey, type Unit } from '../lib/lessons';
 export default function LessonsPage() {
     const myId = localStorage.getItem('user_id') || '';
     const [units, setUnits] = useState<Unit[]>(() => readUnits(myId));
-    const { fadeUp } = useMotion();
-    const curriculum = useReveal<HTMLDivElement>();
 
     /* Re-read on focus: the player writes progress into the same keys, so
        coming back from a lesson should show what you just did. */
@@ -75,11 +71,11 @@ export default function LessonsPage() {
                 }
             />
 
-            <motion.div {...curriculum} variants={listStagger('base')} className="space-y-4">
+            <div className="space-y-4">
                 {/* The one card on this page that gets the glow: it is the page's
                     answer to "how far along am I", and the unit rows below are a
                     list. Glowing the rows too would flatten that distinction. */}
-                <motion.div variants={fadeUp}>
+                <div>
                     <GlowCard radius={16} inner="p-5 sm:p-6">
                         <div className="flex items-center gap-5">
                             <ProgressRing
@@ -103,16 +99,16 @@ export default function LessonsPage() {
                             </div>
                         </div>
                     </GlowCard>
-                </motion.div>
+                </div>
 
-                <motion.ul variants={fadeUp} className="space-y-4">
+                <ul className="space-y-4">
                     {units.map((unit, i) => (
                         <li key={unit.id}>
                             <UnitRow unit={unit} done={done[i]} />
                         </li>
                     ))}
-                </motion.ul>
-            </motion.div>
+                </ul>
+            </div>
         </PageShell>
     );
 }

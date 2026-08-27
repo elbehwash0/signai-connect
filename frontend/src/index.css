@@ -113,6 +113,14 @@
 
   html {
     scroll-behavior: smooth;
+    /* Anchor navigation lands below the floating header pill instead of under
+       it. `--header-h` is measured by a ResizeObserver in `SiteHeader` and
+       declared `0px` in `:root`, so this is correct before the first measurement
+       and correct again after the `sm` breakpoint step. The extra 1.5rem is
+       breathing room: a heading flush against the pill reads as clipped.
+       Sections also carry a `scroll-mt-*` utility as a fallback for the one
+       browser family that still ignores `scroll-padding` on the root. */
+    scroll-padding-top: calc(var(--header-h) + 1.5rem);
   }
 
   body {
@@ -199,6 +207,41 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ── Quiet during a page change ──────────────────────────────────────────────
+   `html[data-route-animating]` is set by `RouteTransition` for the length of a
+   navigation (and cleared on a 1.6s failsafe, so a cancelled transition cannot
+   leave the page frozen).
+
+   A route transition is the most expensive frame the app ever draws: a container
+   fading and scaling, and up to thirty elements resolving out of a blur. Every
+   ambient decoration that keeps running through it is competing for the same
+   budget, and each one is re-rasterising a layer that is about to be blurred
+   over anyway. So they hold still for that second — the reader is looking at the
+   page arriving, not at a sphere drifting three pixels.
+
+   `animation-play-state: paused` rather than `animation: none`: paused keeps
+   each element exactly where its own phase had reached, so nothing snaps back to
+   its keyframe origin when the attribute is dropped. The transitions are killed
+   outright instead, because a hover that resolves mid-navigation is a response
+   to a pointer that has already left.
+
+   Unlayered on purpose. These selectors have to beat the `animation` shorthand
+   in `@layer components` — a shorthand resets `animation-play-state` to
+   `running`, and a layered rule cannot outrank a later layer no matter how
+   specific it is. Unlayered declarations outrank every layer. */
+html[data-route-animating] .art-halo,
+html[data-route-animating] .art-float,
+html[data-route-animating] .card-orb,
+html[data-route-animating] .card-dust,
+html[data-route-animating] .shimmer,
+html[data-route-animating] .border-glow-card:hover {
+  animation-play-state: paused;
+}
+html[data-route-animating] .art-lift,
+html[data-route-animating] .card-orbs {
+  transition: none;
 }
 
 /* ── Scrollbar ── */
@@ -527,7 +570,6 @@
     -webkit-mask-image: radial-gradient(closest-side circle at 50% 50%, #000 40%, transparent 100%);
     mask-image: radial-gradient(closest-side circle at 50% 50%, #000 40%, transparent 100%);
     animation: halo-sweep 26s linear infinite;
-    will-change: transform;
   }
   /* The rings turn, slowly enough that you only catch it if you stop on the card —
      which is the point of a backdrop. `translate` is a separate property here, so
@@ -573,7 +615,6 @@
   .art-float {
     animation: art-float-a 13s cubic-bezier(0.45, 0, 0.55, 1) infinite;
     transform-origin: 62% 72%;
-    will-change: transform;
   }
   /* Written as compounds on purpose. The class name is built at the call site from
      a prop, so a bare `.art-float-b` selector is never seen literally in the source
@@ -631,10 +672,21 @@
 
   /* The hover response. A transition rather than an animation, so it is reversible
      at any point — release the card halfway in and it returns from where it got to,
-     which an animation cannot do. */
+     which an animation cannot do.
+
+     No `will-change` here, and none on the three keyframed layers below either.
+     A static `will-change: transform` in a stylesheet is a promise that never
+     expires: it pins a composited layer for every one of these elements for the
+     whole life of the page, whether or not anything is moving. On `/team` that
+     was five renders, five halos and fifteen spheres holding layers while the
+     reader scrolled past them. The keyframed layers do not need the hint — an
+     infinite `transform` animation is promoted by the compositor on its own —
+     and this one trades a single promotion on first hover, which the 0.7s
+     duration absorbs, for twenty layers the rest of the time. Anything that
+     genuinely needs a hint for a one-off animation sets and clears it from JS,
+     the way `lib/routeReveal.ts` does. */
   .art-lift {
     transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform;
   }
 
   /* ── The floating spheres ──
@@ -662,7 +714,6 @@
       0 2px 5px rgb(var(--orb-edge) / 0.34),
       inset 0 -1px 2px rgb(var(--orb-edge) / 0.4);
     animation: orb-a 9s ease-in-out infinite;
-    will-change: transform;
   }
   .card-orb.orb-b {
     animation-name: orb-b;

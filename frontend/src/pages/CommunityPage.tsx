@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import PageShell, { PageHeading } from '../components/ui/PageShell';
 import AuroraBackground from '../components/ui/AuroraBackground';
 import Card from '../components/ui/Card';
@@ -13,7 +12,6 @@ import { Notifications, Forum } from '../components/ui/icons';
 import UserAvatar from '../components/UserAvatar';
 import { PostMenu, REACTIONS, ReactionControl, when } from '../components/PostActions';
 import { useDismiss } from '../lib/overlay';
-import { useMotion, useReveal } from '../lib/motion';
 import api from '../api';
 
 /**
@@ -80,8 +78,6 @@ interface AppNotification {
 export default function CommunityPage() {
     const myIdStr = localStorage.getItem('user_id') || '';
     const myId = Number(myIdStr);
-    const { fadeUp, stagger } = useMotion();
-    const feedReveal = useReveal<HTMLDivElement>({ amount: 0.1 });
 
     const [posts, setPosts] = useState<Post[]>([]);
     const [notifs, setNotifs] = useState<AppNotification[]>([]);
@@ -273,8 +269,14 @@ export default function CommunityPage() {
     };
     return (
         <PageShell contained background={<AuroraBackground />}>
-            <motion.div initial="hidden" animate="show" variants={stagger}>
-                <motion.div variants={fadeUp}>
+            {/* Plain boxes. The mount stagger that used to drive these three
+                blocks wrote an inline `opacity` onto each one, and the reveal
+                engine skips any element another animation already owns — so this
+                page ran its own fade and never got the route blur.
+                `lib/routeReveal` owns both halves now: the composer arrives with
+                the route, the feed as it is scrolled through. */}
+            <div>
+                <div>
                     <PageHeading
                         title="Community"
                         subtitle="Ask about a sign, share what you are learning, follow the people who help."
@@ -340,12 +342,12 @@ export default function CommunityPage() {
                             </div>
                         }
                     />
-                </motion.div>
+                </div>
 
                 {/* The composer glows; the feed below it does not. That contrast is
                     the point — the one thing this page wants you to do is write,
                     and a feed of glowing posts would bury it. */}
-                <motion.div variants={fadeUp}>
+                <div>
                     <GlowCard radius={16} inner="p-5 sm:p-6">
                         <form onSubmit={submitPost} className="flex flex-col gap-3">
                             <div className="flex items-start gap-3">
@@ -379,12 +381,8 @@ export default function CommunityPage() {
                             </div>
                         </form>
                     </GlowCard>
-                </motion.div>
-                <motion.div
-                    {...feedReveal}
-                    variants={fadeUp}
-                    className="mt-4 flex flex-col gap-4"
-                >
+                </div>
+                <div className="mt-4 flex flex-col gap-4">
                     {loading && (
                         <Card>
                             <p className="text-body-sm text-ink-3" role="status">
@@ -616,8 +614,8 @@ export default function CommunityPage() {
                             </Card>
                         );
                     })}
-                </motion.div>
-            </motion.div>
+                </div>
+            </div>
             <Drawer
                 open={bellOpen}
                 onClose={() => setBellOpen(false)}

@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import SiteFooter from './SiteFooter';
+import SplitHeadline from './SplitHeadline';
 
 interface PageShellProps {
     children: ReactNode;
@@ -16,8 +18,15 @@ interface PageShellProps {
     fullHeight?: boolean;
     /**
      * A decorative full-viewport layer painted behind the page (the dashboard's
-     * aurora). It is fixed, at z-0, and takes no pointer events; `<main>` is
-     * lifted above it. Purely visual — nothing interactive belongs in here.
+     * aurora). Purely visual — nothing interactive belongs in here.
+     *
+     * It is rendered into `#page-backdrop`, an app-level element *outside* the
+     * animated route container, and not into the page's own tree. It has to be:
+     * the layer is `position: fixed`, and the route container animates
+     * `transform`, which makes it a containing block — so a backdrop inside it is
+     * clipped to the container's box for the length of every transition. That is
+     * exactly the flat band that used to appear behind the header on arrival and
+     * fill in afterwards.
      */
     background?: ReactNode;
     className?: string;
@@ -35,10 +44,30 @@ interface PageShellProps {
  * indicator used to appear in place instead of travelling. The footer stays
  * inside — it belongs to the page and should leave with it.
  *
- * Sizing is pure flex, with no header-height arithmetic anywhere: the app shell
- * is `min-h-screen flex flex-col`, the route container is `flex-1 flex-col`, and
- * this fills it. A `fullHeight` page adds `min-h-0 overflow-hidden`, which lets
- * it shrink to exactly the space left under the header and scroll internally.
+ * Sizing. A normal page is pure flex and knows nothing about the header: the app
+ * shell is `min-h-screen flex flex-col`, the route container is `flex-1
+ * flex-col`, and this fills it and grows with its content.
+ *
+ * A `fullHeight` page needs one measured number, and this is why. `min-h-screen`
+ * is a *minimum*, so every `flex-1` below it resolves against an indefinite
+ * height — which means a child's `overflow-y-auto` has no height to scroll
+ * inside and reports its full content height instead. The chain then inflates
+ * from the bottom up: the dictionary's word list is 11,700px tall, so the aside
+ * became 11,700px tall, and so did the row, `<main>`, this shell, and the route
+ * container — a page pinned to the viewport rendering as a 12,000px document
+ * with a stretched canvas in it. `min-h-0` cannot fix that; it only permits
+ * shrinking, and there is nothing definite to shrink *to*.
+ *
+ * So the pinned pages take their height from the one number that is actually
+ * known: `100svh` minus the measured `--header-h` (a ResizeObserver in
+ * `SiteHeader` publishes it, and it is declared `0px` in `:root`, so this is
+ * never NaN before the first measurement). That is one definite height at the
+ * top of the chain; everything under it stays plain flex, and the inner lists
+ * scroll because they finally have a box to scroll in.
+ *
+ * `data-reveal-root` is where the route reveal starts walking. Everything below
+ * it is discovered from the DOM, so a page gets its entrance without wrapping
+ * anything by hand.
  */
 export default function PageShell({
     children,
@@ -48,41 +77,36 @@ export default function PageShell({
     background,
     className = '',
 }: PageShellProps) {
+    // Resolved in a layout effect rather than at render: the host is rendered by
+    // `App`, so on this component's first render it is not in the document yet.
+    // A layout effect plus one synchronous re-render still lands before paint.
+    const [host, setHost] = useState<HTMLElement | null>(null);
+    useLayoutEffect(() => {
+        setHost(document.getElementById('page-backdrop'));
+    }, []);
+
     return (
         <div
+            data-reveal-root=""
             className={[
-                'relative flex flex-1 flex-col bg-page text-ink',
-                // min-h-0 only on the pinned pages. On a normal page it would let
-                // the shell collapse under its own content and put the footer
-                // halfway up the screen.
-                fullHeight ? 'min-h-0 overflow-hidden' : '',
+                'relative flex flex-col text-ink',
+                // A definite height, only on the pinned pages — see the note
+                // above. It *replaces* `flex-1` rather than joining it: in a
+                // column flex container the main size comes from `flex-basis`,
+                // and `flex-1` is `flex: 1 1 0%`, so a `height` on the same
+                // element is never consulted. On a normal page `flex-1` is what
+                // makes the shell fill the route container and push the footer
+                // to the bottom.
+                fullHeight
+                    ? 'h-[calc(100svh_-_var(--header-h))] min-h-0 overflow-hidden'
+                    : 'flex-1',
             ].filter(Boolean).join(' ')}
         >
-            {/* ── Background layer ───────────────────────────────────────────
-                Ordered explicitly rather than with a negative z-index. This div
-                is a positioned child of a container that paints an opaque
-                `bg-page`, and a negative z-index would put it behind that
-                background — invisible. At z-0 it paints above the page colour,
-                and `<main>` is lifted to z-10 so every piece of content stays
-                over it. The header is already `relative z-40`.
-
-                It is `fixed`, so it must never sit under an ancestor that
-                animates `filter` — a filtered ancestor becomes the containing
-                block and the layer would scroll with the page. The route
-                container never blurs; only content blocks inside it do.
-
-                `pointer-events-none` is the contract: a click, a drag-select and
-                a scroll all have to pass through to the page. */}
-            {background && (
-                <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
-                    {background}
-                </div>
-            )}
+            {background && host && createPortal(background, host)}
             <main
                 id="main"
                 className={[
                     'flex-1',
-                    background ? 'relative z-10' : '',
                     // min-h-0 lets a flex child shrink below its content, which is
                     // what allows an inner list to scroll instead of pushing the
                     // page taller than the viewport.
@@ -98,7 +122,17 @@ export default function PageShell({
     );
 }
 
-/** Standard page title block, so every page's heading sits the same way. */
+/**
+ * Standard page title block, so every page's heading sits the same way.
+ *
+ * The heading is pre-split into words by `SplitHeadline` so the reveal can hand
+ * each one its own turn; the split is done in React rather than by the animation
+ * engine, because the DOM inside a heading belongs to React and a second writer
+ * would fight it. The action slot is marked `plain`: it holds live controls — a
+ * tab switcher with its own travelling indicator, a search field with a results
+ * popover — and a filter on their container re-anchors anything positioned
+ * inside it.
+ */
 export function PageHeading({
     title,
     subtitle,
@@ -111,12 +145,16 @@ export function PageHeading({
     return (
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
-                <h1 className="text-hero sm:text-hero-lg font-semibold text-ink tracking-tight">
+                <SplitHeadline className="text-hero sm:text-hero-lg font-semibold text-ink tracking-tight">
                     {title}
-                </h1>
+                </SplitHeadline>
                 {subtitle && <p className="mt-2 text-body-sm text-ink-3 max-w-2xl">{subtitle}</p>}
             </div>
-            {action && <div className="shrink-0">{action}</div>}
+            {action && (
+                <div data-reveal="plain" className="shrink-0">
+                    {action}
+                </div>
+            )}
         </div>
     );
 }

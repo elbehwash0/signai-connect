@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import Card, { CardHeader } from './ui/Card';
 import Button, { IconButton } from './ui/Button';
 import Field, { Select } from './ui/Field';
@@ -7,7 +6,6 @@ import Badge from './ui/Badge';
 import Drawer from './ui/Drawer';
 import { Delete, ManageAccounts, Add } from './ui/icons';
 import UserAvatar from './UserAvatar';
-import { useMotion } from '../lib/motion';
 import { useToast } from './ui/ToastStack';
 import api from '../api';
 
@@ -66,7 +64,6 @@ function reason(err: unknown, fallback: string) {
 }
 export default function UserManagementPanel() {
     const myId = localStorage.getItem('user_id') || '';
-    const { fadeUp, stagger } = useMotion();
     const { toast } = useToast();
 
     const [users, setUsers] = useState<User[]>([]);
@@ -176,8 +173,14 @@ export default function UserManagementPanel() {
     const learners = users.filter((u) => roleOf(u) === 'STUDENT').length;
 
     return (
-        <motion.div initial="hidden" animate="show" variants={stagger} className="flex flex-col gap-4">
-            <motion.div variants={fadeUp} className="grid gap-4 sm:grid-cols-3">
+        /* Plain boxes. The mount stagger that used to drive these two blocks ran
+           again on every tab switch and wrote an inline `opacity` onto each one,
+           which makes `lib/routeReveal` skip them — so this panel faded itself in
+           and never took the route blur. The engine owns both halves now. The
+           `Drawer` below is `fixed`; it must never sit under a filtered ancestor,
+           and as a sibling of the two content blocks it does not. */
+        <div className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-3">
                 <Card>
                     <p className="text-micro font-semibold uppercase tracking-wider text-ink-faint">
                         Accounts
@@ -202,9 +205,9 @@ export default function UserManagementPanel() {
                         {learners}
                     </p>
                 </Card>
-            </motion.div>
+            </div>
 
-            <motion.div variants={fadeUp}>
+            <div>
                 <Card padding="none">
                     <div className="flex flex-wrap items-end justify-between gap-4 p-5 sm:p-6">
                         <div className="min-w-0">
@@ -354,7 +357,7 @@ export default function UserManagementPanel() {
                         </table>
                     </div>
                 </Card>
-            </motion.div>
+            </div>
             <Drawer
                 open={adding}
                 onClose={() => setAdding(false)}
@@ -446,6 +449,6 @@ export default function UserManagementPanel() {
                     </div>
                 )}
             </Drawer>
-        </motion.div>
+        </div>
     );
 }

@@ -16,8 +16,7 @@
  * movement is dropped but a gentle opacity fade remains, so the state change is
  * still communicated (less movement, not no feedback).
  */
-import { useRef } from 'react'
-import { useInView, type Transition, type Variants } from 'motion/react'
+import { type TargetAndTransition, type Transition, type Variants } from 'motion/react'
 import { useReducedMotionSafe } from './useReducedMotionSafe'
 import {
     FAMILIES,
@@ -167,6 +166,10 @@ export function directional(
 /**
  * A list-parent stagger by named rate (`tight` | `base` | `relaxed`), to pair
  * with children that carry `fadeUp` / `directional`.
+ *
+ * For a *list whose items change* — an item added, a filter applied. Not for a
+ * page's arrival: `lib/routeReveal` owns that, on the route and on scroll, and a
+ * second driver on the same elements is what this file's `useReveal` used to be.
  */
 export function listStagger(
     rate: keyof typeof STAGGER = 'base',
@@ -184,23 +187,131 @@ export function listStagger(
     }
 }
 
-/**
- * Drive a variant off scroll position. Spread the result onto a `motion`
- * element that also carries `variants`: `ref` measures it, and `animate` flips
- * `hidden`→`show` once ~20% has entered the viewport. Reduced-motion callers
- * still get the reveal, because the paired variant's reduced form fades.
+/* `useReveal` was here: a `useInView` hook that returned `initial="hidden"` +
+   `animate` for a scroll reveal. It is gone rather than kept-and-unused, because
+   what it returns is precisely the thing that breaks the route transition. Motion
+   writes an inline `opacity` onto every element it drives, and `routeReveal`'s
+   `flatten()` skips any element that already carries one — that means another
+   animation owns it. So every block with a `useReveal` wrapper was a block the
+   route walk stepped over: it faded itself in on mount and then never blurred,
+   which is exactly the "only the text animates" the redesign was reported for.
+   Twelve files carried one. Scroll reveals now come from the engine's own
+   observer, which reveals below-the-fold blocks with the same weighting and the
+   same blur as the ones that arrive with the route. */
+
+/* ────────────────────────── route transitions ────────────────────────────────
+ *
+ * Two layers, deliberately kept apart:
+ *
+ *   1. the *route container* fades and scales — one element, no filter, so the
+ *      header, the fixed background layers and the sticky bars underneath it
+ *      keep their containing block;
+ *   2. the *content inside it* resolves from blurred to sharp, staggered and
+ *      weighted by role, so the page reads as typography arriving in order
+ *      rather than as a filter being lifted off a screenshot.
+ *
+ * The variant state names here are `hidden`/`shown`/`leaving`, distinct from the
+ * `hidden`/`show` pair used by `fadeUp` and friends above. That is on purpose:
+ * the two schemes must never cross-wire, because a page's existing scroll
+ * reveals stay on `show` and would otherwise be driven twice — once by scroll
+ * and once by the route.
  */
-export function useReveal<T extends Element = HTMLDivElement>(
-    opts: { amount?: number; once?: boolean } = {},
-) {
-    const ref = useRef<T>(null)
-    const inView = useInView(ref, {
-        once: opts.once ?? true,
-        amount: opts.amount ?? 0.2,
-    })
+
+/**
+ * The route curve.
+ *
+ * Not the app-wide `EASE` (`[0.22, 1, 0.36, 1]`), which front-loads its movement
+ * and lurches when stretched to the 616ms a page entrance runs for. This one
+ * keeps a long, even tail at that duration. `EASE` is unchanged; this is
+ * additive.
+ */
+export const ROUTE_EASE = [0.16, 1, 0.3, 1] as const
+
+/**
+ * How long a route transition runs, as a multiplier over the unscaled base
+ * below. `cinematic` is the shipped default on every route. `relaxed` exists so
+ * the high-frequency screens (`/translation`, `/lessons`, `/community`,
+ * `/dashboard`) can be dropped to a shorter transition later without anyone
+ * re-deriving a second set of timings by hand.
+ */
+export type RouteFeel = 'cinematic' | 'relaxed'
+const FEEL: Record<RouteFeel, number> = { cinematic: 2.2, relaxed: 1.55 }
+
+/**
+ * Unscaled *container* timings (s). Every shipped number is one of these × `FEEL`.
+ *
+ * The content half's numbers — lead, per-block step, word step, card step, the
+ * per-weight resolve duration and the exit — are not here; they are `BASE` in
+ * `lib/routeReveal.ts`, in milliseconds, next to the code that uses them. Two
+ * copies of the same arithmetic in two files is how the two halves drift apart.
+ */
+const ROUTE = {
+    exit: 0.15, // ×2.2 = 330ms
+    enter: 0.28, // ×2.2 = 616ms
+    hold: 0.0318, // ×2.2 =  70ms — the empty beat between out and in
+} as const
+
+/** Reduced motion: a crossfade that is still perceptible, and nothing else. */
+const ROUTE_IN_STILL: Transition = { duration: 0.13, ease: 'linear' }
+const ROUTE_OUT_STILL: Transition = { duration: 0.09, ease: 'linear' }
+
+export interface RouteOpts {
+    feel?: RouteFeel
+    reduced?: boolean
+}
+
+export interface RouteContainerProps {
+    initial: TargetAndTransition
+    animate: TargetAndTransition
+    exit: TargetAndTransition
+}
+
+/**
+ * The props for the element `AnimatePresence` keys on `pathname`.
+ *
+ * The enter carries the hold as a `delay`: the incoming page is mounted but at
+ * zero opacity for 70ms, which is the empty beat between the old page leaving
+ * and the new one arriving. Removing it makes the two halves touch and the
+ * transition reads as a dissolve rather than a cut-and-arrive.
+ */
+export function routeContainerFor({ feel = 'cinematic', reduced = false }: RouteOpts = {}): RouteContainerProps {
+    if (reduced) {
+        return {
+            initial: { opacity: 0 },
+            animate: { opacity: 1, transition: ROUTE_IN_STILL },
+            exit: { opacity: 0, transition: ROUTE_OUT_STILL },
+        }
+    }
+    const k = FEEL[feel]
+    const ease = bezier(ROUTE_EASE)
     return {
-        ref,
-        initial: 'hidden' as const,
-        animate: (inView ? 'show' : 'hidden') as 'show' | 'hidden',
+        initial: { opacity: 0, scale: 1.018 },
+        animate: {
+            opacity: 1,
+            scale: 1,
+            transition: { duration: ROUTE.enter * k, ease, delay: ROUTE.hold * k },
+        },
+        exit: {
+            opacity: 0,
+            scale: 0.9775,
+            transition: { duration: ROUTE.exit * k, ease },
+        },
     }
 }
+
+/** The shipped cinematic container: 330ms out, a 70ms beat, 616ms in. */
+export const routeContainer = routeContainerFor()
+
+/**
+ * What a revealed element *is* — the weights, the blur radii and the stagger
+ * rates — is not here. The content half of a route transition is run against the
+ * DOM by `lib/routeReveal.ts` rather than by Motion, because Motion animates
+ * `filter` from JS: one `style.filter` write per frame on the main thread, which
+ * re-rasterises the blurred layer every frame. On a page with a grid of cards
+ * that is the whole frame budget. The Web Animations API hands the same three
+ * properties to the compositor.
+ *
+ * What stays here is the outer half — one element, `opacity` and `scale`, no
+ * filter — because that one *is* declarative, is driven by `AnimatePresence`, and
+ * has to resolve an exit promise for `mode="wait"` to work at all.
+ */
