@@ -183,12 +183,25 @@ untouched (the `motion-reduce:` utilities already strip the movement).
 
 ---
 
-## Phases D–G — pending
+## Phase D — Per-page reveal motion
 
-- **D1–D12** per page (scroll reveals via `useReveal`/`listStagger`/`directional`
-  — this is where the "floor is not the goal" work actually lands).
+Scroll reveals are used for marketing/reference surfaces that sit below the
+page heading. Top-of-page headings stay immediate so route changes do not hide
+the page title from assistive tech or keyboard users. Reveals fire once via
+`useReveal()` and inherit the reduced-motion form from `useMotion()`/the shared
+variants: less travel, opacity feedback retained.
+
+| target | motion-lab source | status | notes |
+|---|---|---|---|
+| `TeamPage.tsx` | scroll reveal + stagger | ✅ done | team grid and "Built with" stack reveal on scroll; heading remains immediate |
+| `ContactUsPage.tsx` | scroll reveal + stagger | ✅ done | contact cards and reporting panel reveal on scroll; no fake form/send state added |
+
+## Phases E–G — pending
+
+- **Remaining Phase D pages** continue per page (scroll reveals via
+  `useReveal`/`listStagger`/`directional` — this is where the "floor is not the
+  goal" work actually lands).
 - **E** global ToastStack + built-from-token pieces (MultiStateButton for async
   actions where honesty-of-state matters).
 - **F** RTL mirroring (Drawer `x:'100%'` + any horizontal reveals) + a11y pass.
 - **G** verification.
-
