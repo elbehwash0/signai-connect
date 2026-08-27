@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useMotion, spring } from '../../lib/motion';
 import { useDismiss, useFocusTrap } from '../../lib/overlay';
@@ -30,6 +30,19 @@ interface DrawerProps {
 export default function Drawer({ open, onClose, title, children, footer }: DrawerProps) {
     const panelRef = useRef<HTMLDivElement>(null);
     const m = useMotion();
+    const [direction, setDirection] = useState<'ltr' | 'rtl'>(() => {
+        if (typeof window === 'undefined') return 'ltr';
+        return getComputedStyle(document.body).direction === 'rtl' ? 'rtl' : 'ltr';
+    });
+
+    /* Resolve the direction from the element that actually owns the transform.
+       This keeps a nested Arabic/RTL surface from borrowing the document's
+       physical left/right assumptions when the drawer is opened. */
+    useLayoutEffect(() => {
+        const panel = panelRef.current;
+        if (!panel) return;
+        setDirection(getComputedStyle(panel).direction === 'rtl' ? 'rtl' : 'ltr');
+    }, [open]);
 
     useFocusTrap(panelRef, open);
     useDismiss(panelRef, open, onClose);
@@ -55,7 +68,7 @@ export default function Drawer({ open, onClose, title, children, footer }: Drawe
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        transition={{ duration: m.reduced ? 0 : 0.2 }}
+                        transition={{ duration: m.reduced ? 0.16 : 0.2 }}
                         className="absolute inset-0 bg-black/45 backdrop-blur-sm"
                     />
 
@@ -64,11 +77,12 @@ export default function Drawer({ open, onClose, title, children, footer }: Drawe
                         role="dialog"
                         aria-modal="true"
                         aria-label={title}
-                        initial={m.reduced ? { opacity: 0 } : { x: '100%' }}
+                        initial={m.reduced ? { opacity: 0 } : { x: direction === 'rtl' ? '-100%' : '100%' }}
                         animate={m.reduced ? { opacity: 1 } : { x: 0 }}
-                        exit={m.reduced ? { opacity: 0 } : { x: '100%' }}
-                        transition={m.reduced ? { duration: 0 } : spring('gentle')}
-                        className="absolute top-0 right-0 h-full w-full sm:max-w-sm flex flex-col bg-card border-l border-line shadow-lg"
+                        exit={m.reduced ? { opacity: 0 } : { x: direction === 'rtl' ? '-100%' : '100%' }}
+                        transition={m.reduced ? { duration: 0.16, ease: 'linear' } : spring('gentle')}
+                        dir={direction}
+                        className={`absolute top-0 h-full w-full sm:max-w-sm flex flex-col bg-card shadow-lg ${direction === 'rtl' ? 'left-0 border-r border-line' : 'right-0 border-l border-line'}`}
                     >
                         <div className="flex items-center justify-between gap-2 shrink-0 px-4 py-3 border-b border-line">
                             <h2 className="text-nav-lg font-semibold tracking-tight text-ink truncate">{title}</h2>
