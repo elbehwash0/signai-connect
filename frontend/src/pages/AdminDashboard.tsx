@@ -1,14 +1,45 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import PageShell, { PageHeading } from '../components/ui/PageShell';
+import AuroraBackground from '../components/ui/AuroraBackground';
+import Card, { CardHeader } from '../components/ui/Card';
+import Field from '../components/ui/Field';
+import Badge from '../components/ui/Badge';
+import { Segmented } from '../components/ui/Pill';
+import { IconButton } from '../components/ui/Button';
+import { Delete } from '../components/ui/icons';
 import UserAvatar from '../components/UserAvatar';
 import AIToolsPanel from '../components/AIToolsPanel';
 import UserManagementPanel from '../components/UserManagementPanel';
+import { fetchAvailableWords } from '../lib/signApi';
+import { useMotion, useReveal } from '../lib/motion';
 import api from '../api';
 
-const AVATARS = [
-    'https://lh3.googleusercontent.com/aida-public/AB6AXuBoXDMm72I6ntFIbVa0DYJIhCQ2NF9ibFGOzLMpslL_IgreS77UypFHqMAzWi4gtrN6Jf8ALhBSgyWW19SPhPvanoCN2ZGDd9h5eILJpLgaos-lHbHXs-B-zjPt0LFzOxub7rwa9RGLcSaJBlSmjUXFjCfKIncPXg46coA5gvRLUTRKb4b3RTyUpP_zx_kh7abxCB_D57IEAwx55qnvRZcDFtw_DRfF5QKzw15RTEOC0hs4StG1ASvHRGavVj0J6RXIEvJlATpiBu0',
-    'https://lh3.googleusercontent.com/aida-public/AB6AXuBsSxEltwilN4gHnbtDXcG0-KXpum3FDONtGFJ3jfOX7wCP6oM0VpgKfecr7rD6jhyUOxUJYAH1SEenIsjMHhkLXLObzU6amGLnBzA79aq8HmWsYH-D_8YoN-DUyihmFuQTLruTPoTNcNPWboIhDZPQXT5HPCNHwP570pIzFslmjeTWuUagYI_8LxoELXuVZuhjGkDVvSmQljj22G-yeJvu-T81GCqwbEsgNh16LONMo3TsG4HHMkil7imnw2ZG_uInig71U2Pb60c',
-    'https://lh3.googleusercontent.com/aida-public/AB6AXuCGvicH-I6HUQskwcVtjYBUiQG9qGTlSIwxxXMQRSvsPePzX5a4GJSIVEGoKuC_0nXeCTrxluEDITHMxBkoIgqcG3hWGcX8yTkc-qu1w8hNbGjzgNaX0HazvTrdiWarMGWnZ19nRGdqDLaKw_XP2JCwuu5QaQ4Lw46Hl-8bmTJAU874jOAyjlO6gRqeHWZW71y8tuqZqzzO7Z_hx8bTAybkRKmsxG1dXMBxts8ZMfVMVs1MuqL2Tf8hyOOB2sqyEcno4xBiBJWUmfg',
+/**
+ * Admin: an overview, community moderation, and the two operator panels.
+ *
+ * Four things were wrong here beyond the palette. The page carried its own
+ * `w-72` sidebar nav and its own hand-rolled logout, duplicating `SiteHeader`,
+ * which already offers both — and its own Chrome-style profile dropdown whose
+ * name input was `disabled readOnly` and whose only working control was the
+ * avatar upload `SiteHeader` also owns. It printed a fake table footer,
+ * "Showing 1 to N of M posts", above a table that has no pagination. Its
+ * vocabulary tile was seeded with `totalSigns: 9`, a literal the backend still
+ * returns while the animator serves ~2,000 words; the count comes from
+ * `fetchAvailableWords` now, and the tile is simply absent until it answers
+ * rather than showing a number that is wrong. And the role breakdown was
+ * fetched on every load and never drawn — it is on the page now.
+ *
+ * The tab lives in `?tab=`, so a view of the admin area is a URL you can send
+ * to another admin.
+ */
+type Tab = 'dashboard' | 'ai-tools' | 'user-management';
+
+const TABS: { value: Tab; label: string }[] = [
+    { value: 'dashboard', label: 'Overview' },
+    { value: 'user-management', label: 'Users' },
+    { value: 'ai-tools', label: 'AI & data' },
 ];
 
 interface Post {
@@ -18,53 +49,71 @@ interface Post {
     userAvatar: string;
     content: string;
     timestamp: string;
-    reactions: {
-        like: number;
-        love: number;
-        care: number;
-        haha: number;
-        wow: number;
-        sad: number;
-        angry: number;
-    };
-    comments: any[];
+    reactions: Record<string, number>;
+    comments: unknown[];
 }
 
+const REACTIONS = ['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry'] as const;
+
+const sumReactions = (p: Post) =>
+    REACTIONS.reduce((n, k) => n + (p.reactions?.[k] || 0), 0);
+
+function Th({ children }: { children: React.ReactNode }) {
+    return (
+        <th className="p-4 text-micro font-semibold uppercase tracking-wider text-ink-faint">
+            {children}
+        </th>
+    );
+}
+
+/**
+ * A number, or an em dash while it is unknown.
+ *
+ * A stat tile that shows `0` before its request lands reads as a real zero, so
+ * an admin sees "no users" on every load. `undefined` is drawn as `—`.
+ */
+function Stat({ label, value }: { label: string; value?: number }) {
+    return (
+        <Card>
+            <p className="text-micro font-semibold uppercase tracking-wider text-ink-faint">
+                {label}
+            </p>
+            <p className="mt-2 text-hero font-semibold tracking-tight text-ink nums">
+                {value === undefined ? '—' : value}
+            </p>
+        </Card>
+    );
+}
 export default function AdminDashboard() {
-    const navigate = useNavigate();
     const myId = localStorage.getItem('user_id') || '';
-    const adminName = localStorage.getItem('user_name') || 'Admin';
-    const profilePicture = localStorage.getItem('profile_picture') || '';
+    const [params, setParams] = useSearchParams();
+    const { fadeUp, stagger } = useMotion();
+    const statsReveal = useReveal<HTMLDivElement>({ amount: 0.1 });
+    const moderationReveal = useReveal<HTMLDivElement>({ amount: 0.1 });
 
-    const [currentName, setCurrentName] = useState(adminName);
-    const [currentPic, setCurrentPic] = useState(profilePicture);
+    const param = params.get('tab');
+    const tab: Tab =
+        param === 'ai-tools' || param === 'user-management' ? param : 'dashboard';
+
+    const [adminName, setAdminName] = useState(localStorage.getItem('user_name') || 'Admin');
     const [isSuperAdmin, setIsSuperAdmin] = useState(false);
-    const [showProfileMenu, setShowProfileMenu] = useState(false);
-    const [searchParams] = useSearchParams();
-    const initialTabParam = searchParams.get('tab');
-    let initialTab: 'dashboard' | 'ai-tools' | 'user-management' = 'dashboard';
-    if (initialTabParam === 'ai-tools') initialTab = 'ai-tools';
-    else if (initialTabParam === 'user-management') initialTab = 'user-management';
-    const [activeTab, setActiveTab] = useState<'dashboard' | 'ai-tools' | 'user-management'>(initialTab);
-
-    const [stats, setStats] = useState({
-        totalUsers: 0,
-        activeUsers: 0,
-        studentUsers: 0,
-        teacherUsers: 0,
-        adminUsers: 0,
-        totalPosts: 0,
-        totalSigns: 9
-    });
-
+    const [stats, setStats] = useState<{
+        totalUsers: number;
+        activeUsers: number;
+        studentUsers: number;
+        teacherUsers: number;
+        adminUsers: number;
+        totalPosts: number;
+    } | null>(null);
+    /* null until the animator answers. The backend reports a hard-coded 9, so
+       printing its number would be a lie either way. */
+    const [signCount, setSignCount] = useState<number | null>(null);
     const [posts, setPosts] = useState<Post[]>([]);
-    const [searchQuery, setSearchQuery] = useState('');
+    const [query, setQuery] = useState('');
 
-    // Fetch stats, profile and posts list on mount
     useEffect(() => {
-        // Fetch stats
         api.get('/admin/stats/')
-            .then(res => {
+            .then((res) =>
                 setStats({
                     totalUsers: res.data.total_users,
                     activeUsers: res.data.active_users,
@@ -72,425 +121,212 @@ export default function AdminDashboard() {
                     teacherUsers: res.data.teacher_users,
                     adminUsers: res.data.admin_users,
                     totalPosts: res.data.total_posts,
-                    totalSigns: res.data.total_signs
-                });
-            })
-            .catch(err => {
-                console.error('Failed to load admin stats:', err);
-            });
+                }),
+            )
+            .catch(() => setStats(null));
 
-        // Fetch profile
+        api.get('/posts/')
+            .then((res) => setPosts(res.data))
+            .catch(() => setPosts([]));
+
         if (myId) {
             api.get(`/users/${myId}/profile/`)
-                .then(res => {
-                    const fullName = res.data.userName;
-                    const avatar = res.data.userAvatar;
-                    setCurrentName(fullName);
-                    setCurrentPic(avatar);
-                    setIsSuperAdmin(res.data.isSuperUser || false);
-                    localStorage.setItem('user_name', fullName);
-                    localStorage.setItem('profile_picture', avatar);
+                .then((res) => {
+                    setAdminName(res.data.userName);
+                    setIsSuperAdmin(Boolean(res.data.isSuperUser));
+                    localStorage.setItem('user_name', res.data.userName);
+                    localStorage.setItem('profile_picture', res.data.userAvatar);
                 })
-                .catch(err => {
-                    console.error('Failed to load admin profile on mount:', err);
+                .catch(() => {
+                    /* The header still shows the cached name. */
                 });
         }
-
-        // Fetch posts for moderation table
-        api.get('/posts/')
-            .then(res => {
-                setPosts(res.data);
-            })
-            .catch(err => {
-                console.error('Failed to load posts for moderation:', err);
-            });
     }, [myId]);
 
-    const handleLogout = () => {
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
-        localStorage.removeItem('user_role');
-        localStorage.removeItem('user_name');
-        localStorage.removeItem('profile_picture');
-        navigate('/login');
-    };
+    useEffect(() => {
+        const ac = new AbortController();
+        fetchAvailableWords({ signal: ac.signal })
+            .then((res) => setSignCount(res.counts?.total ?? res.words?.length ?? null))
+            .catch(() => setSignCount(null));
+        return () => ac.abort();
+    }, []);
 
-    const handleDeletePost = async (postId: number) => {
-        if (!confirm('Are you sure you want to delete this community post for moderation?')) return;
+    const deletePost = async (id: number) => {
+        if (!confirm('Delete this community post? This cannot be undone.')) return;
         try {
-            await api.delete(`/posts/${postId}/`);
-            setPosts(prev => prev.filter(p => p.id !== postId));
-            // Refresh stats
+            await api.delete(`/posts/${id}/`);
+            setPosts((prev) => prev.filter((p) => p.id !== id));
             const res = await api.get('/admin/stats/');
-            setStats(prev => ({ ...prev, totalPosts: res.data.total_posts }));
-        } catch (err) {
-            alert('Failed to delete post.');
+            setStats((prev) => (prev ? { ...prev, totalPosts: res.data.total_posts } : prev));
+        } catch {
+            alert('The post could not be deleted. Nothing was changed.');
         }
     };
 
-    const handleSelectPreset = async (url: string) => {
-        setCurrentPic(url);
-        localStorage.setItem('profile_picture', url);
-        try {
-            const res = await api.put('/users/update-profile/', {
-                profile_picture: url
-            });
-            localStorage.setItem('profile_picture', res.data.profile_picture);
-            setCurrentPic(res.data.profile_picture);
-        } catch (err) {
-            console.error('Failed to update preset avatar:', err);
-        }
-    };
-
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onloadend = async () => {
-                const result = reader.result as string;
-                setCurrentPic(result);
-                localStorage.setItem('profile_picture', result);
-                try {
-                    const res = await api.put('/users/update-profile/', {
-                        profile_picture: result
-                    });
-                    localStorage.setItem('profile_picture', res.data.profile_picture);
-                    setCurrentPic(res.data.profile_picture);
-                } catch (err) {
-                    console.error('Failed to upload avatar:', err);
-                }
-            };
-            reader.readAsDataURL(file);
-        }
-    };
-
-    const filteredPosts = posts.filter(post => 
-        post.userName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        post.content.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-
-    const sumReactions = (p: Post) => {
-        return (
-            (p.reactions?.like || 0) +
-            (p.reactions?.love || 0) +
-            (p.reactions?.care || 0) +
-            (p.reactions?.haha || 0) +
-            (p.reactions?.wow || 0) +
-            (p.reactions?.sad || 0) +
-            (p.reactions?.angry || 0)
-        );
-    };
+    const q = query.trim().toLowerCase();
+    const shown = q
+        ? posts.filter(
+              (p) =>
+                  p.userName.toLowerCase().includes(q) || p.content.toLowerCase().includes(q),
+          )
+        : posts;
 
     return (
-        <div className="bg-[#06060b] text-[#f8fafc]  antialiased overflow-hidden h-screen w-full flex flex-row relative">
-            {/* Sidebar */}
-            <aside className="hidden lg:flex flex-col w-72 h-full bg-[#0d0d14] border-r border-white/[0.06] flex-shrink-0 z-40">
-                <div className="flex flex-col h-full justify-between p-4">
-                    <div className="flex flex-col gap-6">
-                        {/* Profile Header */}
-                        <div className="flex gap-3 items-center px-2 py-3 border-b border-white/[0.06]">
-                            <UserAvatar
-                                url={currentPic}
-                                name={currentName}
-                                userId={myId}
-                                className="size-12 shadow-lg border-2 border-slate-700/50 cursor-pointer"
-                                onClick={() => setShowProfileMenu(prev => !prev)}
+        <PageShell contained background={<AuroraBackground />}>
+            <motion.div initial="hidden" animate="show" variants={stagger}>
+                <motion.div variants={fadeUp}>
+                    <PageHeading
+                        title="Admin"
+                        subtitle={`Signed in as ${adminName}${isSuperAdmin ? ' · super admin' : ''}.`}
+                        action={
+                            <Segmented
+                                options={TABS}
+                                value={tab}
+                                onChange={(v) => setParams(v === 'dashboard' ? {} : { tab: v })}
+                                label="Admin section"
                             />
-                            <div className="flex flex-col">
-                                <h1 className="text-white text-base font-bold leading-normal truncate max-w-[150px]">{currentName}</h1>
-                                <p className="text-[#94a3b8] text-xs font-normal leading-normal">
-                                    {isSuperAdmin ? 'Super Admin' : 'Admin'}
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Navigation */}
-                        <nav className="flex flex-col gap-1">
-                            {/* Dashboard is active */}
-                            <button onClick={() => setActiveTab('dashboard')} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors group text-left ${activeTab === 'dashboard' ? 'bg-[#6C5CE7]/10 text-[#2b6cee] border border-[#2b6cee]/20 shadow-sm' : 'text-[#94a3b8] hover:bg-white/5 hover:text-white'}`}>
-                                <span className="material-symbols-outlined text-[24px]">dashboard</span>
-                                <span className="text-sm font-medium">Dashboard</span>
-                            </button>
-                            
-                            {/* User Management */}
-                            <button onClick={() => setActiveTab('user-management')} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors group text-left ${activeTab === 'user-management' ? 'bg-[#6C5CE7]/10 text-[#2b6cee] border border-[#2b6cee]/20 shadow-sm' : 'text-[#94a3b8] hover:bg-white/5 hover:text-white'}`}>
-                                <span className={`material-symbols-outlined text-[24px] ${activeTab === 'user-management' ? 'text-[#2b6cee]' : 'group-hover:text-[#2b6cee]'} transition-colors`}>group</span>
-                                <span className="text-sm font-medium">User Management</span>
-                            </button>
-                            
-                            {/* AI Training & Dataset Management */}
-                            <button 
-                                onClick={() => setActiveTab('ai-tools')} 
-                                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors group text-left ${activeTab === 'ai-tools' ? 'bg-[#6C5CE7]/10 text-[#2b6cee] border border-[#2b6cee]/20 shadow-sm' : 'text-[#94a3b8] hover:bg-white/5 hover:text-white'}`}
-                            >
-                                <span className={`material-symbols-outlined text-[24px] ${activeTab === 'ai-tools' ? 'text-[#2b6cee]' : 'group-hover:text-[#2b6cee]'} transition-colors`}>psychology</span>
-                                <span className="text-sm font-medium">AI & Data Suite</span>
-                            </button>
-
-                            {/* Divider & User App Link */}
-                            <div className="h-px bg-slate-800 my-2 w-full"></div>
-                            <button 
-                                onClick={() => navigate('/dashboard')} 
-                                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[#94a3b8] hover:bg-white/5 hover:text-white transition-colors group text-left"
-                            >
-                                <span className="material-symbols-outlined text-[24px] group-hover:text-white transition-colors">home</span>
-                                <span className="text-sm font-medium">User Dashboard</span>
-                            </button>
-                        </nav>
-                    </div>
-
-                    {/* Footer Actions */}
-                    <div className="flex flex-col gap-1 pt-4 border-t border-[#2d3748]">
-                        <button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[#94a3b8] hover:bg-red-500/10 hover:text-red-400 transition-colors group text-left">
-                            <span className="material-symbols-outlined text-[24px] group-hover:text-red-400 transition-colors">logout</span>
-                            <span className="text-sm font-medium">Log Out</span>
-                        </button>
-                    </div>
-                </div>
-            </aside>
-
-            {/* Main Content */}
-            <main className="flex-1 flex flex-col h-full overflow-y-auto bg-[#06060b] relative">
-                {/* Mobile Header Placeholder */}
-                <div className="lg:hidden flex items-center justify-between p-4 bg-[#1a2233] border-b border-[#2d3748]">
-                    <span className="text-white font-bold text-lg">Arabic SignAI</span>
-                    <button onClick={handleLogout} className="text-white" title="Log Out">
-                        <span className="material-symbols-outlined">logout</span>
-                    </button>
-                </div>
-
-                {activeTab === 'ai-tools' ? (
-                    <div className="flex-1 overflow-y-auto">
+                        }
+                    />
+                </motion.div>
+                {tab === 'ai-tools' ? (
+                    <motion.div variants={fadeUp}>
                         <AIToolsPanel />
-                    </div>
-                ) : activeTab === 'user-management' ? (
-                    <div className="flex-1 overflow-y-auto">
+                    </motion.div>
+                ) : tab === 'user-management' ? (
+                    <motion.div variants={fadeUp}>
                         <UserManagementPanel />
-                    </div>
+                    </motion.div>
                 ) : (
-                    <div className="flex flex-col max-w-[1200px] w-full mx-auto p-4 md:p-8 gap-8">
-                        {/* Welcome Section */}
-                        <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
-                            <div className="flex flex-col gap-2">
-                                <h2 className="text-white text-3xl md:text-4xl font-bold tracking-tight">Dashboard Overview</h2>
-                                <p className="text-[#94a3b8] text-base">Welcome back, {currentName}. Here's what's happening today.</p>
-                            </div>
-                        </div>
+                    <>
+                        <motion.div
+                            {...statsReveal}
+                            variants={fadeUp}
+                            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+                        >
+                            <Stat label="Registered users" value={stats?.totalUsers} />
+                            <Stat label="Active users" value={stats?.activeUsers} />
+                            <Stat label="Community posts" value={stats?.totalPosts} />
+                            {signCount !== null && (
+                                <Stat label="Signs the animator can render" value={signCount} />
+                            )}
+                        </motion.div>
 
-                    {/* Stats Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6">
-                        <div className="flex flex-col gap-4 rounded-xl p-6 bg-[#1a2233] border border-[#2d3748] shadow-sm">
-                            <div className="flex justify-between items-start">
-                                <div className="p-2 bg-blue-900/20 rounded-lg text-[#2b6cee]">
-                                    <span className="material-symbols-outlined">group</span>
+                        <motion.div
+                            {...moderationReveal}
+                            variants={fadeUp}
+                            className="mt-4"
+                        >
+                            <Card>
+                                <CardHeader
+                                    title="Accounts by role"
+                                    subtitle="From /admin/stats/, counted at page load."
+                                />
+                                <div className="mt-4 flex flex-wrap gap-2">
+                                    <Badge tone="accent">Students {stats?.studentUsers ?? '—'}</Badge>
+                                    <Badge tone="neutral">Teachers {stats?.teacherUsers ?? '—'}</Badge>
+                                    <Badge tone="warn">Admins {stats?.adminUsers ?? '—'}</Badge>
                                 </div>
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400">
-                                    Real-time
-                                </span>
-                            </div>
-                            <div>
-                                <p className="text-[#94a3b8] text-sm font-medium">Total Users</p>
-                                <p className="text-white text-3xl font-bold mt-1">{stats.totalUsers}</p>
-                            </div>
-                        </div>
+                            </Card>
+                        </motion.div>
 
-                        <div className="flex flex-col gap-4 rounded-xl p-6 bg-[#1a2233] border border-[#2d3748] shadow-sm">
-                            <div className="flex justify-between items-start">
-                                <div className="p-2 bg-green-900/20 rounded-lg text-[#01d85c]">
-                                    <span className="material-symbols-outlined">bolt</span>
-                                </div>
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-green-500/10 text-[#01d85c]">
-                                    Active
-                                </span>
-                            </div>
-                            <div>
-                                <p className="text-[#94a3b8] text-sm font-medium">Active Users</p>
-                                <p className="text-white text-3xl font-bold mt-1">{stats.activeUsers}</p>
-                            </div>
-                        </div>
-
-                        <div className="flex flex-col gap-4 rounded-xl p-6 bg-[#1a2233] border border-[#2d3748] shadow-sm">
-                            <div className="flex justify-between items-start">
-                                <div className="p-2 bg-purple-900/20 rounded-lg text-purple-400">
-                                    <span className="material-symbols-outlined">forum</span>
-                                </div>
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-500/10 text-purple-400">
-                                    Posts
-                                </span>
-                            </div>
-                            <div>
-                                <p className="text-[#94a3b8] text-sm font-medium">Community Posts</p>
-                                <p className="text-white text-3xl font-bold mt-1">{stats.totalPosts}</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Content Management Section */}
-                    <div className="flex flex-col gap-4">
-                        <div className="flex items-center justify-between">
-                            <h3 className="text-white text-xl font-bold tracking-tight">Community Moderation</h3>
-                            <div className="flex gap-2">
-                                <div className="relative group">
-                                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-[#8888A0]">
-                                        <span className="material-symbols-outlined text-[20px]">search</span>
-                                    </span>
-                                    <input 
-                                        value={searchQuery}
-                                        onChange={(e) => setSearchQuery(e.target.value)}
-                                        className="pl-10 pr-4 py-2 bg-[#1a2233] border border-[#2d3748] rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-[#6C5CE7]/50 placeholder-slate-600 outline-none" 
-                                        placeholder="Search content..." 
-                                        type="text" 
+                        <motion.div variants={fadeUp} className="mt-4">
+                            <Card padding="none">
+                                <div className="flex flex-wrap items-end justify-between gap-4 p-5 sm:p-6">
+                                    <div className="min-w-0">
+                                        <h2 className="text-headline-section font-semibold tracking-tight text-ink">
+                                            Community moderation
+                                        </h2>
+                                        <p className="mt-1 text-body-sm text-ink-3">
+                                            {shown.length} of {posts.length} posts shown. Deleting
+                                            one removes it for everybody.
+                                        </p>
+                                    </div>
+                                    <Field
+                                        label="Search posts"
+                                        type="search"
+                                        value={query}
+                                        onChange={(e) => setQuery(e.target.value)}
+                                        placeholder="Author or content"
+                                        className="w-full sm:w-64"
                                     />
                                 </div>
-                            </div>
-                        </div>
-
-                        <div className="rounded-xl border border-[#2d3748] bg-[#1a2233] overflow-hidden shadow-sm">
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left border-collapse">
-                                    <thead>
-                                        <tr className="bg-white/5 border-b border-[#2d3748]">
-                                            <th className="p-4 text-xs font-semibold uppercase tracking-wider text-[#94a3b8] w-[25%]">Author</th>
-                                            <th className="p-4 text-xs font-semibold uppercase tracking-wider text-[#94a3b8] w-[40%]">Post Content</th>
-                                            <th className="p-4 text-xs font-semibold uppercase tracking-wider text-[#94a3b8] w-[15%]">Reactions</th>
-                                            <th className="p-4 text-xs font-semibold uppercase tracking-wider text-[#94a3b8] w-[10%]">Comments</th>
-                                            <th className="p-4 text-xs font-semibold uppercase tracking-wider text-[#94a3b8] text-right w-[10%]">Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-[#2d3748]">
-                                        {filteredPosts.length > 0 ? (
-                                            filteredPosts.map(post => (
-                                                <tr key={post.id} className="group hover:bg-white/5 transition-colors">
+                                <div className="overflow-x-auto border-t border-line">
+                                    <table className="w-full text-left">
+                                        <thead>
+                                            <tr className="border-b border-line bg-surface-hover">
+                                                <Th>Author</Th>
+                                                <Th>Post</Th>
+                                                <Th>Reactions</Th>
+                                                <Th>Comments</Th>
+                                                <th className="p-4 text-end text-micro font-semibold uppercase tracking-wider text-ink-faint">
+                                                    <span className="sr-only">Actions</span>
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {shown.map((post) => (
+                                                <tr
+                                                    key={post.id}
+                                                    className="border-b border-line last:border-0 transition-colors duration-200 hover:bg-surface-hover"
+                                                >
                                                     <td className="p-4">
                                                         <div className="flex items-center gap-3">
                                                             <UserAvatar
                                                                 url={post.userAvatar}
                                                                 name={post.userName}
                                                                 userId={post.userId}
-                                                                className="size-10 flex-shrink-0"
+                                                                className="size-9 shrink-0"
                                                             />
-                                                            <span className="font-medium text-white truncate max-w-[150px]" title={post.userName}>{post.userName}</span>
+                                                            <span className="truncate text-body-sm font-medium text-ink">
+                                                                {post.userName}
+                                                            </span>
                                                         </div>
                                                     </td>
-                                                    <td className="p-4">
-                                                        <p className="text-sm text-slate-300 line-clamp-2 max-w-[400px]" title={post.content}>{post.content}</p>
+                                                    <td className="max-w-md p-4">
+                                                        <p className="line-clamp-2 text-body-sm text-ink-3">
+                                                            {post.content}
+                                                        </p>
                                                     </td>
-                                                    <td className="p-4">
-                                                        <div className="flex items-center gap-1.5">
-                                                            <span className="material-symbols-outlined text-[18px] text-blue-400">thumb_up</span>
-                                                            <span className="text-sm text-slate-300 font-semibold">{sumReactions(post)}</span>
-                                                        </div>
+                                                    <td className="p-4 text-body-sm text-ink-3 nums">
+                                                        {sumReactions(post)}
                                                     </td>
-                                                    <td className="p-4">
-                                                        <div className="flex items-center gap-1.5">
-                                                            <span className="material-symbols-outlined text-[18px] text-purple-400">forum</span>
-                                                            <span className="text-sm text-slate-300 font-semibold">{post.comments?.length || 0}</span>
-                                                        </div>
+                                                    <td className="p-4 text-body-sm text-ink-3 nums">
+                                                        {post.comments?.length || 0}
                                                     </td>
-                                                    <td className="p-4 text-right">
-                                                        <button 
-                                                            onClick={() => handleDeletePost(post.id)}
-                                                            className="text-[#8888A0] hover:text-red-500 transition-colors p-2 rounded hover:bg-red-500/10"
-                                                            title="Delete Post"
+                                                    <td className="p-4 text-end">
+                                                        <IconButton
+                                                            label={`Delete post by ${post.userName}`}
+                                                            variant="ghost"
+                                                            onClick={() => deletePost(post.id)}
                                                         >
-                                                            <span className="material-symbols-outlined text-[20px]">delete</span>
-                                                        </button>
+                                                            <Delete
+                                                                aria-hidden="true"
+                                                                className="size-4"
+                                                            />
+                                                        </IconButton>
                                                     </td>
                                                 </tr>
-                                            ))
-                                        ) : (
-                                            <tr>
-                                                <td colSpan={5} className="p-8 text-center text-slate-500 text-sm">
-                                                    No posts found.
-                                                </td>
-                                            </tr>
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-
-                            {/* Pagination/Footer */}
-                            <div className="flex items-center justify-between px-4 py-3 border-t border-[#2d3748] bg-white/5">
-                                <div className="text-xs text-[#94a3b8]">
-                                    Showing <span className="font-medium">1</span> to <span className="font-medium">{filteredPosts.length}</span> of <span className="font-medium">{posts.length}</span> posts
+                                            ))}
+                                            {shown.length === 0 && (
+                                                <tr>
+                                                    <td
+                                                        colSpan={5}
+                                                        className="p-8 text-center text-body-sm text-ink-3"
+                                                    >
+                                                        {posts.length === 0
+                                                            ? 'No community posts yet.'
+                                                            : 'No post matches that search.'}
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
                                 </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                            </Card>
+                        </motion.div>
+                    </>
                 )}
-            </main>
-
-            {/* Profile Dropdown Window (Google Chrome profile menu style) */}
-            {showProfileMenu && (
-                <div 
-                    className="absolute rounded-2xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#0d0d14] shadow-2xl p-6 z-50 text-slate-900 dark:text-slate-100 flex flex-col items-center w-80 animate-fade-in"
-                    style={{ top: '64px', left: '16px' }}
-                >
-                    {/* Large Avatar */}
-                    <div className="relative group mb-4">
-                        <UserAvatar
-                            url={currentPic}
-                            name={currentName}
-                            userId={myId}
-                            className="size-20 border-4 border-slate-100 dark:border-white/[0.06] text-3xl font-bold"
-                        />
-                        <label className="absolute bottom-0 right-0 p-1.5 bg-[#6C5CE7] hover:bg-blue-600 text-white rounded-full border border-white dark:border-white/[0.06] cursor-pointer shadow-md transition-colors flex items-center justify-center">
-                            <span className="material-symbols-outlined text-[16px]">edit</span>
-                            <input type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
-                        </label>
-                    </div>
-
-                    {/* Display Info (Disabled to prevent changing the name) */}
-                    <div className="w-full text-center mb-4">
-                        <input
-                            type="text"
-                            value={currentName}
-                            disabled={true}
-                            readOnly={true}
-                            className="w-full text-center text-lg font-bold bg-transparent border-b border-transparent focus:outline-none px-2 py-0.5 text-[#8888A0] cursor-not-allowed"
-                            title="Name is set by database administrator"
-                            placeholder="Admin Name"
-                        />
-                        <p className="text-xs text-[#94a3b8] mt-1">
-                            {isSuperAdmin ? 'Super Admin' : 'Admin'}
-                        </p>
-                    </div>
-
-                    {/* Preset Avatars Selection */}
-                    <div className="w-full border-t border-slate-100 dark:border-white/[0.06] pt-4 mb-4">
-                        <p className="text-xs font-semibold text-slate-500 dark:text-[#8888A0] mb-2 text-left">Choose preset avatar</p>
-                        <div className="flex justify-center gap-2">
-                            {AVATARS.map((url, i) => (
-                                <UserAvatar
-                                    key={i}
-                                    url={url}
-                                    name={currentName}
-                                    userId={i}
-                                    className="size-8 cursor-pointer border border-slate-200 hover:scale-110 active:scale-95 transition-all"
-                                    onClick={() => handleSelectPreset(url)}
-                                />
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className="w-full flex flex-col gap-2 border-t border-slate-100 dark:border-white/[0.06] pt-4">
-                        <button
-                            onClick={() => setShowProfileMenu(false)}
-                            className="w-full py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 font-semibold rounded-lg text-sm transition-colors"
-                        >
-                            Done
-                        </button>
-                        <button
-                            onClick={handleLogout}
-                            className="w-full py-2 bg-red-500/10 hover:bg-red-500/20 text-red-500 font-semibold rounded-lg text-sm transition-colors"
-                        >
-                            Log Out
-                        </button>
-                    </div>
-                </div>
-            )}
-        </div>
+            </motion.div>
+        </PageShell>
     );
 }
