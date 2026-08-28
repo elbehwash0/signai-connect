@@ -868,6 +868,219 @@ console for `localhost:8000/api/users/1/profile/` are the backend rejecting the
 verification port, not a regression — the user's own dev server on 3001/5173 is the
 allowed origin.
 
+---
+
+## Task 3 — the nav indicator, rebuilt as a `FluidTabs` fill
+
+Brief: take the motion of the `FluidTabs` demo, not its roles. One new spring for
+every selection in the app. Restore the nav on the working screens as a condensed
+icon rail. Turn the indicator from an underline into a fill.
+
+### The indicator was invisible to exactly the people who had one
+
+`FOCUS_PATHS` — the screens that dropped the nav pill down to a logo and an account
+menu — is `/translation`, `/text-to-sign`, `/dictionary`, `/lessons`, `/lesson-play`,
+`/community`. `APP_LINKS`, the nav a signed-in reader gets, is `/text-to-sign`,
+`/dictionary`, `/lessons`, `/community`.
+
+All four app links are in `FOCUS_PATHS`. So for a signed-in user the nav was hidden
+on every page the nav could point at, and the indicator had a page to mark on none of
+them. It only ever appeared for signed-out visitors on `/team` and `/contact`.
+
+The fix is not to bring the labels back — the objection they were removed for is
+real, a second row of labelled pills does compete with a camera feed's own controls
+for the same strip of screen. It is to keep the links and drop the labels. Measured in
+the pane, the four signed-in labels are 89 + 97 + 83 + 106 = 375px wide; the same four
+as glyphs are 4 × 44 = 176px. Just under 200px back, and the row still says everything
+it said. `/lessons` verified: five links (dashboard logo included), each `44 × 44`,
+each with an `aria-label` *and* a `title`, the active one carrying `aria-current="page"`
+and the fill.
+
+### Underline → fill
+
+The old indicator was `layoutId="nav-underline"`, `-bottom-0.5 h-0.5`, driven by
+`spring('snap')`. Two reasons it had to change, in this order:
+
+1. **A 2px rule under a 44×44 glyph reads as an artefact, not a state.** With labels
+   there is a word for the rule to underline. With a glyph there is a square, and a
+   hairline under one edge of it looks like a rendering bug.
+2. `spring('snap')` in the *motion* family is stiffness 1204.1 / damping 69.1. Those
+   numbers were fitted against a measured ~150ms opacity change. The nav indicator is
+   a projected layout animation whose distance is whatever the gap between two links
+   happens to be — 40px between two glyphs, ~300px across the public bar. At 300px
+   `snap` is visibly abrupt; at 40px the softer `ui` tier overshoots.
+
+So: one absolutely positioned `bg-accent` fill at `inset-0`, `rounded-full`, sibling
+to the label rather than a background on it, so projection can move it without
+touching the text.
+
+### One new spring, and only one
+
+```ts
+export const INDICATOR_SPRING: Transition = {
+    type: 'spring',
+    stiffness: 380,
+    damping: 34,
+    mass: 0.75,
+}
+```
+
+`mass: 0.75` is also *why this cannot be a token*: `SpringToken` in
+`lib/transitions.ts` documents `mass` as "1 by construction", and that file is
+generated — hand-editing it is how the generated set and the shipped set drift apart.
+
+Three call sites share it: `Pill.tsx`'s `Thumb`, the nav indicator, and `FluidTabs`.
+A selection moving anywhere in the app now moves at one speed.
+
+None of the three reaches it directly. They all call `useIndicatorTransition()`,
+which returns `{ duration: 0 }` under `useReducedMotionSafe()` — reduced motion gets
+*an indicator that does not travel*, not no indicator. Routing it through a hook is
+what makes the reduced-motion form impossible to forget at a call site.
+
+`grep -rn "stiffness" frontend/src` → `lib/transitions.ts` (generated) and this one
+constant. Nothing else. `Drawer`'s `spring('gentle')` and `Button`'s `spring('snap')`
+were left exactly as they were, as instructed.
+
+### The label colour flip is CSS, and the numbers are written twice
+
+`LABEL_TRANSITION = { duration: 0.28, ease: [0.32, 0.72, 0, 1] }` and
+`LABEL_COLOR_CLASS = 'transition-colors duration-[280ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none'`
+hold the same two numbers, on purpose, adjacent so that changing one alone is hard to
+miss.
+
+The duplication is not avoidable. Every label colour in this app is a `var()`-backed
+token, and Motion cannot interpolate a `var()`, so the flip has to be a CSS
+transition. And Tailwind reads class names out of the *source text*, so an arbitrary
+value cannot be assembled from an object at runtime. Verified in the built CSS:
+`280ms` and `cubic-bezier(.32,.72,0,1)` are both present in
+`dist/assets/index-C12vzVzm.css`.
+
+The object form currently has no Motion consumer. Its doc comment says so rather than
+claiming otherwise — it is the canonical number the class string is derived from.
+
+The flip runs slightly slower than the fill so the two land together; a label that
+turns before the fill arrives reads as two separate events.
+
+### Roles: taken where a panel swaps, refused where it does not
+
+| Control | Role | Why |
+| --- | --- | --- |
+| `SiteHeader` nav | `<nav aria-label>` + `NavLink` + `aria-current="page"` | Links. Each is a URL. |
+| `AdminDashboard` sections | real `tablist` (`FluidTabs`) | Selecting one **replaces** the region below with a different one. |
+| `DictionaryPage` tier filter | `Segmented`, `aria-pressed` | Narrows a list **in place**. No panel. |
+| `TranslationModes` | `SegmentedNav`, links | Each mode is its own URL — shareable, bookmarkable, back-button. |
+
+Announcing the dictionary filter as a tab would promise a panel relationship that
+does not exist. The motion is identical either way; only the announcement differs.
+
+`AdminDashboard` is now a genuine APG automatic-activation tablist. Verified in the
+pane, one assertion per line:
+
+- three tabs, each `44` tall, one `tabindex="0"` and two `-1` — one tab stop for the strip
+- `aria-selected` true on exactly one
+- ids agree both ways: `admin-tab-user-management` ⇄ `admin-panel-user-management`
+- ArrowRight `user-management` → `ai-tools`: selection, focus, `?tab=`, and the panel's ids all moved together
+- ArrowRight from the last tab wrapped to the first (a tablist is a ring, not a slider)
+- `End` → `ai-tools`, `Home` → `dashboard`
+- the panel is `role="tabpanel"` `tabIndex={-1}`, so following `aria-controls` lands somewhere even though the first thing inside is a heading, not a control
+
+Panel ids are never passed around. `tabIds(idBase, value)` derives both halves from
+one prefix, and both the strip and the page call it — there is no id to get wrong.
+
+### Two nav forms, one `layoutId`
+
+`NAV_INDICATOR = 'nav-indicator'` is shared by the labelled pill and the glyph rail.
+The two never render at the same time, and `SiteHeader` lives above the animated
+route container so it never unmounts — so navigating from `/team` (labels) to
+`/lessons` (rail) hands the *same* fill from one form to the other.
+
+Evidence it travels rather than snapping, captured mid-flight in the pane after a
+click from `/team` (66px wide) to `/contact` (84px wide):
+
+```
+fill inline style: transform: translate3d(-78.7344px, 0px, 0px) scale(0.788037, 1);
+                   transform-origin: 50% 50% 0px; opacity: 1;
+fill box: x 691, w 66      link box: x 761, w 84
+```
+
+Motion has placed the fill back at `/team`'s box and is animating it to identity at
+`/contact`'s. It is frozen at that first frame because the verification pane never
+advances `requestAnimationFrame` — which is itself the proof, since an indicator that
+merely reappeared in place would carry no inline transform at all. Note *what* is
+animating: `translate3d` and `scale`, not `width` or `left`. And exactly one fill
+exists in the document, not one per link.
+
+### Hash links get no indicator. That is the choice, written down
+
+The brief offered two options: reuse `Prose.tsx`'s `useActiveSection`, or give hash
+links no indicator. **No indicator.**
+
+The fill is bound to `aria-current="page"`. A scroll position is not a page. An
+indicator that slid as the reader scrolled the landing page would claim a navigation
+that had not happened — which is the "honesty of state" non-negotiable, in the small.
+The practical cost of the other option seals it: it would mean running a scroll-spy
+for landing-page ids on every route in the app, since the header is mounted once and
+outlives every page.
+
+Verified signed-out on `/team`: `/#features` and `/#about` carry no fill; `/team`
+carries `aria-current="page"` and the fill.
+
+### `FluidTabs`: what could not come across, and what it became
+
+Four things in the demo could not be copied as-is. Each is recorded in the file's
+header comment, not just here:
+
+| Demo | Here | Why |
+| --- | --- | --- |
+| `use(FluidTabsContext)` | `useContext` | `use` is React 19. This app is 18.3.1. |
+| `"use client"` | dropped | A Next.js App Router directive. No server rendering here; left in, it would be decoration. |
+| `cn()` from `@/lib/utils` | template strings | `clsx` is **not** in `package.json`, `vite.config.ts` aliases only `motion`/`motion/react` (no `@`), and no new dependency is allowed. Template strings are what every other component in this repo already does. |
+| shadcn palette | app tokens | `bg-muted`/`bg-background` → `bg-surface`/`bg-card`/`bg-page`; `bg-primary` → `bg-accent`; `text-primary-foreground` → `text-on-accent`; `ring` → `ring-accent/40`. |
+
+What *is* taken verbatim is the shape of the motion: one absolutely positioned fill
+carrying a `layoutId`, so projection moves it between tabs instead of cross-fading
+two of them, with the label colour on a separate, slightly slower curve.
+
+`[&_svg]:size-[18px]` — an arbitrary variant with a descendant combinator, supported
+since Tailwind 3.1 — compiles under 3.4 as written. Confirmed in the built CSS:
+`svg{width:18px`. It sizes whatever icon a caller passes without threading a `size`
+prop through every tab.
+
+### Also fixed: the mobile menu was hidden on the working screens
+
+The hamburger used to be gated on the same flag as the desktop pill, so on the six
+`FOCUS_PATHS` a narrow viewport got no nav *and* no way to reach one. It is now
+ungated. Verified at 375px on `/lessons`: the `Open menu` button is `44 × 44` with
+`aria-controls="nav-sheet"`; opening it traps focus inside the sheet, sets
+`aria-expanded="true"`, and lists all four links at 44px each with `aria-current`
+on `/lessons`.
+
+### Checks
+
+- `npm run build` clean — `tsc -b && vite build`, 2401 modules, 9.17s, CSS 68.90 kB (gzip 13.29), JS 638.75 kB (gzip 198.92)
+- `grep -rn "stiffness" frontend/src` → `transitions.ts` + `INDICATOR_SPRING` only
+- `grep -rn "blur(0px)" frontend/src` → two hits, both WAAPI keyframes in `routeReveal.ts`
+- `grep -rn "will-change" frontend/src` → comments only, no declarations
+- `grep -rn "layoutId" frontend/src` → three owners: `NAV_INDICATOR`, `FluidTabs`'s per-instance id, `Pill`'s per-instance thumb id. No two strips share one.
+- console on the admin route: only the pre-existing CORS rejections for the verification port
+
+### Not verified, stated plainly
+
+**Reduced motion could not be exercised.** The pane offers no
+`prefers-reduced-motion` emulation, so `useIndicatorTransition()` returning
+`{ duration: 0 }` is verified by reading it, not by watching it. The same for
+`motion-reduce:transition-none` on the label flip.
+
+**No screenshot.** The pane refuses one — "not displayed, so the page is not
+compositing frames" — which is the same limitation that freezes the projection at its
+first frame. Every claim above is a DOM or CSS measurement, not a look at a picture.
+
+**Perceived smoothness of the fill's travel is unmeasured here** for the same reason.
+What to check in a real browser: click across the widest gap in the public bar (`How
+it works` → `Contact`) and the narrowest in the rail (two adjacent glyphs), and
+confirm one spring reads as deliberate at both distances — that is the whole reason
+`INDICATOR_SPRING` exists instead of a tier.
+
 
 
 

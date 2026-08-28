@@ -4,7 +4,7 @@ import PageShell, { PageHeading } from '../components/ui/PageShell';
 import Card, { CardHeader } from '../components/ui/Card';
 import Field from '../components/ui/Field';
 import Badge from '../components/ui/Badge';
-import { Segmented } from '../components/ui/Pill';
+import FluidTabs, { tabIds } from '../components/ui/FluidTabs';
 import { IconButton } from '../components/ui/Button';
 import { Delete } from '../components/ui/icons';
 import UserAvatar from '../components/UserAvatar';
@@ -39,6 +39,46 @@ const TABS: { value: Tab; label: string }[] = [
     { value: 'user-management', label: 'Users' },
     { value: 'ai-tools', label: 'AI & data' },
 ];
+
+/**
+ * Prefix for the tab/panel id pairs, so both halves derive the same two ids.
+ *
+ * These three are a genuine `tablist`: selecting one *replaces* the region below
+ * with a different one. That is why this page uses `FluidTabs` where the
+ * dictionary's availability filter — which narrows a list in place — keeps
+ * `Segmented`'s `aria-pressed`. Announcing a filter as a tab promises a panel
+ * relationship that is not there.
+ */
+const ID_BASE = 'admin';
+
+/**
+ * The panel half of the tablist.
+ *
+ * One wrapper whose ids follow the selection, rather than three wrappers with two
+ * of them empty: only the selected branch is rendered, so only one panel exists
+ * at a time and the APG asks nothing more than that.
+ *
+ * `tabIndex={-1}` makes it focusable without adding a tab stop, which is what
+ * lets a reader who follows `aria-controls` from the tab actually land in the
+ * region — the first thing inside is often a heading or a statistic, not a
+ * control. `outline-none` for the same reason `<main>` has it: a `tabindex="-1"`
+ * container also takes focus when a pointer presses inert text inside it, and a
+ * ring around the whole page on an ordinary click is not information.
+ */
+function Panel({ value, children }: { value: Tab; children: React.ReactNode }) {
+    const { tabId, panelId } = tabIds(ID_BASE, value);
+    return (
+        <div
+            id={panelId}
+            role="tabpanel"
+            aria-labelledby={tabId}
+            tabIndex={-1}
+            className="outline-none"
+        >
+            {children}
+        </div>
+    );
+}
 
 interface Post {
     id: number;
@@ -184,45 +224,47 @@ export default function AdminDashboard() {
                 title="Admin"
                 subtitle={`Signed in as ${adminName}${isSuperAdmin ? ' · super admin' : ''}.`}
                 action={
-                    <Segmented
-                        options={TABS}
+                    <FluidTabs
+                        tabs={TABS}
                         value={tab}
                         onChange={(v) => setParams(v === 'dashboard' ? {} : { tab: v })}
                         label="Admin section"
+                        idBase={ID_BASE}
                     />
                 }
             />
-            {tab === 'ai-tools' ? (
-                <AIToolsPanel />
-            ) : tab === 'user-management' ? (
-                <UserManagementPanel />
-            ) : (
-                <>
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        <Stat label="Registered users" value={stats?.totalUsers} />
-                        <Stat label="Active users" value={stats?.activeUsers} />
-                        <Stat label="Community posts" value={stats?.totalPosts} />
-                        {signCount !== null && (
-                            <Stat label="Signs the animator can render" value={signCount} />
-                        )}
-                    </div>
+            <Panel value={tab}>
+                {tab === 'ai-tools' ? (
+                    <AIToolsPanel />
+                ) : tab === 'user-management' ? (
+                    <UserManagementPanel />
+                ) : (
+                    <>
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <Stat label="Registered users" value={stats?.totalUsers} />
+                            <Stat label="Active users" value={stats?.activeUsers} />
+                            <Stat label="Community posts" value={stats?.totalPosts} />
+                            {signCount !== null && (
+                                <Stat label="Signs the animator can render" value={signCount} />
+                            )}
+                        </div>
 
-                    <div className="mt-4">
-                        <Card>
-                            <CardHeader
-                                title="Accounts by role"
-                                subtitle="From /admin/stats/, counted at page load."
-                            />
-                            <div className="mt-4 flex flex-wrap gap-2">
-                                <Badge tone="accent">Students {stats?.studentUsers ?? '—'}</Badge>
-                                <Badge tone="neutral">Teachers {stats?.teacherUsers ?? '—'}</Badge>
-                                <Badge tone="warn">Admins {stats?.adminUsers ?? '—'}</Badge>
-                            </div>
-                        </Card>
-                    </div>
+                        <div className="mt-4">
+                            <Card>
+                                <CardHeader
+                                    title="Accounts by role"
+                                    subtitle="From /admin/stats/, counted at page load."
+                                />
+                                <div className="mt-4 flex flex-wrap gap-2">
+                                    <Badge tone="accent">Students {stats?.studentUsers ?? '—'}</Badge>
+                                    <Badge tone="neutral">Teachers {stats?.teacherUsers ?? '—'}</Badge>
+                                    <Badge tone="warn">Admins {stats?.adminUsers ?? '—'}</Badge>
+                                </div>
+                            </Card>
+                        </div>
 
-                    <div className="mt-4">
-                        <Card padding="none">
+                        <div className="mt-4">
+                            <Card padding="none">
                                 <div className="flex flex-wrap items-end justify-between gap-4 p-5 sm:p-6">
                                     <div className="min-w-0">
                                         <h2 className="text-headline-section font-semibold tracking-tight text-ink">
@@ -314,10 +356,11 @@ export default function AdminDashboard() {
                                         </tbody>
                                     </table>
                                 </div>
-                        </Card>
-                    </div>
-                </>
-            )}
+                            </Card>
+                        </div>
+                    </>
+                )}
+            </Panel>
         </PageShell>
     );
 }

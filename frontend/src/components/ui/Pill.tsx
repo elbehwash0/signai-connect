@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { NavLink } from 'react-router-dom';
-import { useMotion, spring } from '../../lib/motion';
+import { LABEL_COLOR_CLASS, useIndicatorTransition } from '../../lib/motion';
 
 /**
  * The design's rounded surface container — the shape the navbar, toolbars and
@@ -25,7 +25,7 @@ export function Pill({
 
 const SEG_BASE =
     'relative inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 min-h-11 ' +
-    'text-body-sm font-medium transition-colors duration-200 cursor-pointer whitespace-nowrap';
+    `text-body-sm font-medium cursor-pointer whitespace-nowrap ${LABEL_COLOR_CLASS}`;
 const SEG_ON = 'text-on-accent';
 const SEG_OFF = 'text-ink-3 hover:text-ink';
 
@@ -35,15 +35,20 @@ const SEG_OFF = 'text-ink-3 hover:text-ink';
  * `layoutId` is what makes it slide rather than blink out of one segment and
  * into the other — the selection stays one object the eye can follow, so the
  * switch reads as a state change rather than two separate things happening.
+ *
+ * The spring is `INDICATOR_SPRING`, shared with the nav indicator and
+ * `FluidTabs`, so a selection moving anywhere in the app moves at one speed.
+ * It used to be `spring('snap')`, which is fitted for ~150ms opacity changes and
+ * reads abrupt over the distance a segment fill actually travels.
  */
 function Thumb({ id }: { id: string }) {
-    const m = useMotion();
+    const transition = useIndicatorTransition();
     return (
         <motion.span
             layoutId={id}
             aria-hidden="true"
             className="absolute inset-0 rounded-full bg-accent shadow-sm"
-            transition={m.reduced ? { duration: 0 } : spring('snap')}
+            transition={transition}
         />
     );
 }
@@ -103,7 +108,9 @@ export function SegmentedNav({
  *
  * `aria-pressed` rather than a tablist, because these do not switch between
  * tabpanels — announcing them as tabs would promise a panel relationship that
- * does not exist.
+ * does not exist. Where selecting really does swap a panel, use `FluidTabs`,
+ * which is a real `tablist` with arrow-key navigation. The motion is identical
+ * either way: both share `INDICATOR_SPRING`.
  */
 export function Segmented<T extends string>({
     options,

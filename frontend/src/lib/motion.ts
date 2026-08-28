@@ -39,6 +39,64 @@ export const APP_FAMILY: FamilyName = 'motion'
 export const spring = (name: TierName, family: FamilyName = APP_FAMILY): SpringToken =>
     springToken(name, family)
 
+/**
+ * The selection indicator's spring — the one hand-written spring in the app.
+ *
+ * Everything else comes from `transitions.ts`, which is generated, and whose
+ * tiers were fitted against curves measured on ~150–300ms opacity and scale
+ * changes. The indicator is a different problem: it is a *projected* layout
+ * animation, so its distance is whatever the gap between two nav items happens
+ * to be, and the same spring has to read as deliberate across 40px and as quick
+ * across 300px. `snap` (stiffness 1204, damping 69) is visibly abrupt at the
+ * long end, and `ui` overshoots at the short one.
+ *
+ * `mass: 0.75` is also why this cannot be a token: `SpringToken` fixes mass at 1
+ * by construction. Three call sites share it — `Pill`'s `Thumb`, the nav
+ * indicator and `FluidTabs` — so a selection moving anywhere in the app moves at
+ * one speed. Reach it through `useIndicatorTransition()` rather than directly,
+ * so the reduced-motion form cannot be forgotten at a call site.
+ */
+export const INDICATOR_SPRING: Transition = {
+    type: 'spring',
+    stiffness: 380,
+    damping: 34,
+    mass: 0.75,
+}
+
+/**
+ * The label's colour flip, timed to land with the indicator rather than ahead of
+ * it. A selected label that turns before the fill reaches it reads as two
+ * separate events.
+ *
+ * Kept as an object because it is the canonical form of the number, and mirrored
+ * literally in `LABEL_COLOR_CLASS` for the CSS side. Every label flip in the app
+ * is currently a CSS transition rather than a Motion `color` animation — Motion
+ * cannot interpolate a `var()`-based colour token, and every label colour here is
+ * one — so this object has no Motion call site today. It is the reference the
+ * class string is derived from, and the thing to hand a Motion `transition` if a
+ * label ever flips between two literal colours.
+ *
+ * The duplication is deliberate and unavoidable: Tailwind reads class names out of
+ * the source text, so an arbitrary value cannot be built from this at runtime.
+ * They are adjacent so that changing one without the other is hard to miss.
+ */
+export const LABEL_TRANSITION: Transition = { duration: 0.28, ease: [0.32, 0.72, 0, 1] }
+
+/** `LABEL_TRANSITION` as classes. `motion-reduce` drops it to an instant flip. */
+export const LABEL_COLOR_CLASS =
+    'transition-colors duration-[280ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none'
+
+/**
+ * The indicator's transition for the current reduced-motion preference.
+ *
+ * Reduced motion gets `duration: 0`, not "no indicator": the fill still ends up
+ * under the selected item, it simply does not travel there. The state change is
+ * still communicated, which is the rule everything here has to satisfy.
+ */
+export function useIndicatorTransition(): Transition {
+    return useReducedMotionSafe() ? { duration: 0 } : INDICATOR_SPRING
+}
+
 /** Canonical travel distances (px) and stagger rates (s) for the app family. */
 const TRAVEL = FAMILIES[APP_FAMILY].travel
 const STAGGER = FAMILIES[APP_FAMILY].stagger

@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import UserAvatar from '../UserAvatar';
 import { useAuth } from '../../lib/auth';
-import { useMotion, spring } from '../../lib/motion';
+import { useMotion, LABEL_COLOR_CLASS, useIndicatorTransition } from '../../lib/motion';
 import { useDismiss, useFocusTrap } from '../../lib/overlay';
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
@@ -56,12 +56,15 @@ const APP_LINKS: NavItem[] = [
 ];
 
 /**
- * Pages that get the minimal header: the logo and the account menu, nothing else.
+ * Pages whose nav condenses to a glyph rail: the labels drop, the links stay.
  *
  * These are the working screens — a camera feed, a player, a lesson, a feed —
- * where a second row of pills competes with the page's own controls for the same
- * strip of screen. The links are not lost: the account menu carries all of them,
- * and the logo goes to the dashboard.
+ * where a second row of *labelled* pills competes with the page's own controls
+ * for the same strip of screen. What they used to get was no nav at all, and for
+ * a signed-in reader that is every app link in the bar: all four `APP_LINKS`
+ * paths are in this set, so the nav and its indicator were hidden on precisely
+ * the screens where the indicator had something to say. A row of 44×44 glyphs is
+ * 176px against the labels' 375px, and says the same thing.
  */
 const FOCUS_PATHS = new Set([
     '/translation',
@@ -73,7 +76,18 @@ const FOCUS_PATHS = new Set([
 ]);
 
 const LINK_BASE =
-    'relative text-nav sm:text-nav-lg font-medium transition-colors duration-200 whitespace-nowrap py-1';
+    'relative inline-flex items-center justify-center rounded-full px-3 sm:px-4 min-h-11 ' +
+    'text-nav sm:text-nav-lg font-medium whitespace-nowrap';
+
+/**
+ * The one `layoutId` the nav owns.
+ *
+ * Shared by the full-label pill and the condensed icon rail on purpose: the two
+ * forms never render at the same time, and the header itself never unmounts, so
+ * navigating from `/team` (labels) to `/lessons` (rail) hands the same fill from
+ * one form to the other and it travels instead of reappearing somewhere else.
+ */
+const NAV_INDICATOR = 'nav-indicator';
 
 export default function SiteHeader({ transparent = false }: { transparent?: boolean }) {
     const { isLoggedIn, isAdmin, name, userId, avatarUrl, logout } = useAuth();
@@ -82,10 +96,14 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
     const rowRef = useRef<HTMLElement>(null);
     const location = useLocation();
     const m = useMotion();
+    const indicator = useIndicatorTransition();
 
+    /* The working screens keep the nav, condensed to glyphs, rather than losing
+       it: for a signed-in user all four app links *are* working screens, so
+       hiding the pill on them hid the nav — and its indicator — everywhere the
+       indicator had anything to say. */
     const focus = FOCUS_PATHS.has(location.pathname);
     const links = isLoggedIn ? APP_LINKS : PUBLIC_LINKS;
-    const showLinks = !focus;
 
     useFocusTrap(sheetRef, sheetOpen);
     useDismiss(sheetRef, sheetOpen, () => setSheetOpen(false));
@@ -192,37 +210,70 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
                     <Logo size={18} />
                 </Link>
 
-                {/* Desktop: the link pill. */}
-                {showLinks && (
-                    <div className={`hidden sm:flex items-center gap-4 sm:gap-10 rounded-xl px-4 sm:px-8 py-2.5 sm:py-3 ${pill}`}>
-                        {links.map((l) =>
-                            l.hash ? (
-                                <HashLink key={l.hash} id={l.hash} className={`${LINK_BASE} text-ink-2 hover:text-ink`}>
-                                    {l.label}
-                                </HashLink>
-                            ) : (
-                                <NavLink key={l.to} to={l.to!} className={LINK_BASE}>
-                                    {({ isActive }) => (
-                                        <span className={isActive ? 'text-accent' : 'text-ink-2 hover:text-ink transition-colors duration-200'}>
-                                            {l.label}
-                                            {/* Slides between links rather than
-                                                cutting, so the eye can follow which
-                                                page it moved to. */}
-                                            {isActive && (
-                                                <motion.span
-                                                    layoutId="nav-underline"
-                                                    aria-hidden="true"
-                                                    className="absolute -bottom-0.5 left-0 right-0 h-0.5 rounded-full bg-accent"
-                                                    transition={m.reduced ? { duration: 0 } : spring('snap')}
-                                                />
-                                            )}
+                {/* Desktop: the link pill, in one of two forms. Labels where
+                    there is room for them, and a condensed icon rail on the
+                    working screens — which for a signed-in user is every one of
+                    the four app links, so without the rail the nav indicator
+                    would never be visible to them at all. */}
+                <div className={`hidden sm:flex items-center gap-1 rounded-xl px-2 py-1.5 sm:px-3 sm:py-2 ${pill}`}>
+                    {links.map((l) =>
+                        l.hash ? (
+                            /* No indicator on a hash link. The fill is bound to
+                               `aria-current="page"`, and a scroll position is not
+                               a page: an indicator that slid as the reader
+                               scrolled would claim a navigation that had not
+                               happened. `Prose.tsx`'s `useActiveSection` is the
+                               other option the brief offered and this is the one
+                               taken — it would also mean running a scroll-spy for
+                               landing-page ids on every route in the app. */
+                            <HashLink
+                                key={l.hash}
+                                id={l.hash}
+                                className={`${LINK_BASE} ${LABEL_COLOR_CLASS} text-ink-2 hover:text-ink`}
+                            >
+                                {focus ? <SheetIcon label={l.label} size={18} /> : l.label}
+                            </HashLink>
+                        ) : (
+                            <NavLink
+                                key={l.to}
+                                to={l.to!}
+                                /* On the rail the glyph carries no words, so the
+                                   accessible name has to come from here. With
+                                   labels showing, the text *is* the name and a
+                                   duplicate `aria-label` would override it. */
+                                aria-label={focus ? l.label : undefined}
+                                title={focus ? l.label : undefined}
+                                className={({ isActive }) =>
+                                    `${LINK_BASE} ${LABEL_COLOR_CLASS} ${focus ? 'w-11 px-0' : ''} ${
+                                        isActive ? 'text-on-accent' : 'text-ink-2 hover:text-ink'
+                                    }`
+                                }
+                            >
+                                {({ isActive }) => (
+                                    <>
+                                        {/* A fill rather than an underline: it
+                                            survives the drop to a 44×44 glyph,
+                                            where a 2px rule under an icon reads
+                                            as an artefact. Slides between links
+                                            so the eye can follow which page it
+                                            moved to. */}
+                                        {isActive && (
+                                            <motion.span
+                                                layoutId={NAV_INDICATOR}
+                                                aria-hidden="true"
+                                                className="absolute inset-0 rounded-full bg-accent shadow-sm"
+                                                transition={indicator}
+                                            />
+                                        )}
+                                        <span className="relative z-10 inline-flex items-center">
+                                            {focus ? <SheetIcon label={l.label} size={18} /> : l.label}
                                         </span>
-                                    )}
-                                </NavLink>
-                            ),
-                        )}
-                    </div>
-                )}
+                                    </>
+                                )}
+                            </NavLink>
+                        ),
+                    )}
+                </div>
 
                 <div className={`flex items-center gap-1 rounded-full p-0.5 sm:p-1 ${pill}`}>
                     <ThemeToggle />
@@ -249,25 +300,24 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
 
                     {/* Mobile: one labelled control that opens the sheet. The design
                         has no small-screen story, and a 4-link pill overflows below
-                        about 380px. On the working screens there is no link pill to
-                        collapse, so there is nothing for this to open. */}
-                    {showLinks && (
-                        <button
-                            type="button"
-                            onClick={() => setSheetOpen((v) => !v)}
-                            aria-expanded={sheetOpen}
-                            aria-controls="nav-sheet"
-                            aria-label={sheetOpen ? 'Close menu' : 'Open menu'}
-                            className="sm:hidden inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-full text-ink-2 hover:text-ink hover:bg-surface-hover transition-colors duration-200 cursor-pointer"
-                        >
-                            {sheetOpen ? <Close size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
-                        </button>
-                    )}
+                        about 380px. It is no longer hidden on the working screens:
+                        the desktop rail decided those pages keep their nav, and a
+                        phone is where losing it costs most. */}
+                    <button
+                        type="button"
+                        onClick={() => setSheetOpen((v) => !v)}
+                        aria-expanded={sheetOpen}
+                        aria-controls="nav-sheet"
+                        aria-label={sheetOpen ? 'Close menu' : 'Open menu'}
+                        className="sm:hidden inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-full text-ink-2 hover:text-ink hover:bg-surface-hover transition-colors duration-200 cursor-pointer"
+                    >
+                        {sheetOpen ? <Close size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+                    </button>
                 </div>
             </nav>
 
             <AnimatePresence>
-                {sheetOpen && showLinks && (
+                {sheetOpen && (
                     <motion.div
                         id="nav-sheet"
                         ref={sheetRef}
@@ -324,14 +374,6 @@ export default function SiteHeader({ transparent = false }: { transparent?: bool
 }
 
 /**
- * Link to a section of the landing page.
- *
- * A real `<a href="/#id">`, so middle-click and "open in new tab" work and the
- * target is visible in the status bar. The click handler only takes over for a
- * plain left-click: on the landing page it scrolls, and from anywhere else it
- * routes to `/#id`, where LandingPage's own hash effect scrolls on arrival.
- */
-/**
  * Resolve the skip link's target the way `href="#main"` cannot.
  *
  * For the length of a route transition there are two pages in the document, and
@@ -348,6 +390,14 @@ function liveMain(): HTMLElement | null {
     return found[found.length - 1] ?? null;
 }
 
+/**
+ * Link to a section of the landing page.
+ *
+ * A real `<a href="/#id">`, so middle-click and "open in new tab" work and the
+ * target is visible in the status bar. The click handler only takes over for a
+ * plain left-click: on the landing page it scrolls, and from anywhere else it
+ * routes to `/#id`, where LandingPage's own hash effect scrolls on arrival.
+ */
 function HashLink({
     id,
     children,
@@ -388,9 +438,12 @@ function HashLink({
     );
 }
 
-/** Icons for the mobile sheet, where a bare list of words is hard to scan. */
-function SheetIcon({ label }: { label: string }) {
-    const size = 16;
+/**
+ * Icons for the mobile sheet, where a bare list of words is hard to scan — and
+ * for the condensed desktop rail, where the glyph is the whole control. One
+ * mapping for both, so a link cannot pick up two different glyphs.
+ */
+function SheetIcon({ label, size = 16 }: { label: string; size?: number }) {
     switch (label) {
         case 'Translate': return <Translate size={size} aria-hidden="true" />;
         case 'Dictionary': return <MenuBook size={size} aria-hidden="true" />;
