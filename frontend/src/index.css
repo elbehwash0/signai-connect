@@ -350,6 +350,156 @@ html[data-route-animating] .tile {
     }
   }
 
+  /* ── Sweep button ───────────────────────────────────────────────────────────
+     The `sweep` variant's moving parts. In CSS rather than as Tailwind classes
+     on the component, because all three things that make it correct are cascade
+     problems: the pointer trigger has to sit inside `@media (hover: hover)` and
+     this project does not enable Tailwind's `hoverOnlyWhenSupported`; the RTL
+     mirror has to beat the LTR rule by specificity rather than by hoping the
+     variant sort puts it later; and the reduced-motion form has to override a
+     blanket `!important`. As stacked arbitrary variants those become strings you
+     have to compile to check.
+
+     The fill is one element clipped to a circle at the inline start, and the dot
+     visible at rest is not a second element — it is that same circle at a 4px
+     radius. Growing it to 160% is the whole flood.
+
+     160%, not the demo's `scale-[100.8]`: a percentage radius resolves against
+     the element's own diagonal, so one number covers a 100px chip and a 600px
+     full-width bar with no per-size arithmetic and no guess about how wide the
+     caller made it. The bound is provable rather than tuned — as the width grows
+     the ratio of "distance to the far corner" to that reference tends to √2, so
+     anything past 142% covers every button this app can produce. 160% is that
+     with room.
+
+     `clip-path` is on the allowed list but it is not a compositor property in
+     Chrome: the fill layer repaints each frame. That layer is a flat accent
+     rectangle with no text in it, which is the cheapest thing in the document to
+     repaint. The compositable alternative — a small circle scaled up — needs the
+     button's measured width to pick a scale factor, which is exactly the guess
+     `scale-[100.8]` was. */
+  .btn-sweep {
+    --sweep-origin: 1.25rem;
+    --sweep-travel: 10px;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  [dir='rtl'] .btn-sweep,
+  .btn-sweep[dir='rtl'] {
+    --sweep-origin: calc(100% - 1.25rem);
+    --sweep-travel: -10px;
+  }
+  .btn-sweep-fill {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: rgb(var(--accent));
+    clip-path: circle(4px at var(--sweep-origin) 50%);
+    transition: clip-path 460ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .btn-sweep-rest {
+    position: relative;
+    z-index: 1;
+  }
+  /* Absolutely positioned, so it adds nothing to the button's width: the resting
+     layer alone decides how wide the control is, which is what lets this one
+     carry a trailing arrow the resting layer does not have. The padding is what
+     keeps that arrow off the clip — the narrowest size still holds 28px of it
+     against roughly 20px of arrow. */
+  .btn-sweep-in {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    color: rgb(var(--on-accent));
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--sweep-travel)));
+  }
+  /* Both layers travel the same way — towards the inline end, with the flood
+     behind them — so the words read as being pushed along by the fill rather than
+     as two labels crossfading in place. 300ms against the fill's 460ms: the
+     words have to be legible before the accent finishes arriving under them. */
+  .btn-sweep-rest,
+  .btn-sweep-in {
+    transition:
+      opacity 300ms cubic-bezier(0.23, 1, 0.32, 1),
+      transform 300ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  /* Two triggers, one state. The pointer half is gated on a real hover-capable
+     pointer, for the reason `.tile` is: a bare `:hover` fires on tap and then
+     stays applied until you touch something else, which on a phone leaves the
+     button permanently swept. `:focus-visible` is deliberately *not* gated — a
+     keyboard user gets no hover at all, and the fill is how this control says it
+     is the one Enter will fire. */
+  @media (hover: hover) and (pointer: fine) {
+    .btn-sweep:hover .btn-sweep-fill {
+      clip-path: circle(160% at var(--sweep-origin) 50%);
+    }
+    .btn-sweep:hover .btn-sweep-rest {
+      opacity: 0;
+      transform: translateX(var(--sweep-travel));
+    }
+    .btn-sweep:hover .btn-sweep-in {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+  .btn-sweep:focus-visible .btn-sweep-fill {
+    clip-path: circle(160% at var(--sweep-origin) 50%);
+  }
+  .btn-sweep:focus-visible .btn-sweep-rest {
+    opacity: 0;
+    transform: translateX(var(--sweep-travel));
+  }
+  .btn-sweep:focus-visible .btn-sweep-in {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  /* Reduced motion: the same state change, told in colour alone. The fill starts
+     already covering the control and fades in, so nothing travels and nothing
+     grows, and the label still swaps because that swap is the information.
+
+     The two `!important`s are not laziness. The blanket rule near the top of this
+     file zeroes every `transition-duration` with `!important`, which is right for
+     movement and wrong here: 120ms of colour is not motion, and an instant hard
+     flip on hover is harsher than the thing the preference asked to remove. This
+     is the one place that shouts back, and only over `opacity`.
+
+     Declared after the two trigger blocks on purpose — `transform: none` has to
+     land on the `:hover`/`:focus-visible` rules too, and it does that by source
+     order at equal specificity rather than by a third `!important`. */
+  @media (prefers-reduced-motion: reduce) {
+    .btn-sweep-fill {
+      clip-path: circle(160% at var(--sweep-origin) 50%);
+      opacity: 0;
+      transition: opacity 120ms linear !important;
+    }
+    /* Gated the same way the sweep itself is, and for the same reason: an
+       ungated `:hover` here would leave the fill switched on after a tap. */
+    @media (hover: hover) and (pointer: fine) {
+      .btn-sweep:hover .btn-sweep-fill {
+        opacity: 1;
+      }
+    }
+    .btn-sweep:focus-visible .btn-sweep-fill {
+      opacity: 1;
+    }
+    .btn-sweep-rest,
+    .btn-sweep-in,
+    .btn-sweep:hover .btn-sweep-rest,
+    .btn-sweep:hover .btn-sweep-in,
+    .btn-sweep:focus-visible .btn-sweep-rest,
+    .btn-sweep:focus-visible .btn-sweep-in {
+      transform: none;
+      transition: opacity 120ms linear !important;
+    }
+  }
+
   /* ── Hero clip ──────────────────────────────────────────────────────────────
      The clip is a black hand on a near-white ground. The light theme leaves it
      alone: that ground already *is* the page colour.

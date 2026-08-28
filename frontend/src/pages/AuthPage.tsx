@@ -315,8 +315,16 @@ export default function AuthPage() {
                                 }
                             />
 
+                            {/* `sweep` only at rest. Once the request is in flight
+                                the control is a plain filled button with a
+                                spinner: a fill that floods on hover while the
+                                server is deciding would be motion promising
+                                something that has not happened. The variant
+                                switch is also the honest signal that the press
+                                landed — outline becomes solid accent. */}
                             <Button
                                 type="submit"
+                                variant={loading ? 'primary' : 'sweep'}
                                 disabled={loading}
                                 withArrow={!loading}
                                 className="w-full mt-2"

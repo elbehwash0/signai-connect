@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo, type ReactNode } from 'react';
 import PageShell from '../components/ui/PageShell';
-import { IconButton } from '../components/ui/Button';
+import Button, { IconButton } from '../components/ui/Button';
 import Drawer from '../components/ui/Drawer';
 import { Segmented } from '../components/ui/Pill';
 import {
@@ -589,9 +589,36 @@ export default function DictionaryPage() {
                         )}
                     </>
                 ) : (
-                    <p className="p-4 text-center text-body-sm text-ink-3">
-                        No words match “{searchTrimmed}”.
-                    </p>
+                    /* The empty state used to be one sentence and no way out — it
+                       named the search that failed and left you to clear the field
+                       yourself, with the tier filter that may actually be what hid
+                       the word still set. The recovery is now the action, and it
+                       resets both: `tierFilter` is included because "no words match"
+                       is often "no *downloadable* words match". */
+                    <div className="flex flex-col items-center gap-3 p-6 text-center">
+                        <p className="text-body-sm text-ink-3">
+                            No words match “{searchTrimmed}”.
+                        </p>
+                        <Button
+                            variant="sweep"
+                            /* Default `md`, not `sm`, for two measured reasons.
+                               `sm` is 36px tall, under the 44px minimum, and this
+                               is the only way out of a dead end on a page people
+                               reach on a phone. And `--sweep-origin: 1.25rem` is
+                               calibrated to `md`'s 20px of inline padding, so the
+                               dot starts on the padding edge; at `sm`'s 14px it
+                               would start 6px inside the first letter. (Arrow
+                               clipping is not the reason — the incoming layer has
+                               17.7px of measured headroom at `md` and still 7.4px
+                               at `sm`.) */
+                            onClick={() => {
+                                setSearchQuery('');
+                                setTierFilter('all');
+                            }}
+                        >
+                            Show every word
+                        </Button>
+                    </div>
                 )}
         </>
     );

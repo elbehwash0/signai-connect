@@ -154,7 +154,12 @@ function UnitRow({ unit, done }: { unit: Unit; done: number }) {
                     ) : (
                         <ButtonLink
                             to={`/lesson-play?unit=${unit.id}`}
-                            variant={unit.isFinished ? 'outline' : 'primary'}
+                            /* `sweep` on the one action the page is for, and only
+                               there: "Review" stays a quiet outline because a
+                               finished unit is not what the page is asking you to
+                               do next, and the locked branch above is a disabled
+                               button that must not animate at all. */
+                            variant={unit.isFinished ? 'outline' : 'sweep'}
                         >
                             {unit.isFinished ? (
                                 <>

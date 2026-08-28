@@ -136,11 +136,11 @@ export default function LandingPage() {
 
                             <div>
                                 {isLoggedIn ? (
-                                    <ButtonLink to="/text-to-sign" variant="outline" withArrow>
+                                    <ButtonLink to="/text-to-sign" variant="sweep" withArrow>
                                         Open the translator
                                     </ButtonLink>
                                 ) : (
-                                    <ButtonLink to="/login" variant="outline" withArrow>
+                                    <ButtonLink to="/login" variant="sweep" withArrow>
                                         Sign in to translate
                                     </ButtonLink>
                                 )}

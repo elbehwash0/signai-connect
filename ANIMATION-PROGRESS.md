@@ -1081,6 +1081,289 @@ it works` → `Contact`) and the narrowest in the rail (two adjacent glyphs), an
 confirm one spring reads as deliberate at both distances — that is the whole reason
 `INDICATOR_SPRING` exists instead of a tier.
 
+---
+
+## Task 4 — `InteractiveHoverButton`, absorbed as a `sweep` variant
+
+The demo is a self-contained component: its own element, its own padding scale,
+its own arrow, its own colours. Dropping it in would have given the app two
+button systems that happen to look similar — one that knows about `size`,
+`disabled`, `withArrow`, `ButtonLink` and the 44px floor, and one that knows
+about none of them. So there is no new component. `sweep` is a sixth entry in
+`ButtonVariant`, and every button and link in the app can take it:
+
+```tsx
+export type ButtonVariant = 'primary' | 'outline' | 'subtle' | 'ghost' | 'danger' | 'sweep';
+```
+
+At rest it is `outline` exactly — same hairline accent border, same accent text —
+so a page can mix the two and they read as one family. What it deliberately does
+*not* inherit is `outline`'s `hover:bg-accent`: the fill is a layer of its own,
+and two things painting the same background flashes on the frame the sweep
+starts.
+
+### The six defects, and what each one became
+
+**1. Duplicated `children`, neither copy hidden.** The demo renders the label
+twice and hides neither, so a screen reader announces "Open the translator Open
+the translator". Now exactly one copy is in the accessible tree: the fill and the
+incoming label both carry `aria-hidden="true"`, and only the resting span is
+exposed. Verified in the accessibility snapshot rather than by reading the JSX —
+on `/login` the control is one node, `button: "Sign in"`, with a single
+`StaticText` child, while `textContent` still reads the words twice, which is
+exactly the shape you want.
+
+**2. The two copies said different things.** WCAG 2.5.3 Label in Name: whatever
+is visible after the sweep has to be the name the control answers to by voice. In
+the demo the second copy was free text. Both layers now render the same
+`children`, so they cannot drift — verified per surface as
+`restText === inText`: `"Sign in"`, `"Start"`, `"Show every word"`, `"Sign in to
+translate"`.
+
+**3. `transition-all`.** Replaced with three named property lists — `clip-path`
+on the fill, `opacity, transform` on the two label layers. `transition-all` on a
+control that also changes `border-color` on hover means the border animates on
+the sweep's 460ms curve instead of its own, and it means every property the
+cascade touches later becomes an animation nobody asked for.
+
+**4. `scale-[100.8]`.** That number is a guess about how wide the button is: a
+circle scaled by a fixed factor either fails to cover a wide button or overshoots
+a narrow one, and 100.8 is the factor that happened to work for the demo's own
+width. The brief offered `2 × hypot(w, h)`, which is correct but needs a measured
+width — a `ResizeObserver` or a layout read per button. `clip-path: circle()`
+needs neither, because a percentage radius resolves against the element's own
+reference diagonal: as a box gets wider, the ratio of far-corner distance to that
+reference tends to √2 ≈ 142%, so **160% covers any button at any width with no
+arithmetic at all**. The resting dot is the same circle at `4px`, which is why
+there is one animated property and not two.
+
+**5. Hover was the only trigger, and it was ungated.** Two problems in one. A
+keyboard user got no sweep at all, so `:focus-visible` is now a trigger
+alongside `:hover`. And this repo does not enable
+`future.hoverOnlyWhenSupported`, so Tailwind's `hover:` compiles to a bare
+`:hover` that *sticks* after a tap on a touchscreen — the fill would flood and
+stay. Every hover rule therefore sits inside `@media (hover: hover) and (pointer:
+fine)`, while the `:focus-visible` rules stay ungated, because a focus ring is
+meaningful on any input type.
+
+**6. Its own arrow glyph, and a latent RTL bug.** The demo drew its own arrow;
+this one comes from `components/ui/icons.ts` like every other icon in the app.
+The RTL half was a real defect in `Button.tsx`'s existing `Arrow`, not a new one:
+
+```tsx
+<span aria-hidden="true" className="inline-flex shrink-0 items-center [[dir='rtl']_&]:-scale-x-100">
+    <span className="... group-hover:translate-x-1 motion-reduce:transform-none">
+        {children ?? <ArrowForward className="size-[1.1em]" strokeWidth={2.25} />}
+    </span>
+</span>
+```
+
+It used to be a literal `→`. U+2192 RIGHTWARDS ARROW is **bidi-neutral** — it does
+not mirror itself inside an Arabic run — and `translate-x-1` nudged it right
+whichever way the text ran. In Arabic that was a forward arrow pointing back at
+the words it followed, moving away from where forward is. This app renders Arabic
+on nearly every screen, so it was live, not hypothetical.
+
+Both halves are fixed by one declaration: `scaleX(-1)` on the **outer** span. A
+parent's mirror applies to its descendants' transforms too, so the inner span's
+`+4px` nudge becomes a visual `-4px` for free — one declaration instead of two
+competing ones. Verified in the DOM: `arrowOuterTransform` is
+`matrix(-1, 0, 0, 1, 0, 0)` under `dir="rtl"` and `none` when LTR is restored.
+
+### Why the moving parts are CSS in `index.css`, not Tailwind classes
+
+Three reasons that are all the same reason — the cascade has to be readable:
+
+1. The hover trigger must sit inside `@media (hover: hover) and (pointer: fine)`,
+   which is defect 5 above.
+2. The RTL flip must beat its LTR counterpart. Tailwind 3.4.19 registers
+   `addVariant('rtl', '&:where([dir="rtl"], [dir="rtl"] *)')`, and `:where()`
+   contributes **zero specificity** — so `rtl:` versus its LTR sibling is decided
+   by variant *sort order*, not by specificity. A plain `[dir='rtl'] .btn-sweep`
+   selector is decided by specificity, which is a rule you can check by reading.
+3. The reduced-motion form has to out-shout the global blanket at `index.css`
+   199–210, which puts `transition-duration: 0.01ms !important` on `*`. Beating an
+   `!important` needs an `!important`, and there are exactly two — both on
+   `transition: opacity 120ms linear`.
+
+Expressed as stacked arbitrary variants all three become unreadable strings whose
+cascade you have to compile to check. In `index.css` they are 16 rules you can
+read, and the repo already keeps interaction CSS that needs a media query there
+(`.tile`, `.glass-card-hover`, `.tile-arrow`).
+
+### The RTL flip: one apparent bug that was the harness
+
+The mirror is driven by two custom properties, so the trigger rules do not need
+RTL twins:
+
+```css
+.btn-sweep            { --sweep-origin: 1.25rem;              --sweep-travel:  10px; }
+[dir='rtl'] .btn-sweep { --sweep-origin: calc(100% - 1.25rem); --sweep-travel: -10px; }
+```
+
+Setting `dir="rtl"` at runtime and reading back appeared to show the substitution
+failing: the custom properties flipped and inherited correctly, but
+`clip-path` stayed at the LTR `circle(4px at calc(0% + 20px) 50%)` and the
+incoming layer's `transform` stayed `matrix(1, 0, 0, 1, -10, 0)`. A forced reflow
+changed nothing.
+
+The cause was the harness, not the CSS. Those two properties carry transitions
+(460ms and 300ms), the pane never advances rAF, so the transitions freeze on their
+first frame and `getComputedStyle` keeps reporting the *pre-change* value. Zeroing
+the transitions first and re-reading gives the right answer:
+
+| | LTR | RTL |
+|---|---|---|
+| `.btn-sweep-fill` `clip-path` | `circle(4px at 20px 50%)` | `circle(4px at calc(100% - 20px) 50%)` |
+| `.btn-sweep-in` `transform` | `matrix(1, 0, 0, 1, -10, 0)` | `matrix(1, 0, 0, 1, 10, 0)` |
+
+Which is correct in both directions: the dot sits on the inline-start padding
+edge, and the incoming label starts off-centre towards the inline start. No code
+change was needed — worth recording because the same freeze will make any
+transitioned property look broken in this pane.
+
+### Where it went, and where it was refused
+
+| Surface | Control | Why |
+|---|---|---|
+| `/` hero | both CTAs, `outline` → `sweep` | the page's one job |
+| `/login` | submit, **resting state only** | see below |
+| `/dictionary` | the empty state's new "Show every word" | the recovery *is* the action |
+| `/lessons` | unit CTA when unfinished | "Start"/"Continue", not "Review" |
+
+The auth submit is the honest-state case the brief names:
+
+```tsx
+<Button type="submit" variant={loading ? 'primary' : 'sweep'} disabled={loading} withArrow={!loading}>
+```
+
+Once the request is in flight the control is a plain filled button with a spinner.
+A fill that floods on hover while the server is still deciding is motion promising
+something that has not happened. The variant switch doubles as the signal that
+the press landed — outline becomes solid accent.
+
+`/lessons` gets it on exactly one row: the locked units are `subtle` + `disabled`
+and must not animate at all, and a finished unit's "Review" stays a quiet
+`outline`, because reviewing is not what the page is asking you to do next.
+
+Refused, as instructed: `MultiStateButton`, `danger`, dense rows, and anything
+inside a `GlowCard` that needs `overflow: hidden`. `IconButton` is excluded **at
+the type level** rather than by a comment nobody reads —
+
+```tsx
+variant?: Exclude<ButtonVariant, 'sweep'>;
+```
+
+— because it needs two label layers and ~40px of horizontal padding to sweep
+across, and a 44×44 square has neither; the words it would swap are not there to
+begin with. Verified on `/`: `sweepOnDanger: 0`, `sweepInsideGlow: 0`, and no
+`overflow: hidden` card ancestor on the hero CTA.
+
+### One defect I introduced, and the measurements that found it
+
+The dictionary empty state shipped as `size="sm"`. That is **36px tall** — under
+the 44px floor — on the only way out of a dead end, on a page people reach on a
+phone. It is now the default `md` at a measured 44px. Second reason, found the
+same way: `--sweep-origin: 1.25rem` is calibrated to `md`'s 20px of inline
+padding so the dot starts *on* the padding edge; at `sm`'s 14px it starts 6px
+inside the first letter.
+
+A first pass also claimed `sm` clipped the arrow. It does not, and the claim came
+from misreading `scrollWidth`, which is the integer ceiling of the box width and
+so reports 118 for a 117.84px box with nothing overflowing. Measured properly —
+children plus gap against the content box — the incoming layer has **17.7px spare
+at `md`** (123.9px of content in 141.6px) and **7.4px at `sm`**. Both fit. The
+comments in the source now say that instead. The margin is one long label away
+from not fitting, which is worth knowing but is not what happened here.
+
+### Reduced motion: colour, and nothing else
+
+The fill is already at `circle(160%)` — full coverage — and starts at `opacity: 0`.
+Hover or focus fades it in over 120ms, and every `transform` in the block is
+`none`. So the state change still reads, as a colour arriving, with no travel:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  .btn-sweep-fill { clip-path: circle(160% at var(--sweep-origin) 50%); opacity: 0;
+                    transition: opacity 120ms linear !important; }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-sweep:hover .btn-sweep-fill { opacity: 1; }
+  }
+  .btn-sweep:focus-visible .btn-sweep-fill { opacity: 1; }
+  /* …rest/in layers: transform: none, same 120ms opacity */
+}
+```
+
+**A real bug caught by reading the built CSS, not the source.** That hover rule was
+originally ungated and combined with the focus one, so under reduced motion a tap
+on a touchscreen would have left the fill switched on permanently — the exact
+defect the `@media (hover: hover)` gate exists to prevent, reintroduced inside the
+reduced-motion block. Splitting it into a nested hover query plus a separate
+ungated `:focus-visible` rule fixes it. Confirmed in
+`dist/assets/index-89YvYUz4.css` by parsing the file for `@media` nesting — CSSOM
+inspection is impossible in the pane, `cssRules` throws `SecurityError` — which
+prints rule 13 as:
+
+```
+[@media (prefers-reduced-motion: reduce) >> @media (hover: hover) and (pointer: fine)]
+    .btn-sweep:hover .btn-sweep-fill {opacity:1}
+```
+
+### Checks
+
+- `npm run build` clean — `tsc -b && vite build`, 2401 modules, CSS 71.29 kB (gzip 13.68), JS 639.92 kB (gzip 199.16). CSS grew 2.39 kB over Task 3 for the 16 `.btn-sweep*` rules.
+- All 16 rules present in the built stylesheet, in source order, with the right `@media` context — 6 at top level, 3 under `(hover: hover) and (pointer: fine)`, 3 `:focus-visible` at top level, 4 under `prefers-reduced-motion` (one of them doubly nested).
+- `grep -rn "stiffness" frontend/src` → `transitions.ts` + `INDICATOR_SPRING` only
+- `grep -rn "blur(0px)" frontend/src` → two hits, both WAAPI keyframes in `routeReveal.ts`
+- `grep -rn "will-change" frontend/src` → comments plus `routeReveal.ts`/`RouteTransition.tsx`, every one set and cleared in JS. `sweep` adds none.
+- `grep -rn "scale-\[100" frontend/src` → two hits, both comments explaining why the number is gone
+- Per-surface DOM pass at 1280×900: `/` 174.06×44, `/login` 318×44, `/lessons` 95.14×44, `/dictionary` 143.56×44 — all ≥44px, all `overflow: hidden` + `isolation: isolate`, both layers `aria-hidden` where they should be, `restText === inText` on all four.
+- `npm run lint` **cannot run** — eslint is not installed in this project. Pre-existing; not fixed here, and not claimed as passing.
+
+### Not verified, stated plainly
+
+**No layer counts and no before/after Performance numbers.** The brief asks for
+both as numbers. The pane does not composite frames — it refuses screenshots for
+that reason — and it never advances rAF, so there is no DevTools Layers panel and
+no frame timeline to read here. Reporting invented numbers would be worse than
+reporting none. What can be said from the code: `sweep` adds three elements per
+button and animates `clip-path`, `opacity` and `transform` only, and sets no
+`will-change` anywhere, so it promises no layer at all.
+
+**`clip-path` is not a compositor property in Chrome**, so the fill repaints each
+frame. That is a deliberate trade, and the honest version of it is: the fill layer
+is a flat `rgb(var(--accent))` rectangle with no text, no border and no shadow —
+the cheapest thing in the document to repaint — whereas the compositable
+alternative needs a measured width per button, which is exactly the guess
+`scale-[100.8]` was. Under a 4× CPU throttle the graceful degradation is the same
+one Task 1 uses: reduce the radius the fill travels before reducing the duration.
+Untested here, for the reasons above.
+
+**Reduced motion was not exercised**, only read — in the source and then in the
+built CSS with its `@media` nesting confirmed. The pane offers no
+`prefers-reduced-motion` emulation.
+
+**The mid-flight frames are unverifiable here.** Every state above is a resting or
+triggered *computed style*, never a picture of the sweep in motion. What to check
+in a real browser: hover the `/` hero CTA and confirm the dot leaves the left
+padding edge rather than the corner; tab to it and confirm the same sweep fires on
+`:focus-visible`; then set `dir="rtl"` on `<html>` and confirm the dot leaves the
+*right* edge and the arrow points left while still nudging outward.
+
+**`/dictionary` and `/lessons` were reached by writing a fake `access_token` into
+`localStorage`**, because `ProtectedRoute` is a bare token check and the real API
+is unreachable from the verification port (CORS). The layout and the button
+geometry are real; anything that would have come from the server is not. The fake
+token was removed afterwards.
+
+
+
+
+
+
+
+
+
 
 
 
