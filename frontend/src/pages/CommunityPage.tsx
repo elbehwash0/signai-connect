@@ -327,7 +327,13 @@ export default function CommunityPage() {
                                                 ? `Notifications, ${unread} unread`
                                                 : 'Notifications'
                                         }
-                                        variant="outline"
+                                        /* `subtle`, not the accent hairline it used
+                                           to have: that hairline is now the resting
+                                           state of the swept pill, and a 44px square
+                                           has no words to sweep. The unread badge is
+                                           where the accent belongs on this control
+                                           anyway — it is the part with news in it. */
+                                        variant="subtle"
                                         onClick={openBell}
                                     >
                                         <Notifications aria-hidden="true" className="size-4" />
@@ -381,7 +387,13 @@ export default function CommunityPage() {
                         </form>
                     </GlowCard>
                 </div>
-                <div className="mt-4 flex flex-col gap-4">
+                {/* `data-reveal-watch`: the feed is fetched, so on the frame the route
+                    reveal walks the page the only child here is the "Loading the feed…"
+                    card — which is why the blur landed on the composer and nothing else.
+                    Marked this way, `lib/routeReveal` keeps a MutationObserver on this
+                    wrapper and reveals each post as it arrives, above the fold in a
+                    staggered burst and below it on scroll. */}
+                <div data-reveal-watch className="mt-4 flex flex-col gap-4">
                     {loading && (
                         <Card>
                             <p className="text-body-sm text-ink-3" role="status">

@@ -33,6 +33,18 @@ export function useFocusTrap(ref: React.RefObject<HTMLElement | null>, active: b
             if (items.length === 0) return;
             const first = items[0];
             const last = items[items.length - 1];
+
+            // The focused control can be removed while the overlay is still open
+            // — deleting the row you are standing on, or pressing a button that
+            // clears the list and so unmounts itself. Focus then falls to <body>,
+            // which is outside the trap, and the next Tab lands on the page behind
+            // the overlay instead of in it. Bring it back to the near edge.
+            if (!container.contains(document.activeElement)) {
+                e.preventDefault();
+                (e.shiftKey ? last : first).focus();
+                return;
+            }
+
             if (e.shiftKey && document.activeElement === first) {
                 e.preventDefault();
                 last.focus();

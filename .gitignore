@@ -18,18 +18,36 @@ npm-debug.log*
 # Build artifacts
 frontend/dist/
 
+# Screenshots taken while checking a render, not source. `probe-*` and `try-*`
+# are experiments, `*-check.png` is a before/after, `sheet-preview.png` is a
+# thumbnail of source-sheet.png. Kept on purpose: art/mockup-cutouts/ and
+# art/source-sheet.png are the originals the shipped public/assets/*.webp were
+# cut from, and UserDashboard.tsx names source-sheet.png as their provenance.
+frontend/art/probe-*
+frontend/art/try-*
+frontend/art/*-check.png
+frontend/art/sheet-preview.png
+
 # Generated cache (regenerated at runtime)
 public/animations/
+# Glosses Groq has already produced, plus the per-word paraphrase memo. Pure
+# cache: deleting it costs one API call per sentence, nothing more.
+api-server/.cache/
 # Which URL served each fetched clip, plus a negative cache. Per-machine state
 # that rebuilds itself on demand — committing it would hand the next clone a
 # stale record of what a *different* network could reach.
 sign_translator/data/processed/fetch_state.json
 
 # Large data files (downloaded via setup script)
+# The 1,963 WLASL source clips stay out at 861 MB — they are an upstream dataset,
+# re-downloadable, and nothing at runtime reads them. What IS committed is what
+# was extracted *from* them: data/processed/landmarks/ (659 files), my_data/
+# (154), word_cache/ (225) and sfix_data/ (7) — 1,045 files, 59 MB, largest
+# single file 8.1 MB. That is the only copy of the acquisition and hand-fixing
+# work and the only thing the animator actually renders. Without it a fresh clone
+# (or a Codespace) starts with an empty vocabulary and text-to-sign renders
+# nothing.
 sign_translator/data/raw/
-sign_translator/data/processed/landmarks/
-sign_translator/data/processed/my_data/
-sign_translator/data/processed/sfix_data/
 
 # Keep these data files (small, needed for model):
 # sign_translator/data/processed/X_data.npy
@@ -42,6 +60,9 @@ sign_translator/data/processed/sfix_data/
 .env
 .env.local
 .env.*.local
+# A throwaway pointed at a verification port, written by hand during a live check.
+# Same shape as .env and the same reason to keep it out.
+.env.verify
 
 # IDE
 .vscode/

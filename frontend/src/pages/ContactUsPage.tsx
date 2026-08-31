@@ -10,7 +10,7 @@ import type { LucideIcon } from '../components/ui/icons';
  *
  * The page used to be the same three details behind a "Get in Touch" headline
  * that promised a "global team" would "respond swiftly" — for a project run out
- * of Assiut with one mailbox. There is no form because there is no endpoint to
+ * of Cairo with one mailbox. There is no form because there is no endpoint to
  * receive one: a Send button that silently opened the visitor's mail client
  * would be a worse experience than an address they can see and copy.
  */
@@ -18,10 +18,10 @@ const DETAILS: { icon: LucideIcon; label: string; value: string; href?: string }
     {
         icon: Mail,
         label: 'Email',
-        value: 'ArabicSignAI@gmail.com',
-        href: 'mailto:ArabicSignAI@gmail.com',
+        value: 'Abdullah.Mohamed.9511@gmail.com',
+        href: 'mailto:Abdullah.Mohamed.9511@gmail.com',
     },
-    { icon: LocationOn, label: 'Where we are', value: 'Assiut, Egypt' },
+    { icon: LocationOn, label: 'Where we are', value: 'Cairo, Egypt' },
     { icon: Schedule, label: 'When we read it', value: 'Sunday to Thursday, 9:00–18:00 EET' },
 ];
 

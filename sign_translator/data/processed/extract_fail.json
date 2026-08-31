@@ -1,0 +1,25 @@
+{
+ "version": 1,
+ "clips": {
+  "outside|40464.mp4|138413|1788000138584159100|1|-1": {
+   "word": "outside",
+   "file": "D:\\mozakra\\signai-connect\\sign_translator\\data\\raw\\40464.mp4",
+   "window": [
+    1,
+    -1
+   ],
+   "reason": "no_usable_hands",
+   "at": 1788045406.8152049
+  },
+  "if|28736.mp4|118734|1787997647124894700|1|-1": {
+   "word": "if",
+   "file": "D:\\mozakra\\signai-connect\\sign_translator\\data\\raw\\28736.mp4",
+   "window": [
+    1,
+    -1
+   ],
+   "reason": "no_usable_hands",
+   "at": 1788089871.4616628
+  }
+ }
+}

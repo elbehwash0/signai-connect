@@ -22,6 +22,23 @@ export default {
     darkMode: "class",
     theme: {
         extend: {
+            screens: {
+                /* Where the hero clip stops being a full backdrop and becomes a
+                   band at the top, with the copy below it on page colour.
+
+                   The clip is 16:9 and its subject sits at a fixed *fraction* of
+                   the frame — roughly 39%-59% across — so the narrower or taller
+                   the viewport, the further left the hand lands, while the copy
+                   column's width in pixels does not shrink with it. Below about
+                   1150px they collide, and no crop offset can separate them
+                   because at 16:9 there is no horizontal slack to offset into.
+                   A comma is an OR: either too narrow, or too tall to crop wide.
+
+                   The switch is invisible as a change, because the page colour and
+                   the clip's own ground are the same colour in both themes — so
+                   the band has no visible bottom edge. */
+                band: { raw: "(max-width: 1279px), (max-aspect-ratio: 4 / 3)" },
+            },
             colors: {
                 /* ── SignAI v3 semantic tokens ── */
                 page: token("page"),
@@ -38,7 +55,10 @@ export default {
 
                 accent: token("accent"),
                 "accent-hover": token("accent-hover"),
+                "accent-bright": token("accent-bright"),
                 "accent-soft": token("accent-soft"),
+                lavender: token("lavender"),
+                mint: token("mint"),
                 "on-accent": token("on-accent"),
 
                 success: token("success"),
@@ -134,6 +154,8 @@ export default {
                 DEFAULT: "var(--shadow-sm)",
                 md: "var(--shadow-md)",
                 lg: "var(--shadow-lg)",
+                /* The large media panels on the hero and sign-in pages. */
+                panel: "var(--shadow-panel)",
                 /* LEGACY: the old purple glows become plain elevation — a flat
                    light theme has no glow, but the class names are still in use. */
                 glow: "var(--shadow-sm)",
@@ -144,6 +166,15 @@ export default {
             },
             transitionDuration: {
                 DEFAULT: "200ms",
+            },
+            transitionTimingFunction: {
+                /* New keys rather than overriding `out`/`in-out`: those two are
+                   referenced by thousands of lines of existing markup, and
+                   silently changing every transition on the site is not a
+                   dashboard change. `ease-soft` is the deceleration the entry
+                   animations and the tile hovers share. */
+                soft: "cubic-bezier(0.23, 1, 0.32, 1)",
+                snap: "cubic-bezier(0.77, 0, 0.175, 1)",
             },
             animation: {
                 "fade-in": "fade-in 0.4s ease-out both",

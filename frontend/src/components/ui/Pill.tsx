@@ -83,6 +83,13 @@ export function SegmentedNav({
     return (
         <nav
             aria-label={label}
+            /* Held out of the route reveal. Each segment is a route, so choosing one
+               starts a page transition — and the control the reader just clicked is
+               the one thing on screen that should not blur out and back in. It still
+               crossfades with its container, which is unavoidable and correct: what
+               this removes is the blur, so the switch reads as the panels changing
+               underneath a control that stayed put. */
+            data-reveal="none"
             className={`inline-flex items-center gap-1 bg-surface border border-line rounded-full p-1 ${className}`}
         >
             {segments.map((s) => (

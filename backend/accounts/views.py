@@ -512,37 +512,45 @@ def update_profile_view(request):
     if last_name:
         user.last_name = last_name
 
+    # Replacing a photo must delete the one it replaces. Django's storage renames
+    # on collision rather than overwriting, so without this every save left
+    # another user_<id>_avatar_<random>.png behind — one account here had
+    # accumulated fourteen.
+    old_picture = user.profile_picture.name if user.profile_picture else ''
+
     profile_picture = request.FILES.get('profile_picture')
     if profile_picture:
         user.profile_picture = profile_picture
     else:
-        # Check if they sent a preset URL or base64 in json
+        # A data: URL from the profile page's file reader. There used to be an
+        # `http`-prefixed branch here that did `requests.get(pic_url)` — a
+        # server-side request to any address a client names, which on a hosted
+        # box reaches the metadata endpoint and anything else on the private
+        # network. Nothing sent an http URL on purpose: it fired because the
+        # profile form posted the existing photo's own absolute media URL back
+        # on every save, so the server re-downloaded its own file under a new
+        # name. Both halves are gone.
         pic_url = request.data.get('profile_picture')
-        if pic_url and pic_url.startswith('http'):
-            import urllib.request
-            from django.core.files.base import ContentFile
-            try:
-                response = requests.get(pic_url, timeout=5)
-                if response.status_code == 200:
-                    user.profile_picture.save(
-                        f"user_{user.id}_avatar.jpg",
-                        ContentFile(response.content),
-                        save=False
-                    )
-            except Exception:
-                pass
-        elif pic_url and pic_url.startswith('data:image'):
+        if isinstance(pic_url, str) and pic_url.startswith('data:image'):
             import base64
             from django.core.files.base import ContentFile
             try:
-                format, imgstr = pic_url.split(';base64,')
-                ext = format.split('/')[-1]
+                header, imgstr = pic_url.split(';base64,')
+                ext = header.split('/')[-1]
                 data = ContentFile(base64.b64decode(imgstr), name=f"user_{user.id}_avatar.{ext}")
                 user.profile_picture.save(data.name, data, save=False)
             except Exception:
                 pass
 
     user.save()
+
+    if old_picture and user.profile_picture.name != old_picture:
+        try:
+            user.profile_picture.storage.delete(old_picture)
+        except Exception:
+            # An orphaned file is not worth failing the rename over.
+            pass
+
     return Response({
         'id': user.id,
         'first_name': user.first_name,

@@ -8,6 +8,7 @@ import ProgressRing from '../components/ui/ProgressRing';
 import { Lock, PlayArrow, Replay } from '../components/ui/icons';
 import api from '../api';
 import { readUnits, signsDone, unitsKey, type Unit } from '../lib/lessons';
+import { writeSession } from '../lib/session';
 
 /**
  * The curriculum: every unit, with how far into each one you are.
@@ -44,9 +45,14 @@ export default function LessonsPage() {
         if (!myId) return;
         api.get(`/users/${myId}/profile/`)
             .then((res) => {
-                if (res.data.userName) localStorage.setItem('user_name', res.data.userName);
-                if (res.data.userAvatar)
-                    localStorage.setItem('profile_picture', res.data.userAvatar);
+                /* Unconditional, and via writeSession. The two `if` guards this
+                   replaces meant an empty avatar — the server saying "no photo"
+                   — was skipped rather than written, so a cached url outlived
+                   the photo being removed. */
+                writeSession({
+                    user_name: res.data.userName,
+                    profile_picture: res.data.userAvatar,
+                });
             })
             .catch(() => {
                 /* The header falls back to the stored copy. Not worth a banner. */
@@ -154,12 +160,13 @@ function UnitRow({ unit, done }: { unit: Unit; done: number }) {
                     ) : (
                         <ButtonLink
                             to={`/lesson-play?unit=${unit.id}`}
-                            /* `sweep` on the one action the page is for, and only
-                               there: "Review" stays a quiet outline because a
-                               finished unit is not what the page is asking you to
-                               do next, and the locked branch above is a disabled
-                               button that must not animate at all. */
-                            variant={unit.isFinished ? 'outline' : 'sweep'}
+                            /* The sweep on the one action the page is for, and only
+                               there: "Review" drops to `subtle` because a finished
+                               unit is not what the page is asking you to do next,
+                               and `subtle` is where quiet lives now that `outline`
+                               is a name for the swept pill. The locked branch above
+                               is a disabled button that must not animate at all. */
+                            variant={unit.isFinished ? 'subtle' : 'sweep'}
                         >
                             {unit.isFinished ? (
                                 <>

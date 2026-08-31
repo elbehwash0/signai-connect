@@ -11,6 +11,7 @@ import { ArrowBack, Forum, PostAdd } from '../components/ui/icons';
 import UserAvatar from '../components/UserAvatar';
 import { PostMenu, REACTIONS, ReactionControl, when } from '../components/PostActions';
 import api from '../api';
+import { writeSession } from '../lib/session';
 
 /**
  * One person: their details, and the posts they wrote.
@@ -142,13 +143,29 @@ export default function ProfilePage() {
         setSaving(true);
         setSaveError('');
         try {
-            const res = await api.put('/users/update-profile/', {
+            const body: Record<string, string> = {
                 first_name: form.firstName,
                 last_name: form.lastName,
-                profile_picture: form.avatar,
+            };
+            /* Only when a new file was actually picked.
+
+               `form.avatar` is seeded with the absolute URL of the photo already
+               on the server, and this used to post that back on every save. The
+               server saw a string starting `http` and fetched its own file over
+               the network to store a *second* copy of it — which is why
+               `backend/media/profile_pics/` accumulated fourteen
+               `user_2_avatar*.jpg` for a single upload. A `data:` URL is the only
+               thing in this field that is ever new. */
+            if (form.avatar.startsWith('data:image')) body.profile_picture = form.avatar;
+
+            const res = await api.put('/users/update-profile/', body);
+            /* Not `localStorage.setItem`: that updates storage without telling
+               this tab, so the header and the admin table kept rendering the old
+               name until a reload. */
+            writeSession({
+                user_name: res.data.full_name,
+                profile_picture: res.data.profile_picture,
             });
-            localStorage.setItem('user_name', res.data.full_name);
-            localStorage.setItem('profile_picture', res.data.profile_picture);
             setProfile((prev) =>
                 prev
                     ? {
@@ -160,6 +177,7 @@ export default function ProfilePage() {
                       }
                     : prev,
             );
+            setForm((f) => ({ ...f, avatar: res.data.profile_picture || '' }));
             setEditing(false);
         } catch (err) {
             setSaveError(reason(err, 'The profile could not be saved. Nothing was changed.'));
@@ -291,14 +309,28 @@ export default function ProfilePage() {
             /* Nothing removed. */
         }
     };
+    /*
+     * The three branches below all put a single `<div data-reveal-watch>` as
+     * `PageShell`'s first child, and that is deliberate rather than tidy.
+     *
+     * React reconciles by position, so a `div` in the same slot across all three
+     * renders is the *same DOM node* — the loading card is replaced by the profile
+     * inside a box that never unmounts. That box is what the route reveal can arm
+     * a `MutationObserver` on at attach time. Before this, the page returned a
+     * lone `<Card>` while it fetched, so by the time anything worth animating
+     * existed the reveal had finished and moved on: the whole profile popped in
+     * flat, which is the one page on the site where that was still visible.
+     */
     if (loading) {
         return (
             <PageShell contained>
-                <Card>
-                    <p role="status" className="text-body-sm text-ink-3">
-                        Loading the profile…
-                    </p>
-                </Card>
+                <div data-reveal-watch>
+                    <Card>
+                        <p role="status" className="text-body-sm text-ink-3">
+                            Loading the profile…
+                        </p>
+                    </Card>
+                </div>
             </PageShell>
         );
     }
@@ -306,20 +338,22 @@ export default function ProfilePage() {
     if (error || !profile) {
         return (
             <PageShell contained>
-                <Card className="text-center">
-                    <p className="text-headline-section font-semibold tracking-tight text-ink">
-                        {error || 'Profile not found'}
-                    </p>
-                    <div className="mt-4 flex flex-wrap justify-center gap-3">
-                        <Button variant="outline" onClick={load}>
-                            Try again
-                        </Button>
-                        <ButtonLink to="/community" variant="ghost">
-                            <ArrowBack aria-hidden="true" className="size-4" />
-                            Back to the community
-                        </ButtonLink>
-                    </div>
-                </Card>
+                <div data-reveal-watch>
+                    <Card className="text-center">
+                        <p className="text-headline-section font-semibold tracking-tight text-ink">
+                            {error || 'Profile not found'}
+                        </p>
+                        <div className="mt-4 flex flex-wrap justify-center gap-3">
+                            <Button variant="outline" onClick={load}>
+                                Try again
+                            </Button>
+                            <ButtonLink to="/community" variant="ghost">
+                                <ArrowBack aria-hidden="true" className="size-4" />
+                                Back to the community
+                            </ButtonLink>
+                        </div>
+                    </Card>
+                </div>
             </PageShell>
         );
     }
@@ -329,7 +363,7 @@ export default function ProfilePage() {
             {/* Plain boxes — `lib/routeReveal` is the only reveal driver on this
                 page, as on every other. The mount stagger this used to run wrote
                 inline `opacity`, which is what made the walk skip these blocks. */}
-            <div>
+            <div data-reveal-watch>
                 {/* The identity card is the only glowing card here. It is the
                     page's subject; the posts under it are a feed, and a feed of
                     glowing cards would read as a theme rather than as emphasis. */}

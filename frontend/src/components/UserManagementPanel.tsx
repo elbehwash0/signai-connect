@@ -249,7 +249,13 @@ export default function UserManagementPanel() {
                                     </th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            {/* Watched for the same reason as the posts table on the
+                                dashboard: the rows are fetched, so the entrance walk
+                                only ever sees the empty state. `plain` on the row
+                                keeps the reveal to a fade and a lift — a `filter` on
+                                a table row re-rasterises a box whose borders are
+                                collapsed with its neighbours'. */}
+                            <tbody data-reveal-watch>
                                 {shown.map((u) => {
                                     const role = roleOf(u);
                                     const self = u.id === myId;
@@ -258,6 +264,7 @@ export default function UserManagementPanel() {
                                     return (
                                         <tr
                                             key={u.id}
+                                            data-reveal="plain"
                                             className="border-b border-line last:border-0 transition-colors duration-200 hover:bg-surface-hover"
                                         >
                                             <td className="p-4">

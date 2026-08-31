@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, type AnimationEvent as ReactAnimationEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import PageShell from '../components/ui/PageShell';
 import Button, { IconButton } from '../components/ui/Button';
@@ -11,6 +11,15 @@ import {
 import { buildDrawer, type FrameDrawer } from '../lib/signPlayback';
 import { requestSign, fetchAvailableWords, type SignResponse } from '../lib/signApi';
 import {
+    newProgressId, watchProgress, STAGE_LABELS, type StageView,
+} from '../lib/translateProgress';
+import StagePill from '../components/ui/StagePill';
+import { Segmented } from '../components/ui/Pill';
+import {
+    readGrammarMode, writeGrammarMode, GRAMMAR_LABELS, GRAMMAR_HINTS,
+    type GrammarMode,
+} from '../lib/grammarMode';
+import {
     Backspace, ChatBubbleOutline, Close, Delete, HistoryIcon, Mic, Send, Warning,
 } from '../components/ui/icons';
 import TranslationModes from '../components/ui/TranslationModes';
@@ -20,6 +29,21 @@ interface Conversation { id: string; text: string; timestamp: string; }
 
 /** What the sign service is doing, so the stage can say so instead of guessing. */
 type EngineState = 'checking' | 'ready' | 'down';
+
+/**
+ * The label the pill wears before the first poll comes back.
+ *
+ * It has to be a real stage rather than a placeholder, because the request really
+ * is at this stage: the sentence has been handed over and the server's first act
+ * is to fold it. Starting on something vaguer would mean the pill's opening frame
+ * is the one thing it says that is not true.
+ */
+const INITIAL_STAGE: StageView = {
+    stage: 'folding',
+    label: STAGE_LABELS.folding,
+    fraction: null,
+    terminal: false,
+};
 
 // Skeleton topology and drawSkeleton now live in ../lib/skeleton so this page and
 // the dictionary render identically.
@@ -55,11 +79,30 @@ function drawIdlePose(ctx: CanvasRenderingContext2D, w: number, h: number, t: nu
 // player understands the same three payload shapes this page does.
 
 /** Input words with no sign behind them, for the "not signed" notice. */
-
-/** Input words with no sign behind them, for the "not signed" notice. */
 function unsignedWords(mappings: WordMapping[]) {
     return mappings.filter(m => !m.english && m.status !== 'stop')
         .concat(mappings.filter(m => m.status === 'no_animation'));
+}
+
+/**
+ * The unsigned words the server is *not* already downloading a clip for.
+ *
+ * Two different things were being reported with one message. A word with no clip
+ * yet is temporary — asking for it queued a download, and replaying in a minute
+ * usually plays it — while a word no source has is the real dead end. Telling the
+ * user "no sign for this" about the first kind is what made most of the vocabulary
+ * look like a wall.
+ *
+ * Matched on the typed token, lowercased, because `acquiring` carries the word as
+ * the gloss layer resolved it. When the two disagree the word simply stays in this
+ * list, which is the safe direction: an over-cautious "no sign yet" is a smaller
+ * error than promising a download that is not happening.
+ */
+function stillUnavailable(mappings: WordMapping[], acquiring: string[]) {
+    if (acquiring.length === 0) return unsignedWords(mappings);
+    const busy = new Set(acquiring.map(w => w.toLowerCase()));
+    return unsignedWords(mappings)
+        .filter(m => !busy.has(String(m.input || '').trim().toLowerCase()));
 }
 
 // ─── Component ─────────────────────────────────────────────────────────────────
@@ -81,7 +124,7 @@ export default function TextToSignPage() {
     const [isListening, setIsListening] = useState(false);
 
     // Skeleton animation
-    const [animState,    setAnimState]    = useState<'idle' | 'generating' | 'animating' | 'notfound'>('idle');
+    const [animState,    setAnimState]    = useState<'idle' | 'generating' | 'animating' | 'notfound' | 'noai'>('idle');
     const [animWord,     setAnimWord]     = useState('');
     const [animFrame,    setAnimFrame]    = useState(0);
     const [animArabicWords, setAnimArabicWords] = useState<string[]>([]);
@@ -93,10 +136,73 @@ export default function TextToSignPage() {
     const [animBoundaries, setAnimBoundaries] = useState<WordBoundary[]>([]);
     // What happened to each word the user typed, including the ones with no sign.
     const [animMappings, setAnimMappings] = useState<WordMapping[]>([]);
+    // Of those, the ones a clip is being downloaded for right now. Most of the
+    // vocabulary has no clip on disk yet, and asking to sign the word is what
+    // starts the fetch — so "no sign for this" was wrong about the majority case.
+    // Kept separate from the mappings because it describes this request, not the
+    // animation: the same sentence replayed after the clip lands has an empty list.
+    const [animAcquiring, setAnimAcquiring] = useState<string[]>([]);
+    // The server's message when the gloss layer itself failed — a 503, not a
+    // sentence problem. Held separately from `statusMsg` (which describes the engine
+    // as a whole) because this one is about the sentence just attempted and clears
+    // the moment another one is sent.
+    const [glossError, setGlossError] = useState('');
+
+    /**
+     * Which grammar the sentence is signed in, and the sentence the AI understood
+     * the input to mean.
+     *
+     * `animGrammar` is read out of the response rather than from `grammarMode`
+     * below, because the two can disagree for as long as a request is in flight:
+     * pressing the other position starts a new translation, and until it lands the
+     * figure is still signing the old one. Labelling what is on screen with the
+     * position now selected would be a caption that is wrong for a second or two,
+     * about the one thing the switch exists to make clear.
+     */
+    const [animMeaning, setAnimMeaning] = useState('');
+    const [animGrammar, setAnimGrammar] = useState<GrammarMode | null>(null);
+
+    /**
+     * The selected grammar, remembered per browser. English on a first visit — see
+     * lib/grammarMode.ts. Seeded with the function rather than its result so the
+     * read happens once, on mount, instead of on every render.
+     */
+    const [grammarMode, setGrammarMode] = useState<GrammarMode>(readGrammarMode);
+
+    /**
+     * The last sentence handed to `animateText`, so switching grammar can re-run
+     * it. A ref and not state: it is only ever read inside a handler, and a
+     * re-render per translation for a value nothing draws would be noise.
+     */
+    const lastSentRef = useRef('');
+
+    /**
+     * Monotonic request id. Every state write after an `await` is guarded on it.
+     *
+     * This page had no guard, which was survivable while the only way to start a
+     * second translation was to type another sentence — the second request was
+     * almost always slower than whatever was left of the first. The grammar switch
+     * makes overlap ordinary and cheap: one press re-runs the sentence, and a press
+     * back is a cache hit that can answer in milliseconds while the first request
+     * is still waiting on a model. Without this, the slower reply lands last and
+     * the stage ends up signing the mode that is no longer selected.
+     */
+    const reqIdRef = useRef(0);
     const framePlayRef = useRef<{ images?: HTMLImageElement[]; frames?: LandmarkSet[]; fps: number; playing: boolean } | null>(null);
     const [availWords,  setAvailWords]  = useState<string[]>([]);
     const [statusMsg,   setStatusMsg]   = useState('');
     const [engine, setEngine] = useState<EngineState>('checking');
+
+    // What the server says it is doing right now. `animState` only distinguishes
+    // "generating" from "playing"; the six or seven phases inside generating —
+    // cache probe, gloss, resolution, queue, render, assembly — used to be a single
+    // unchanging label, which is indistinguishable from a page that has hung.
+    // Filled by watchProgress polling /api/translate-progress. See
+    // lib/translateProgress.ts for why it is polled and paced rather than streamed.
+    const [stageView, setStageView] = useState<StageView>(INITIAL_STAGE);
+    // The active watcher's stop function. Held in a ref so a second submit can shut
+    // the first one down: two pollers writing one label would fight over it.
+    const progressStopRef = useRef<null | (() => void)>(null);
 
     // History
     const convsKey = myId ? `signai_text_convs_user_${myId}` : 'signai_text_convs';
@@ -192,9 +298,24 @@ export default function TextToSignPage() {
     }, []);
 
     // ── Send sentence to API ───────────────────────────────────────────────────
-    const animateText = async (text: string) => {
+    /**
+     * @param text     the sentence to sign
+     * @param grammar  which grammar to sign it in. Passed explicitly rather than
+     *                 read from state so the switch handler can send the position
+     *                 it was just moved to: `setGrammarMode` does not update the
+     *                 closure this function was created in, so reading the state
+     *                 here would translate the sentence in the old mode on every
+     *                 press — the one bug this feature cannot afford.
+     */
+    const animateText = async (text: string, grammar: GrammarMode = grammarMode) => {
         const sentence = text.trim();
         if (!sentence) return;
+        lastSentRef.current = sentence;
+
+        // Claim this request. Everything below that runs after an await checks the
+        // id is still the newest, and returns without touching state if it is not.
+        const reqId = ++reqIdRef.current;
+        const current = () => reqIdRef.current === reqId;
 
         // Save to history.
         //
@@ -222,24 +343,63 @@ export default function TextToSignPage() {
         setAnimEnglishWords([]);
         setAnimBoundaries([]);
         setAnimMappings([]);
+        setAnimAcquiring([]);
+        setAnimMeaning('');
+        setAnimGrammar(null);
+        setGlossError('');
         setAnimFrame(0);
         setAnimTotal(0);
+
+        // ── Watch the request narrate itself ──────────────────────────────────
+        // The id is generated here and sent with the request rather than handed
+        // back by it: the response does not arrive until the work is finished, so
+        // anything the server returned would be useless for watching the work
+        // happen. Any previous watcher is stopped first — a retype mid-render would
+        // otherwise leave two pollers writing the same label.
+        progressStopRef.current?.();
+        setStageView(INITIAL_STAGE);
+        const progressId = newProgressId();
+        // Guarded too: `watchProgress` re-arms itself on a timer, so a poller
+        // belonging to a superseded request can outlive the response it was
+        // watching and write its stage over the newer one's.
+        progressStopRef.current = watchProgress(progressId, {
+            onStage: view => { if (current()) setStageView(view); },
+        });
 
         let data: SignResponse;
         try {
             // Landmarks mode: the server sends joint positions and the canvas draws
             // them. Sprite mode makes Python render 800x600 OpenCV frames and pack
             // them into a JPEG grid first — the same picture, several times slower.
-            data = await requestSign(sentence, { mode: 'landmarks' });
+            data = await requestSign(sentence, { mode: 'landmarks', grammar, progressId });
         } catch (err: any) {
+            if (!current()) return;
+            progressStopRef.current?.();
+            progressStopRef.current = null;
             const payload: SignResponse | undefined = err?.payload;
-            if (payload) {
+            if (payload?.reason === 'gloss-unavailable') {
+                // A different kind of failure from "no clip for that word", and it
+                // must not be reported as one. Every model was asked and none
+                // answered, so nothing was signed — deliberately, because signing
+                // the words in the order they were typed would be wrong ASL. The
+                // sentence is fine; the AI hop is not. Its own card, and no
+                // auto-dismiss timer: this one is asking the user to press translate
+                // again, so it stays up until they do.
+                setGlossError(payload.message || 'The AI that puts your sentence into '
+                    + 'sign order did not answer. Nothing was signed.');
+                setAnimState('noai');
+            } else if (payload) {
                 // The service answered; it just had nothing to sign. Keep the
                 // mappings so the UI can name the words it could not resolve
                 // instead of showing a bare failure.
                 setAnimMappings(payload.word_mappings || []);
+                setAnimAcquiring(payload.acquiring || []);
                 setAnimState('notfound');
-                setTimeout(() => setAnimState('idle'), 3000);
+                // Longer when clips are on their way, because that card is asking
+                // the user to do something — wait and press replay — rather than
+                // just reporting a dead end.
+                setTimeout(() => { if (current()) setAnimState('idle'); },
+                    (payload.acquiring || []).length > 0 ? 6000 : 3000);
             } else {
                 console.error(err);
                 setEngine('down');
@@ -249,17 +409,39 @@ export default function TextToSignPage() {
             return;
         }
 
+        // The frames are in hand and the server has nothing left to report, but the
+        // pill is still up: buildDrawer below is the browser's own share of the work
+        // and it is not free. Stop polling and say what is now true, rather than
+        // leaving the label frozen on whichever server stage the dwell had reached.
+        if (!current()) return;
+        progressStopRef.current?.();
+        progressStopRef.current = null;
+        setStageView({
+            stage: 'finishing',
+            label: STAGE_LABELS.finishing,
+            fraction: null,
+            terminal: false,
+        });
+
         setAnimMappings(data.word_mappings || []);
+        setAnimAcquiring(data.acquiring || []);
         setAnimArabicWords(data.arabic_words || []);
         setAnimEnglishWords(data.words || []);
         setAnimBoundaries(data.word_boundaries || []);
+        // What the AI understood, and which grammar it wrote the answer in. Both
+        // come off the response: `gloss` is absent on the paths that never asked a
+        // model, and `meaning` is empty on the fast ones, so an empty caption here
+        // means there was nothing to say rather than that the field was missed.
+        setAnimMeaning(data.gloss?.meaning || '');
+        setAnimGrammar(data.gloss?.grammar || null);
 
         const drawer = await buildDrawer(data, SKELETON_INSET, SKELETON_ZOOM);
+        if (!current()) return;
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d');
         if (!drawer || !canvas || !ctx) {
             setAnimState('notfound');
-            setTimeout(() => setAnimState('idle'), 2500);
+            setTimeout(() => { if (current()) setAnimState('idle'); }, 2500);
             return;
         }
 
@@ -276,19 +458,29 @@ export default function TextToSignPage() {
         setAnimState('animating');
 
         let frameIdx = 0;
+        // The integer frame the playhead has most recently reached. The draw
+        // position is this plus the pacer's sub-frame phase, which is what lets
+        // the landmark renderer interpolate up to the display's refresh rate
+        // instead of holding each recorded frame for two ticks on a 60Hz screen.
+        let shown = 0;
         const pacer = createPacer(fps);
 
         const playLoop = (now: number) => {
             if (!playState.playing) return;
+            // Belt as well as braces: a newer request stops this loop by clearing
+            // `playing`, and this catches the frame between it claiming the id and
+            // reaching that line.
+            if (!current()) { playState.playing = false; return; }
             requestAnimationFrame(playLoop);
 
             const steps = pacer.tick(now);
-            if (steps === 0) return;
+            if (steps > 0) shown = frameIdx;
 
             // Draw, then advance. The old loops incremented first and ran one
             // tick past the last frame, leaving the stage on a stale or empty
             // frame at the end of every sentence.
-            drawer(ctx, canvas.width, canvas.height, frameIdx);
+            drawer(ctx, canvas.width, canvas.height, shown + pacer.phase());
+            if (steps === 0) return;
             setAnimFrame(frameIdx);
 
             frameIdx += steps;
@@ -296,7 +488,7 @@ export default function TextToSignPage() {
                 playState.playing = false;
                 framePlayRef.current = null;
                 // Hold the closing pose for a beat instead of cutting to idle.
-                idleTimer.current = setTimeout(() => setAnimState('idle'), 800);
+                idleTimer.current = setTimeout(() => { if (current()) setAnimState('idle'); }, 800);
             }
         };
         requestAnimationFrame(playLoop);
@@ -307,9 +499,85 @@ export default function TextToSignPage() {
         if (idleTimer.current) clearTimeout(idleTimer.current);
     }, []);
 
+    // Nor must a progress poller. It re-arms itself on a timer and swallows fetch
+    // failures, so without this it would keep asking after the page has gone —
+    // navigating away mid-render would leave one request per 420ms behind it.
+    useEffect(() => () => {
+        progressStopRef.current?.();
+        progressStopRef.current = null;
+    }, []);
+
+    // ── The composer's edge run ────────────────────────────────────────────────
+    /* One lit lap of the bar's border, on focus and on send. See `.edge-run` in
+       index.css for the ring itself; what lives here is only the arming.
+
+       The class goes on the node by hand instead of through `className`. This
+       component re-renders on every keystroke, and React rewrites the `class`
+       attribute whenever the string differs from the one it rendered last — a
+       conditional class would therefore cut a lap short the moment the next
+       letter is typed. A className that never changes is never touched, so an
+       imperative class survives beside it.
+
+       Restarting needs the removal to actually land before the re-add, and
+       reading `offsetWidth` is what forces that: without it both mutations
+       collapse into one style recalculation, the animation is never seen to
+       stop, and a second click does nothing. */
+    const barRef = useRef<HTMLDivElement>(null);
+
+    const runEdge = () => {
+        const el = barRef.current;
+        if (!el) return;
+        el.classList.remove('edge-run-on');
+        void el.offsetWidth;
+        el.classList.add('edge-run-on');
+    };
+
+    /* Read inside an event handler that fires more than a second after the render
+       it was attached in, so it has to be a ref rather than the state value.
+
+       Two states keep the comet circling: generating, and listening. Both are
+       open-ended waits the user did not choose the length of, which is the only
+       thing that earns a repeating animation on this page. */
+    const runLiveRef = useRef(false);
+    useEffect(() => {
+        runLiveRef.current = animState === 'generating' || isListening;
+    }, [animState, isListening]);
+
+    /* Re-arm rather than loop: each run fades itself out, so a wait that ends
+       mid-run ends the effect cleanly instead of cutting a bright line. */
+    const handleBarRunEnd = (e: ReactAnimationEvent<HTMLDivElement>) => {
+        if (e.target !== e.currentTarget) return;
+        if (runLiveRef.current) runEdge();
+    };
+
+    /* The mic opening is a state change the bar has to acknowledge, and it is the
+       one that starts the circuit the re-arm above then keeps going. Driven off
+       the state rather than called inside `startListening`, because recognition
+       can also end on its own — `onend`, `onerror` — and this way the effect
+       follows what is actually true rather than what was clicked. */
+    useEffect(() => {
+        if (isListening) runEdge();
+    }, [isListening]);
+
     const handleSend = () => {
         if (!inputText.trim()) return;
+        runEdge();
         animateText(inputText.trim());
+    };
+
+    /**
+     * Move the grammar switch.
+     *
+     * Re-runs the sentence already on the stage, because the mode is not a view
+     * over one answer: only the selected grammar is ever generated, so the frames
+     * in hand are the other mode's and there is nothing local to re-read. Nothing
+     * to re-run before the first send, and `animateText`'s request id makes the
+     * double-press case land in press order rather than in reply order.
+     */
+    const handleGrammarChange = (next: GrammarMode) => {
+        if (next === grammarMode) return;
+        setGrammarMode(writeGrammarMode(next));
+        if (lastSentRef.current) animateText(lastSentRef.current, next);
     };
 
     // ── Voice input ────────────────────────────────────────────────────────────
@@ -389,21 +657,63 @@ export default function TextToSignPage() {
                 header nav, so without this control there is no route to the camera. */}
             <div className="shrink-0 flex items-center justify-between gap-3">
                 <h1 className="sr-only">Text to sign</h1>
-                <TranslationModes />
+                <div className="flex items-center gap-2 min-w-0">
+                    <TranslationModes />
 
-                <button
-                    type="button"
+                    {/* `Segmented`, not `FluidTabs` or `SegmentedNav`: no panel is
+                        swapped and no route changes — the same stage signs the same
+                        sentence a different way. See Pill.tsx for that rule.
+
+                        The labels shorten on a phone rather than the control
+                        disappearing. Two labels this long beside the direction
+                        switch and the history button wrap the toolbar onto a second
+                        line, which takes height from the figure — but hiding the
+                        switch would leave a phone with no way to reach ASL grammar
+                        at all, and it is half the feature. */}
+                    <Segmented<GrammarMode>
+                        label="Grammar to sign in"
+                        value={grammarMode}
+                        onChange={handleGrammarChange}
+                        className="shrink-0"
+                        options={[
+                            {
+                                value: 'english',
+                                label: (
+                                    <>
+                                        <span className="sm:hidden">English</span>
+                                        <span className="hidden sm:inline">{GRAMMAR_LABELS.english}</span>
+                                    </>
+                                ),
+                            },
+                            {
+                                value: 'asl',
+                                label: (
+                                    <>
+                                        <span className="sm:hidden">ASL</span>
+                                        <span className="hidden sm:inline">{GRAMMAR_LABELS.asl}</span>
+                                    </>
+                                ),
+                            },
+                        ]}
+                    />
+                </div>
+
+                {/* `subtle`: a disclosure that opens the sentence drawer, not the
+                    action of the page. The action is Send, down in the composer, and
+                    only one control per screen gets to flood. */}
+                <Button
+                    variant="subtle"
                     onClick={() => setHistoryOpen(true)}
                     aria-haspopup="dialog"
                     aria-expanded={historyOpen}
-                    className="inline-flex items-center gap-2 shrink-0 rounded-full bg-surface border border-line px-4 min-h-11 text-body-sm font-medium text-ink-2 hover:text-ink hover:border-line-strong hover:-translate-y-0.5 active:translate-y-0 transition-[transform,border-color,color,box-shadow] duration-200 ease-soft motion-reduce:transform-none cursor-pointer"
+                    className="shrink-0"
                 >
                     <HistoryIcon size={16} aria-hidden="true" />
                     <span className="hidden sm:inline">Your sentences</span>
                     {conversations.length > 0 && (
                         <span className="nums text-ink-3">{conversations.length}</span>
                     )}
-                </button>
+                </Button>
             </div>
 
             {statusMsg && (
@@ -440,22 +750,44 @@ export default function TextToSignPage() {
                 style={{ backgroundColor: STAGE_BG }}
             >
                 {/* Engine status — reflects the words request, not a hope. */}
-                <div className="absolute top-3 left-3 z-10 flex items-center gap-2 rounded-full bg-black/45 backdrop-blur-sm px-3 py-1.5">
-                    <span
-                        aria-hidden="true"
-                        className={`w-1.5 h-1.5 rounded-full ${
-                            engine === 'ready' ? 'bg-emerald-400'
-                                : engine === 'down' ? 'bg-amber-400'
-                                : 'bg-white/40'
-                        }`}
-                    />
-                    <span className="text-micro font-semibold uppercase tracking-wider text-white/85">
-                        {engine === 'ready'
-                            ? `Engine ready · ${availWords.length} instant signs`
-                            : engine === 'down'
-                            ? 'Engine unreachable'
-                            : 'Checking engine…'}
-                    </span>
+                <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-2 max-w-[60%]">
+                    <div className="flex items-center gap-2 rounded-full bg-black/45 backdrop-blur-sm px-3 py-1.5">
+                        <span
+                            aria-hidden="true"
+                            className={`w-1.5 h-1.5 rounded-full ${
+                                engine === 'ready' ? 'bg-emerald-400'
+                                    : engine === 'down' ? 'bg-amber-400'
+                                    : 'bg-white/40'
+                            }`}
+                        />
+                        <span className="text-micro font-semibold uppercase tracking-wider text-white/85">
+                            {engine === 'ready'
+                                ? `Engine ready · ${availWords.length} instant signs`
+                                : engine === 'down'
+                                ? 'Engine unreachable'
+                                : 'Checking engine…'}
+                        </span>
+                    </div>
+
+                    {/* What the AI understood, and which grammar it answered in.
+                        Both of them, together, because either alone is ambiguous:
+                        the sentence proves a misspelled or Arabic input was read
+                        for its meaning, and the mode label is what makes English
+                        order visibly a choice rather than the AI failing to
+                        restructure. Keyed to the response, so it describes the
+                        frames on screen even while another mode is being fetched. */}
+                    {animState === 'animating' && animGrammar && (
+                        <div className="rounded-xl bg-black/45 backdrop-blur-sm px-3 py-2">
+                            <p className="text-micro font-semibold uppercase tracking-wider text-white/60">
+                                {GRAMMAR_HINTS[animGrammar]}
+                            </p>
+                            {animMeaning && (
+                                <p className="mt-1 text-body-sm text-white/80" dir="auto">
+                                    {animMeaning}
+                                </p>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 <canvas
@@ -469,16 +801,18 @@ export default function TextToSignPage() {
                     Everything anchored to the bottom clears the floating composer:
                     `bottom-24` is the composer's height plus its inset plus a gap,
                     so a caption is never half-hidden behind the input. */}
-                {animState === 'generating' && (
-                    <div className="absolute top-3 right-3 z-20 pointer-events-none">
-                        <div className="flex items-center gap-2.5 rounded-full bg-black/55 backdrop-blur-sm px-4 py-2">
-                            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-white/80 animate-bounce motion-reduce:animate-none" />
-                            <p className="text-micro font-semibold uppercase tracking-wider text-white/85">
-                                Building the animation…
-                            </p>
-                        </div>
-                    </div>
-                )}
+                {/* The stage indicator. It used to be four lines of markup here that
+                    said "Building the animation…" for the whole request, whether that
+                    was 40ms or 30 seconds and whichever of the six phases the server
+                    was actually in. StagePill takes a stage from watchProgress and
+                    crossfades between them; it owns its own mount and unmount, which
+                    is why it is rendered unconditionally with `show`. */}
+                <StagePill
+                    show={animState === 'generating'}
+                    stage={stageView.stage}
+                    label={stageView.label}
+                    fraction={stageView.fraction}
+                />
 
                 {animState === 'generating' && animWord && (
                     <div className="absolute bottom-24 right-5 z-20 text-right max-w-[70%] pointer-events-none">
@@ -538,21 +872,44 @@ export default function TextToSignPage() {
                     </div>
                 )}
 
-                {/* Words the engine could not sign — reported, not silently dropped.
+                {/* Words the engine could not sign — reported, not silently dropped,
+                    and split by whether anything is being done about it. A word
+                    with no clip yet is downloading right now because this sentence
+                    asked for it; a word no source has is the only real dead end.
                     Only while something is playing: when nothing played at all the
                     card below says so and names them itself, and two cards on one
                     edge of the stage would sit on top of each other. */}
-                {animState === 'animating' && unsignedWords(animMappings).length > 0 && (
+                {animState === 'animating' &&
+                    (animAcquiring.length > 0 ||
+                        stillUnavailable(animMappings, animAcquiring).length > 0) && (
                     <div className="absolute bottom-24 left-5 z-20 max-w-[55%] pointer-events-none">
                         <div className="rounded-xl bg-black/55 backdrop-blur-sm px-4 py-2.5">
-                            <p className="text-micro font-semibold uppercase tracking-wider text-amber-300">
-                                No sign for
-                            </p>
-                            <p className="mt-1 text-body-sm text-white/75" dir="auto">
-                                {unsignedWords(animMappings)
-                                    .map(m => m.arabic || m.input)
-                                    .join('، ')}
-                            </p>
+                            {animAcquiring.length > 0 && (
+                                <>
+                                    <p className="text-micro font-semibold uppercase tracking-wider text-sky-300">
+                                        Fetching signs for
+                                    </p>
+                                    <p className="mt-1 text-body-sm text-white/75" dir="auto">
+                                        {animAcquiring.join('، ')}
+                                    </p>
+                                    <p className="mt-1 text-micro text-white/55">
+                                        Replay in a moment to include them
+                                    </p>
+                                </>
+                            )}
+                            {stillUnavailable(animMappings, animAcquiring).length > 0 && (
+                                <>
+                                    <p className={`text-micro font-semibold uppercase tracking-wider text-amber-300${
+                                        animAcquiring.length > 0 ? ' mt-2.5' : ''}`}>
+                                        No sign for
+                                    </p>
+                                    <p className="mt-1 text-body-sm text-white/75" dir="auto">
+                                        {stillUnavailable(animMappings, animAcquiring)
+                                            .map(m => m.arabic || m.input)
+                                            .join('، ')}
+                                    </p>
+                                </>
+                            )}
                         </div>
                     </div>
                 )}
@@ -560,14 +917,32 @@ export default function TextToSignPage() {
                 {animState === 'notfound' && (
                     <div className="absolute bottom-24 left-0 right-0 flex justify-center z-20 px-5 pointer-events-none">
                         <div className="rounded-2xl bg-black/60 backdrop-blur-sm px-6 py-4 text-center max-w-md">
-                            <p className="text-body-sm font-medium text-amber-300">
-                                {unsignedWords(animMappings).length > 0
-                                    ? 'No sign for those words yet'
-                                    : 'Nothing signable in that sentence'}
+                            {/* The headline follows what is actually happening. Nothing
+                                played, but if clips are on their way the honest
+                                instruction is to wait and try again, not to give up. */}
+                            <p className={`text-body-sm font-medium ${
+                                animAcquiring.length > 0 ? 'text-sky-300' : 'text-amber-300'}`}>
+                                {animAcquiring.length > 0
+                                    ? 'Fetching those signs now'
+                                    : unsignedWords(animMappings).length > 0
+                                        ? 'No sign for those words yet'
+                                        : 'Nothing signable in that sentence'}
                             </p>
-                            {unsignedWords(animMappings).length > 0 && (
-                                <p className="mt-1 text-body-sm text-white/75" dir="auto">
-                                    {unsignedWords(animMappings)
+                            {animAcquiring.length > 0 && (
+                                <>
+                                    <p className="mt-1 text-body-sm text-white/75" dir="auto">
+                                        {animAcquiring.join('، ')}
+                                    </p>
+                                    <p className="mt-1 text-micro text-white/60">
+                                        Downloading from the sign dictionaries — press
+                                        translate again in a moment.
+                                    </p>
+                                </>
+                            )}
+                            {stillUnavailable(animMappings, animAcquiring).length > 0 && (
+                                <p className={`text-body-sm text-white/75${
+                                    animAcquiring.length > 0 ? ' mt-2.5' : ' mt-1'}`} dir="auto">
+                                    {stillUnavailable(animMappings, animAcquiring)
                                         .map(m => m.arabic || m.input)
                                         .join('، ')}
                                 </p>
@@ -577,6 +952,37 @@ export default function TextToSignPage() {
                                     Try: {availWords.slice(0, 5).join('، ')}
                                 </p>
                             )}
+                        </div>
+                    </div>
+                )}
+
+                {/* The AI hop failed. Deliberately not folded into the `notfound`
+                    card above: that one is about words, this one is about the
+                    service, and telling someone "no sign for those words" when the
+                    real problem is that Groq did not answer sends them looking for a
+                    fault in their own sentence. Stays up until the next attempt —
+                    there is an action to take, so it does not time itself out. */}
+                {animState === 'noai' && (
+                    <div className="absolute bottom-24 left-0 right-0 flex justify-center z-20 px-5">
+                        <div className="rounded-2xl bg-black/60 backdrop-blur-sm px-6 py-4 text-center max-w-md">
+                            <p className="text-body-sm font-medium text-rose-300">
+                                The AI did not answer
+                            </p>
+                            <p className="mt-1 text-body-sm text-white/75">
+                                {glossError}
+                            </p>
+                            <p className="mt-1 text-micro text-white/60">
+                                Nothing was signed on purpose — the wrong word order
+                                would read as a different sentence.
+                            </p>
+                            <button
+                                type="button"
+                                onClick={() => animateText(animWord)}
+                                className="mt-3 rounded-full bg-white/15 hover:bg-white/25 px-4 py-1.5
+                                           text-micro font-semibold text-white transition-colors"
+                            >
+                                Try again
+                            </button>
                         </div>
                     </div>
                 )}
@@ -609,8 +1015,22 @@ export default function TextToSignPage() {
                     {/* Plain. The one-shot mount fade this used to run said nothing
                         about state — the bar is always there — and the inline
                         `opacity` it wrote is what makes `lib/routeReveal` skip an
-                        element. The engine owns the arrival now. */}
-                    <div className="w-full max-w-3xl flex items-center gap-1.5 rounded-2xl bg-card border border-line shadow-lg p-2 focus-within:border-accent/60 transition-colors duration-200">
+                        element. The engine owns the arrival now.
+
+                        `edge-run` is the lit lap; the class that arms it is added
+                        to this node by `runEdge`, which is why the string below has
+                        to stay constant. The `edge-run-glow` span is the travelling
+                        bloom — it has to be an element rather than a third
+                        pseudo, because a blur applied to a masked ring spreads
+                        inside the band instead of outside it, and nesting is what
+                        separates the two. It is first so it paints under the
+                        controls rather than over them. */}
+                    <div
+                        ref={barRef}
+                        onAnimationEnd={handleBarRunEnd}
+                        className="edge-run w-full max-w-3xl flex items-center gap-1.5 rounded-2xl bg-card border border-line shadow-lg p-2 focus-within:border-accent/60 transition-colors duration-200"
+                    >
+                        <span className="edge-run-glow" aria-hidden="true" />
                         <IconButton
                             label="Clear the box"
                             onClick={() => setInputText('')}
@@ -626,6 +1046,10 @@ export default function TextToSignPage() {
                             value={inputText}
                             onChange={e => setInputText(e.target.value)}
                             onKeyDown={e => e.key === 'Enter' && handleSend()}
+                            /* Focus, not click: a tab into the bar deserves the same
+                               acknowledgement a click gets, and a click produces a
+                               focus anyway. */
+                            onFocus={runEdge}
                             /* text-base, not the 13px body step: iOS Safari zooms the
                                whole page when a focused input is under 16px. */
                             className="flex-1 min-w-0 bg-transparent px-1 text-base text-ink placeholder:text-ink-3 focus:outline-none"
@@ -633,20 +1057,36 @@ export default function TextToSignPage() {
                             dir="auto"
                         />
 
+                        {/* `mic-live` is the listening state: two rings breathing
+                            out of the button for as long as recognition is open.
+                            The bar's comet keeps circling underneath it — see
+                            `runLiveRef` — so dictation reads as the whole composer
+                            being live, and the rings say which control owns it.
+                            The icon's own `animate-pulse` is gone: three things
+                            pulsing on one 44px square is noise, and the rings are
+                            the part visible in peripheral vision while you talk. */}
                         <IconButton
                             label={isListening ? 'Stop dictating' : 'Dictate in Arabic'}
                             aria-pressed={isListening}
                             onClick={startListening}
-                            className={isListening ? 'text-accent' : ''}
+                            className={isListening ? 'text-accent mic-live' : ''}
                         >
-                            <Mic size={18} aria-hidden="true" className={isListening ? 'animate-pulse motion-reduce:animate-none' : ''} />
+                            <Mic size={18} aria-hidden="true" />
                         </IconButton>
 
                         <Button
                             onClick={handleSend}
+                            variant="solid"
                             disabled={!inputText.trim() || animState === 'generating'}
-                            /* The word "Send" is hidden below sm to keep the bar on one
-                               line, so the name has to come from the label instead. */
+                            /* The one filled button on the site, and the reason is
+                               the icon: below `sm` the word is hidden and this is a
+                               56px pill with a paper plane in it, so there are no
+                               words for a sweep to swap and no room for it to add
+                               an arrow beside the plane. It also has to stay solid
+                               against glass over a photographic stage, and the bar
+                               it sits in already has a motion of its own. The
+                               hidden word is also why the accessible name has to
+                               come from `aria-label`. */
                             aria-label="Send"
                             className="shrink-0"
                         >

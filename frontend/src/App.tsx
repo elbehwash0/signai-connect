@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import AuthPage from './pages/AuthPage';
 import AdminDashboard from './pages/AdminDashboard';
@@ -33,16 +34,79 @@ import { ToastProvider } from './components/ui/ToastStack';
 const BARE_ROUTES = new Set(['/login', '/signup']);
 
 /**
+ * The route container's classes, and the reason there are two of them.
+ *
+ * The header is `position: fixed`, so it takes no space, and the room for it is
+ * reserved by the *page's own* top padding instead. That looks like a detour and
+ * it is the fix for "the transition between the landing page and the sign in page
+ * have a very very tiny buggy effect showing that empty page".
+ *
+ * The header used to be conditionally rendered here, in flow. React removed it in
+ * the same commit that mounted the sign-in page, so the flow above the route
+ * container lost 88px on the frame the transition started — while the landing
+ * page the reader was still looking at was pinned by `RouteTransition` and
+ * therefore did not move. `RouteTransition` corrected the pin for that (see the
+ * note on `pin`), which kept the outgoing page still but left the 88px it no
+ * longer covered showing the *incoming* page: a strip of flat `bg-page` across
+ * the top of a dark hero video, for the whole 330ms of the exit. That strip is the
+ * "empty page", and reversing the navigation showed the same strip at the bottom
+ * plus the header snapping back at full opacity over a page that had not arrived.
+ *
+ * With the space owned by each container, nothing above them changes when the
+ * route does: the padding belongs to the element that has it, the outgoing
+ * container keeps its own, and the incoming one is laid out from the first frame
+ * exactly where it will live. The header is then free to cross-fade with the page
+ * it is chrome for, which is what `chromeless` does.
+ */
+const CONTAINER = 'relative z-10 flex flex-1 flex-col pt-[var(--header-h)]';
+const CONTAINER_BARE = 'relative z-10 flex flex-1 flex-col';
+
+/**
  * Routes that cover the ambient background with their own full-viewport art —
  * the landing hero's video and the auth screens' clip. The aurora is hidden and
  * paused on these rather than unmounted; see `AuroraBackground`.
  */
 const OPAQUE_ROUTES = new Set(['/', '/login', '/signup']);
 
+/**
+ * The backdrop's fade, in ms. Must match the `duration-500` class below — the
+ * class is what the browser reads and this is what the pause is timed against,
+ * and if they disagree the aurora stops mid-fade.
+ */
+const BACKDROP_FADE = 500;
+
+/**
+ * `paused` for the aurora, held open across the fade.
+ *
+ * The flag itself is instant: `ambient` is derived from `location.pathname`, so
+ * it flips on the frame the route changes. The layer it controls is not — it
+ * fades over `BACKDROP_FADE`. Pausing on the flip therefore stopped the curtain
+ * dead while it was still half visible, which is the other half of "the
+ * background disappears": leaving a working screen for the landing page or the
+ * sign-in card cut the aurora instead of fading it.
+ *
+ * So: unpause immediately (a layer about to fade *in* must already be moving, or
+ * the first thing the reader sees is a still image that then starts), and pause
+ * only once the fade out has finished and there is nothing left to see.
+ */
+function useAmbientPause(ambient: boolean): boolean {
+    const [paused, setPaused] = useState(!ambient);
+    useEffect(() => {
+        if (ambient) {
+            setPaused(false);
+            return;
+        }
+        const id = window.setTimeout(() => setPaused(true), BACKDROP_FADE);
+        return () => window.clearTimeout(id);
+    }, [ambient]);
+    return paused;
+}
+
 function App() {
     const location = useLocation();
     const bare = BARE_ROUTES.has(location.pathname);
     const ambient = !OPAQUE_ROUTES.has(location.pathname);
+    const paused = useAmbientPause(ambient);
 
     return (
         <ToastProvider>
@@ -56,8 +120,10 @@ function App() {
                 not be animated without animating the header with it.
 
                 Sizing is flex all the way down — `min-h-screen` here, `flex-1`
-                on the route container, `flex-1 min-h-0` on a full-height page —
-                so nothing needs to know how tall the header is. */}
+                on the route container, `flex-1 min-h-0` on a full-height page.
+                The one height that is not derived is the header's, because the
+                header is out of flow: the route container reserves it as top
+                padding from the measured `--header-h`. */}
             <div className="relative flex min-h-screen flex-col bg-page text-ink">
                 {/* ── Page backdrop ──────────────────────────────────────────
                     The site's ambient layer, mounted once for the session.
@@ -67,10 +133,10 @@ function App() {
                     Layout: it is `position: fixed` and the route container
                     animates `transform`, which makes that container a containing
                     block — so a fixed layer inside it is clipped to its box for
-                    the length of every transition. The container starts below the
-                    header, so the visible symptom was a flat band across the top
-                    of every incoming page that filled in once the animation
-                    ended.
+                    the length of every transition. The container used to start
+                    below the header, so the visible symptom was a flat band across
+                    the top of every incoming page that filled in once the
+                    animation ended.
 
                     Cost: fifteen pages used to pass their own
                     `<AuroraBackground />` to `PageShell`, so navigating between
@@ -98,12 +164,16 @@ function App() {
                         ambient ? 'opacity-100' : 'opacity-0',
                     ].join(' ')}
                 >
-                    <AuroraBackground paused={!ambient} />
+                    <AuroraBackground paused={paused} />
                 </div>
 
-                {!bare && <SiteHeader transparent={location.pathname === '/'} />}
+                {/* Always mounted, on every route. `chromeless` is the sign-in
+                    screens asking for no nav, and it is answered with a fade
+                    rather than an unmount — see `CONTAINER` above for what the
+                    unmount cost. */}
+                <SiteHeader chromeless={bare} transparent={location.pathname === '/'} />
 
-                <RouteTransition locationKey={location.pathname} className="relative z-10 flex flex-1 flex-col">
+                <RouteTransition locationKey={location.pathname} className={bare ? CONTAINER_BARE : CONTAINER}>
                     {/* `location` is passed explicitly, not read from context: the
                         outgoing page is still mounted while it animates out, and
                         without the prop it would re-render as the *new* route

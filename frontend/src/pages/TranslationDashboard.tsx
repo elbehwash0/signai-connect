@@ -2,8 +2,9 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import PageShell from '../components/ui/PageShell';
 import TranslationModes from '../components/ui/TranslationModes';
 import Drawer from '../components/ui/Drawer';
-import { IconButton } from '../components/ui/Button';
+import Button, { IconButton } from '../components/ui/Button';
 import { STAGE_BG } from '../lib/skeleton';
+import { SIGN_HTTP_BASE, SIGN_WS_URL } from '../lib/serviceOrigin';
 import {
     BackHand, Close, Delete, Error as ErrorIcon, Gesture, HistoryIcon, ProgressActivity,
     RadioButtonUnchecked, Save, SmartToy, StopCircle, Backspace,
@@ -127,7 +128,7 @@ export default function TranslationDashboard() {
         setIsSpeaking(true);
 
         // Use our local backend proxy to bypass Google's Referer block
-        const url = `http://localhost:3001/api/tts?text=${encodeURIComponent(translatedText)}`;
+        const url = `${SIGN_HTTP_BASE}/api/tts?text=${encodeURIComponent(translatedText)}`;
         const audio = new Audio(url);
         (window as any).currAudio = audio;
 
@@ -180,7 +181,7 @@ export default function TranslationDashboard() {
     const connectWebSocket = useCallback((retries = 5, delayMs = 2000) => {
         const attempt = (remaining: number) => {
             let willRetry = false;
-            const ws = new WebSocket('ws://localhost:8002');
+            const ws = new WebSocket(SIGN_WS_URL);
             wsRef.current = ws;
 
             ws.onopen = () => {
@@ -302,7 +303,7 @@ export default function TranslationDashboard() {
                 setWsServerState('starting');
                 setStatusMsg('Launching AI engine…');
                 try {
-                    const res  = await fetch('http://localhost:3001/api/start-ws-server', { method: 'POST' });
+                    const res  = await fetch(`${SIGN_HTTP_BASE}/api/start-ws-server`, { method: 'POST' });
                     const data = await res.json();
                     if (data.status === 'running' || data.status === 'already_running') {
                         setWsServerState('running');
@@ -439,32 +440,40 @@ export default function TranslationDashboard() {
                     <TranslationModes />
                     <div className="flex items-center gap-2 shrink-0">
                         {live && (
-                            <button
-                                type="button"
-                                onClick={stopCamera}
-                                className="inline-flex items-center gap-2 rounded-full border border-danger/30 bg-danger/10 px-4 min-h-11 text-body-sm font-semibold text-danger hover:bg-danger/20 transition-colors duration-200 cursor-pointer"
-                            >
+                            /* `danger` is the swept pill in the destructive colour,
+                               which is what this always wanted to be: it was already
+                               a danger hairline with a danger label, and the only
+                               thing it lacked was the flood. It sits on the page
+                               surface, not on the video stage, so the hollow rest
+                               state is legible here. */
+                            <Button variant="danger" onClick={stopCamera}>
                                 <StopCircle size={16} aria-hidden="true" />
                                 Stop camera
-                            </button>
+                            </Button>
                         )}
                         {/* The count is on the button rather than in a heading
                             elsewhere, because it is the only thing that tells you
                             pressing Save did anything now that the list is behind
-                            a slide-over. */}
-                        <button
-                            type="button"
+                            a slide-over.
+
+                            `subtle` rather than the swept default, and deliberately:
+                            this row can hold Stop camera at the same time, and two
+                            controls that both flood is two controls both claiming to
+                            be the action. It is also a disclosure, not an action —
+                            it opens a drawer. */}
+                        <Button
+                            variant="subtle"
                             onClick={() => setHistoryOpen(true)}
                             aria-haspopup="dialog"
                             aria-expanded={historyOpen}
-                            className="inline-flex items-center gap-2 shrink-0 rounded-full bg-surface border border-line px-4 min-h-11 text-body-sm font-medium text-ink-2 hover:text-ink hover:border-line-strong hover:-translate-y-0.5 active:translate-y-0 transition-[transform,border-color,color,box-shadow] duration-200 ease-soft motion-reduce:transform-none cursor-pointer"
+                            className="shrink-0"
                         >
                             <HistoryIcon size={16} aria-hidden="true" />
                             <span className="hidden sm:inline">This session</span>
                             {history.length > 0 && (
                                 <span className="nums text-ink-3">{history.length}</span>
                             )}
-                        </button>
+                        </Button>
                     </div>
                 </div>
 
@@ -491,7 +500,13 @@ export default function TranslationDashboard() {
                     </div>
                 )}
 
-                <div className="flex-1 flex flex-col lg:flex-row gap-3 min-h-0">
+                {/* `data-reveal-watch`: the recognition column to the right of the
+                    camera does not exist until `getUserMedia` and the socket
+                    handshake have both succeeded, which is seconds after the route
+                    reveal has finished — so it used to appear beside the feed with
+                    no entrance at all, the one hard cut left on this page. Watched,
+                    it arrives the way every other block does. */}
+                <div data-reveal-watch className="flex-1 flex flex-col lg:flex-row gap-3 min-h-0">
                     {/* ── Camera feed ──
                         Same dark stage colour as the skeleton players, so the two
                         translation directions read as one surface. It is fixed rather
@@ -536,14 +551,24 @@ export default function TranslationDashboard() {
                                                 Start the camera to launch the recogniser and sign in front of it.
                                             </p>
                                         </div>
-                                        <button
-                                            type="button"
-                                            onClick={startCamera}
-                                            className="inline-flex items-center gap-2.5 rounded-full bg-accent px-7 min-h-12 text-body-sm font-semibold text-on-accent hover:bg-accent-hover transition-colors duration-200 cursor-pointer"
-                                        >
+                                        {/* `solid`, and the two on this stage are the
+                                            only buttons on the site that are not the
+                                            swept pill. The swept pill rests as a
+                                            hairline with `text-accent`, and this is a
+                                            near-black video surface: #2563EB on black
+                                            is about 2.6:1, so the label would be the
+                                            thing you cannot read. A filled accent
+                                            with `on-accent` text is legible on any
+                                            ground, which is what an overlay control
+                                            needs. Routed through `Button` rather than
+                                            hand-rolled — it used to be a bare
+                                            `<button>` with its own class list, which
+                                            is why it had no focus ring, no press and
+                                            no reduced-motion behaviour. */}
+                                        <Button variant="solid" size="lg" onClick={startCamera}>
                                             <Videocam size={18} aria-hidden="true" />
                                             Start camera
-                                        </button>
+                                        </Button>
                                     </>
                                 )}
 
@@ -564,14 +589,14 @@ export default function TranslationDashboard() {
                                             <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse motion-reduce:animate-none" />
                                             <span className="text-micro font-semibold text-emerald-200">Recogniser ready</span>
                                         </span>
-                                        <button
-                                            type="button"
-                                            onClick={startCamera}
-                                            className="inline-flex items-center gap-2.5 rounded-full bg-accent px-8 min-h-12 text-body-sm font-semibold text-on-accent hover:bg-accent-hover transition-colors duration-200 cursor-pointer"
-                                        >
+                                        {/* Same control, same reasoning as the `stopped`
+                                            branch above. The old pair differed only in
+                                            horizontal padding (px-7 vs px-8), which was
+                                            drift rather than intent. */}
+                                        <Button variant="solid" size="lg" onClick={startCamera}>
                                             <Videocam size={18} aria-hidden="true" />
                                             Start camera
-                                        </button>
+                                        </Button>
                                     </>
                                 )}
 
@@ -583,13 +608,16 @@ export default function TranslationDashboard() {
                                         <p className="text-body-sm font-medium text-red-200">
                                             The recogniser did not start.
                                         </p>
-                                        <button
-                                            type="button"
-                                            onClick={() => setWsServerState('stopped')}
-                                            className="rounded-full border border-white/20 px-5 min-h-11 text-body-sm font-medium text-white/85 hover:bg-white/10 transition-colors duration-200 cursor-pointer"
-                                        >
+                                        {/* `solid` for the same reason as Start camera:
+                                            near-black ground, so the swept pill's
+                                            accent-on-dark rest state would be the
+                                            unreadable part. The recovery from an error
+                                            is the one thing on this screen worth
+                                            pointing at, so it gets the filled pill
+                                            rather than the white hairline it had. */}
+                                        <Button variant="solid" onClick={() => setWsServerState('stopped')}>
                                             Try again
-                                        </button>
+                                        </Button>
                                     </>
                                 )}
                             </div>
@@ -645,7 +673,12 @@ export default function TranslationDashboard() {
 
                     {/* ── Recognition panel ── */}
                     {live && (
-                        <div className="flex flex-col gap-3 shrink-0 w-full lg:w-72">
+                        /* Watched as well as its parent: this column is itself a late
+                           arrival, and "Top candidates" below is later still — it
+                           appears on the first frame the model answers with more than
+                           one guess. A watched container inside a watched container is
+                           handed down rather than revealed as one slab. */
+                        <div data-reveal-watch className="flex flex-col gap-3 shrink-0 w-full lg:w-72">
                             <section className="rounded-2xl bg-card border border-line p-4">
                                 <h2 className="mb-3 text-micro font-semibold uppercase tracking-wider text-ink-3">
                                     Current detection
@@ -781,6 +814,12 @@ export default function TranslationDashboard() {
 /**
  * One of the four sentence controls over the camera feed. Fixed light colours
  * rather than page tokens, because this sits on the video in both themes.
+ *
+ * Deliberately not the site's swept `Button`. Two of these four are toggles that
+ * hold a pressed state, and the swept pill has nowhere to show one — its resting
+ * appearance is the hairline and its lit appearance is a transient hover, so a
+ * latched state would either be invisible or would read as permanently hovered.
+ * They also sit directly on the feed, where accent-on-video fails contrast.
  */
 function SentenceButton({
     onClick,

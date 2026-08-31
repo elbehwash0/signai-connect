@@ -286,6 +286,25 @@ export function listStagger(
 export const ROUTE_EASE = [0.16, 1, 0.3, 1] as const
 
 /**
+ * The curve the *outgoing* container's opacity rides.
+ *
+ * `ROUTE_EASE` is an ease-out — it spends most of its travel in the first fifth of
+ * its duration — which is what an arrival wants and what a departure must not have.
+ * Run 1 → 0 on it and the leaving page sheds about 80% of its opacity in the first
+ * 90ms, while the incoming page is still at the very start of its own entrance. The
+ * result was two or three frames with almost nothing on them, seen as a flash of the
+ * background behind: measured, the outgoing content sat at ~0.02 at t = 88ms.
+ *
+ * Linear, and only for `opacity`. Linear because the leaving container is the layer
+ * that *occludes* the arriving one — it is pinned on top at `z-20` — so a curve that
+ * holds it near-opaque keeps an already-empty page in front of a page that is
+ * trying to arrive, which is the same hole in a different place. And only opacity,
+ * because the `scale` is the part that should still feel eased; it keeps
+ * `ROUTE_EASE`, so the movement is unchanged and only the fade is re-timed.
+ */
+const ROUTE_EXIT_OPACITY_EASE = 'linear' as const
+
+/**
  * How long a route transition runs, as a multiplier over the unscaled base
  * below. `cinematic` is the shipped default on every route. `relaxed` exists so
  * the high-frequency screens (`/translation`, `/lessons`, `/community`,
@@ -313,41 +332,76 @@ const ROUTE = {
 const ROUTE_IN_STILL: Transition = { duration: 0.13, ease: 'linear' }
 const ROUTE_OUT_STILL: Transition = { duration: 0.09, ease: 'linear' }
 
+/**
+ * How much of the outgoing page's departure the incoming one waits for, as a
+ * fraction of `exit + hold`.
+ *
+ * `1` was the original fade-through: the old page completely gone, the beat paid in
+ * full, and only then the new one — 400ms at `cinematic` during which the reader is
+ * looking at nothing. That is the "recognizable delay", and it was structural rather
+ * than a stall: shortening the animations would not have removed it, because the
+ * emptiness is the *point* of a fade-through.
+ *
+ * `0` is what ships. The two pages dissolve into each other with no wait at all:
+ * the durations are untouched, the incoming entrance simply begins on the first
+ * frame of the outgoing exit, and there is no interval in which neither page is on
+ * screen. The reason `0` is safe — and the note here used to say it was not — is the
+ * z-order. The outgoing page is pinned on top; the incoming page arrives underneath
+ * it. So they do not cross at 50% each and read as a double exposure: the leaving
+ * page occludes the arriving one and hands over as it fades, which is a dissolve
+ * with a direction. Combined with the two departure curves above, the ink on screen
+ * never drops below about half, where before it went to nearly nothing.
+ *
+ * Kept as a fraction rather than deleted because it is the one number that trades
+ * perceived latency against overlap, and the arithmetic that derives `lead` from it
+ * is what both halves of the transition schedule against.
+ */
+const ROUTE_WAIT = 0
+
 export interface RouteOpts {
     feel?: RouteFeel
     reduced?: boolean
 }
 
-/** The same three container numbers in milliseconds, for the imperative side. */
+/** The same container numbers in milliseconds, for the imperative side. */
 export interface RouteTimings {
     /** How long the outgoing container takes to leave. */
     exit: number
-    /** The beat between the two pages. */
+    /** The beat between the two pages. Unused at `ROUTE_WAIT: 0`. */
     hold: number
     /** How long the incoming container takes to arrive, once it starts. */
     enter: number
+    /**
+     * When the incoming container starts — `(exit + hold) × ROUTE_WAIT`, so `0`
+     * for the shipped dissolve.
+     *
+     * The one number the imperative half should actually schedule against.
+     * Everything that used to be written as `exit + hold` (the content reveal's
+     * offset, the pointer-events release, the `will-change` clear) reads it, so
+     * they cannot separate from the container if the fraction ever moves.
+     */
+    lead: number
 }
 
 /**
  * The container timings as milliseconds.
  *
  * `RouteTransition` needs them as numbers rather than as a `Transition`: the two
- * pages now overlap, so it has to know how long the outgoing one takes in order
- * to hold the incoming page's content back by exactly that much, and how long the
- * whole thing runs in order to stop pausing the ambient animations at the end of
- * it rather than at a guessed ceiling. Derived from the same constants as
+ * pages overlap, so it has to know how long the outgoing one takes in order to hold
+ * the incoming page's content back by exactly that much, and how long the whole
+ * thing runs in order to stop pausing the ambient animations at the end of it rather
+ * than at a guessed ceiling. Derived from the same constants as
  * `routeContainerFor`, so the two can never disagree.
  */
 export function routeTimings({ feel = 'cinematic', reduced = false }: RouteOpts = {}): RouteTimings {
     if (reduced) {
-        return {
-            exit: (ROUTE_OUT_STILL.duration ?? 0) * 1000,
-            hold: 0,
-            enter: (ROUTE_IN_STILL.duration ?? 0) * 1000,
-        }
+        const exit = (ROUTE_OUT_STILL.duration ?? 0) * 1000
+        return { exit, hold: 0, enter: (ROUTE_IN_STILL.duration ?? 0) * 1000, lead: exit * ROUTE_WAIT }
     }
     const k = FEEL[feel]
-    return { exit: ROUTE.exit * k * 1000, hold: ROUTE.hold * k * 1000, enter: ROUTE.enter * k * 1000 }
+    const exit = ROUTE.exit * k * 1000
+    const hold = ROUTE.hold * k * 1000
+    return { exit, hold, enter: ROUTE.enter * k * 1000, lead: (exit + hold) * ROUTE_WAIT }
 }
 
 export interface RouteContainerProps {
@@ -359,26 +413,22 @@ export interface RouteContainerProps {
 /**
  * The props for the element `AnimatePresence` keys on `pathname`.
  *
- * The enter's `delay` is the outgoing page's whole exit plus the beat, because
- * the incoming container is now mounted at the *start* of the transition rather
- * than after it: the two pages overlap in the DOM so that React can pay the new
- * page's mount cost while the old one is still on screen. See `RouteTransition`
- * for why. The delay is what keeps the picture identical to the version that
- * waited — the page is mounted, laid out and invisible for 400ms, and then
- * arrives on exactly the frame it used to.
- *
- * The beat itself (70ms of nothing between out and in) is the difference between
- * a cut-and-arrive and a dissolve. It is deliberately kept: what the reader was
- * complaining about was never this 70ms, it was the unbounded mount stall that
- * used to follow it.
+ * The incoming container is mounted at the *start* of the transition rather than
+ * after it — the two pages overlap in the DOM so that React can pay the new page's
+ * mount cost while the old one is still on screen. See `RouteTransition` for why.
+ * At `ROUTE_WAIT: 0` there is no delay in front of its entrance either, so the
+ * frame the reader sees after pressing a link already has the new page moving in it.
  */
 export function routeContainerFor({ feel = 'cinematic', reduced = false }: RouteOpts = {}): RouteContainerProps {
+    // The one arithmetic path, so the declarative half and the imperative half
+    // cannot be given two different answers for when the entrance starts.
+    const { lead } = routeTimings({ feel, reduced })
     if (reduced) {
         return {
             initial: { opacity: 0 },
             animate: {
                 opacity: 1,
-                transition: { ...ROUTE_IN_STILL, delay: ROUTE_OUT_STILL.duration },
+                transition: { ...ROUTE_IN_STILL, delay: lead / 1000 },
             },
             exit: { opacity: 0, transition: ROUTE_OUT_STILL },
         }
@@ -390,17 +440,23 @@ export function routeContainerFor({ feel = 'cinematic', reduced = false }: Route
         animate: {
             opacity: 1,
             scale: 1,
-            transition: { duration: ROUTE.enter * k, ease, delay: (ROUTE.exit + ROUTE.hold) * k },
+            transition: { duration: ROUTE.enter * k, ease, delay: lead / 1000 },
         },
         exit: {
             opacity: 0,
             scale: 0.9775,
-            transition: { duration: ROUTE.exit * k, ease },
+            transition: {
+                duration: ROUTE.exit * k,
+                ease,
+                // Per-property override: the scale keeps the route curve, the fade
+                // gets a departure curve. See `ROUTE_EXIT_OPACITY_EASE`.
+                opacity: { duration: ROUTE.exit * k, ease: ROUTE_EXIT_OPACITY_EASE },
+            },
         },
     }
 }
 
-/** The shipped cinematic container: 330ms out, a 70ms beat, 616ms in. */
+/** The shipped cinematic container: 330ms out dissolving straight into 616ms in. */
 export const routeContainer = routeContainerFor()
 
 /**

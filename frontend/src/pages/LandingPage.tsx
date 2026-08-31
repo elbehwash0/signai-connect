@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import HeroVideo from '../components/ui/HeroVideo';
 import SiteFooter from '../components/ui/SiteFooter';
@@ -53,27 +53,20 @@ export default function LandingPage() {
         return () => ac.abort();
     }, []);
 
-    // ContactUs, PrivacyPolicy and Team all navigate('/#features'), and the
-    // route container's own scroll reset deliberately defers to this handler
-    // when a hash is present.
+    // Deep links to `#features` / `#about` — from the footer, from Contact, Privacy
+    // and Team, and from the header's own links when the reader is on another page —
+    // land on their section without this page doing anything. `RouteTransition`
+    // performs the jump for every route, hash or no hash, immediately after it has
+    // pinned the page being left.
     //
-    // Instant, and before paint. This used to be a 150ms `setTimeout` running a
-    // *smooth* `scrollIntoView`, which put a scroll animation on the main thread
-    // in the middle of the 616ms route entrance — the container fading and
-    // scaling, eleven blocks resolving out of a blur, and the document scrolling
-    // a whole viewport underneath all of it. A deep link was the single most
-    // expensive navigation in the app for exactly that reason. Arriving already
-    // at the section costs one scroll offset write and lets the entrance play
-    // where the reader is going to be looking. `useLayoutEffect` is what makes
-    // it invisible: it runs before the browser paints the first frame, so there
-    // is no frame in which the page is at the top. The hero is `min-h-[100svh]`,
-    // a definite height that does not depend on the clip or any image loading,
-    // so the offset is correct on first layout.
-    useLayoutEffect(() => {
-        const id = window.location.hash.replace('#', '');
-        if (!id) return;
-        document.getElementById(id)?.scrollIntoView({ behavior: 'instant', block: 'start' });
-    }, []);
+    // This page used to do it itself, in a layout effect, and that was the bug
+    // behind "it takes so much time". React runs a child's layout effects before the
+    // parent's ref callback, so the scroll landed *before* the route container
+    // measured the outgoing page: it was pinned at an offset a whole landing page
+    // away, off screen, and the transition lost the half of itself that the reader
+    // was looking at. The scroll is the same instant, pre-paint scroll it always
+    // was — it is just taken one step further out, where it happens after the pin
+    // and still before the reveal measures the fold.
 
     const signs = wordCount ? wordCount.toLocaleString('en-US') : null;
 
@@ -136,11 +129,11 @@ export default function LandingPage() {
 
                             <div>
                                 {isLoggedIn ? (
-                                    <ButtonLink to="/text-to-sign" variant="sweep" withArrow>
+                                    <ButtonLink to="/text-to-sign" variant="sweep">
                                         Open the translator
                                     </ButtonLink>
                                 ) : (
-                                    <ButtonLink to="/login" variant="sweep" withArrow>
+                                    <ButtonLink to="/login" variant="sweep">
                                         Sign in to translate
                                     </ButtonLink>
                                 )}
@@ -299,12 +292,12 @@ export default function LandingPage() {
                     <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                         {isLoggedIn ? (
                             <>
-                                <ButtonLink to="/text-to-sign" withArrow>Try the translator</ButtonLink>
+                                <ButtonLink to="/text-to-sign">Try the translator</ButtonLink>
                                 <ButtonLink to="/dictionary" variant="subtle">Browse the dictionary</ButtonLink>
                             </>
                         ) : (
                             <>
-                                <ButtonLink to="/signup" withArrow>Create an account</ButtonLink>
+                                <ButtonLink to="/signup">Create an account</ButtonLink>
                                 <ButtonLink to="/login" variant="subtle">Sign in</ButtonLink>
                             </>
                         )}

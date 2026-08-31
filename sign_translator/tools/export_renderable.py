@@ -19,7 +19,11 @@ tier is "ready" when landmarks are already on disk and "fetch" when the clip has
 to be downloaded first. The dictionary UI shows both, badged, instead of
 advertising 2000 words of which only a fraction can play.
 
-Re-run this after adding recordings to my_data/, sfix_data/, or landmarks/.
+Re-run this after adding recordings to my_data/, sfix_data/, or landmarks/. The
+server no longer depends on it being fresh — it asks the daemon for the live list
+at startup and corrects the tiers it holds in memory, because this file had drifted
+to the point of calling 56 already-extracted words "needs fetching". Re-running is
+how that correction stops being re-done on every boot.
 """
 
 import json

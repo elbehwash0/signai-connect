@@ -206,12 +206,17 @@ export default function LessonPlayPage() {
         const pacer = createPacer(state.fps);
         pacer.reset(performance.now());
         let frame = 0;
+        let shown = 0;
 
         const loop = (now: number) => {
             if (playRef.current !== state || !state.playing) return;
             const steps = pacer.tick(now);
+            if (steps > 0) shown = frame;
+            // Every tick draws, at the fractional position between the two
+            // recorded frames either side of the playhead, so the sign moves at
+            // the display's refresh rate rather than the clip's 30fps.
+            state.draw(ctx, canvas.width, canvas.height, shown + pacer.phase());
             if (steps > 0) {
-                state.draw(ctx, canvas.width, canvas.height, frame);
                 frame += steps;
                 if (frame >= state.total) {
                     state.playing = false;

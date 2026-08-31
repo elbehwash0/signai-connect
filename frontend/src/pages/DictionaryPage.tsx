@@ -5,9 +5,13 @@ import Drawer from '../components/ui/Drawer';
 import { Segmented } from '../components/ui/Pill';
 import {
     drawSkeleton, drawStage, fitBox, idlePose, labelAtFrame, loadImage,
-    createTrails, resetTrails, createPacer, STAGE_BG, type WordBoundary,
+    createTrails, resetTrails, createPacer, createLandmarkSampler, STAGE_BG, type WordBoundary,
 } from '../lib/skeleton';
-import { requestSign, fetchDictionaryWords, absoluteSignUrl, type SignResponse } from '../lib/signApi';
+import {
+    requestSign, fetchDictionaryWords, absoluteSignUrl, startAcquire, pollAcquire,
+    triedHosts, acquireStageLabel, acquireElapsedSeconds, resetAcquireClock,
+    type SignResponse, type AcquireResponse,
+} from '../lib/signApi';
 import {
     CloudOff, Info, MenuBook, Pause, PlayArrow, ProgressActivity, Replay, Search, Sync, Warning,
 } from '../components/ui/icons';
@@ -30,12 +34,48 @@ const TIER_LABEL: Record<Tier, string> = {
 };
 
 /**
- * How long a first play of a `fetch` word takes: the server downloads the clip
- * from its source host and runs pose extraction over it. Measured 1.8 s on
- * spreadthesign up to 7 s on aslbricks, which serves multi-megabyte clips — so
- * the copy gives the range rather than a single number it would often miss.
+ * How long a first play of a `fetch` word takes.
+ *
+ * The server no longer walks the candidate list one host at a time with a
+ * twenty-second timeout on each: it asks four at once with a 2 KB range request,
+ * spends the real download only on one that answered, and runs the pose extraction
+ * in the same job — so a word whose first-ranked host is quiet costs one probe round
+ * rather than a minute of timeouts.
+ *
+ * Measured over eighteen words against the live hosts: median 2.9 s, twelve of them
+ * under 5 s, and a tail at 13-21 s where the host serves an unexpectedly large clip.
+ * The copy gives a range rather than a single number it would often miss, and the
+ * scrim shows a running seconds counter past three, so the tail reads as a slow
+ * download rather than as this text being wrong.
  */
-const FETCH_HINT = '2-7 seconds';
+const FETCH_HINT = '3-10 seconds';
+
+/**
+ * Downloading a word the machine does not have, and how long the page waits.
+ *
+ * A `fetch`-tier word used to be unplayable from here, and the reason was
+ * structural rather than a bug in this file: the dictionary plays a word through
+ * `/api/text-to-sign`, and that endpoint deliberately never touches the network,
+ * because a translation has to answer in about a second. So the page asked for a
+ * word that was not on disk, got nothing back, and reported that the word's
+ * listed source host "did not answer" — a host nothing had contacted.
+ *
+ * Now a miss starts a real download through `/api/acquire-word` and this page
+ * watches it. The wait is a few seconds rather than a minute — the server asks
+ * several sites at once instead of walking them — and the scrim reports the step it
+ * is on, the hosts that were actually asked and the seconds elapsed, so a long one
+ * reads as work. POLL_MS is loose on purpose: the server caches its snapshot for
+ * about 400ms and every poll is a round trip down a pipe shared with translation.
+ *
+ * Reaching ACQUIRE_TIMEOUT_MS is not a failure of the download — the queue keeps
+ * going, and the word usually appears a little later — so the copy says so and
+ * offers replay rather than calling the word missing. It is set above the queue's
+ * own per-word budget for a clicked word (30 s) plus its landmark pass, with room
+ * for a word that had to wait behind one, and no higher: a page still spinning long
+ * after the queue has given up is a page lying about what is happening.
+ */
+const POLL_MS = 1200;
+const ACQUIRE_TIMEOUT_MS = 60_000;
 
 /**
  * Tier badges, on page tokens rather than fixed dark-theme values.
@@ -99,12 +139,45 @@ export default function DictionaryPage() {
     const [listOpen, setListOpen] = useState(false);
 
     // Animation state
-    const [animState, setAnimState] = useState<'idle' | 'generating' | 'animating' | 'notfound'>('idle');
+    const [animState, setAnimState] = useState<'idle' | 'generating' | 'downloading' | 'animating' | 'notfound'>('idle');
     // The entry currently being generated, so the overlay can say whether it is
     // replaying a local clip or downloading one — a 3 s wait with no explanation
     // reads as a hang.
     const [pending, setPending] = useState<DictEntry | null>(null);
-    const [failure, setFailure] = useState<{ tier: Tier; source?: string | null } | null>(null);
+    /**
+     * The download in flight, as the server reports it.
+     *
+     * `tried` is the load-bearing field: hosts that were actually contacted, in
+     * order. Everything the page used to say about sources came from the static
+     * `source` label in renderable-words.json, which describes where a clip could
+     * come from, not where anyone looked.
+     */
+    const [download, setDownload] = useState<{
+        word: string;
+        state: AcquireResponse['state'];
+        tried: string[];
+        source: string | null;
+        /** Words ahead of this one in the queue. */
+        pending: number;
+        /**
+         * What the queue is doing right now, worded for the reader, and how long it
+         * has been going. Both exist for the same reason `tried` does: the three
+         * timestamps and the stage were already being recorded and reaching the
+         * browser, and nothing read them — so a twelve-second wait looked exactly
+         * like a hang.
+         */
+        stage: string;
+        seconds: number;
+    } | null>(null);
+    const [failure, setFailure] = useState<{
+        tier: Tier;
+        /** Hosts asked before giving up. Empty means nothing was asked. */
+        tried?: string[];
+        /** `no-source` · `out-of-time` · `error` · `still-working` · `no-gloss` */
+        reason?: string | null;
+        /** A service-level refusal, already worded for the reader. */
+        message?: string;
+    } | null>(null);
     const [isPlaying, setIsPlaying] = useState(false);
     const [speed, setSpeed] = useState(1.0);
     const [isLooping, setIsLooping] = useState(false);
@@ -127,6 +200,11 @@ export default function DictionaryPage() {
     // clip ran at 2-3x speed and looked like it was skipping frames. A loop whose
     // token is stale returns instead of rescheduling.
     const loopTokenRef = useRef(0);
+    // Cancels the poll loop watching a download. A download the user has navigated
+    // away from must stop being reported, but the server-side hunt is deliberately
+    // left running: the clip lands anyway and the word is playable next time.
+    const acquireAbortRef = useRef<AbortController | null>(null);
+    useEffect(() => () => acquireAbortRef.current?.abort(), []);
 
     // ── Load the dictionary, joined against the words that can actually render ──
     useEffect(() => {
@@ -211,7 +289,8 @@ export default function DictionaryPage() {
         let raf: number;
         const loop = () => {
             tRef.current = Date.now();
-            if (animState === 'idle' || animState === 'generating' || animState === 'notfound') {
+            if (animState === 'idle' || animState === 'generating' ||
+                animState === 'downloading' || animState === 'notfound') {
                 const canvas = canvasRef.current;
                 if (canvas) {
                     const ctx = canvas.getContext('2d');
@@ -224,7 +303,136 @@ export default function DictionaryPage() {
         return () => cancelAnimationFrame(raf);
     }, [animState]);
 
-    const animateWord = async (entry: DictEntry) => {
+    /**
+     * Go and get a word this machine does not have, then play it.
+     *
+     * Reached from a play that found nothing, and from clicking a word the
+     * vocabulary does not list at all. The second case is the one worth naming:
+     * `unavailable` used to be a wall — "not in the sign vocabulary, so there is
+     * no clip to download" — but the vocabulary is a 2001-word index of one site,
+     * not a list of the signs that exist. The acquirer searches by word across
+     * every source it knows plus a video search, so a word missing from the index
+     * is a word to look for, not a word to refuse.
+     *
+     * `reqId` is the caller's, so this whole sequence is discarded the moment the
+     * user picks something else — including the replay at the end of it.
+     */
+    const downloadWord = async (entry: DictEntry, reqId: number) => {
+        // The English gloss, because that is what the sites are indexed by. An
+        // entry with an Arabic word and no English one has nothing to search for.
+        const gloss = (entry.english || '').trim().toLowerCase();
+        if (!gloss) {
+            setPending(null);
+            setFailure({ tier: entry.tier, reason: 'no-gloss' });
+            setAnimState('notfound');
+            return;
+        }
+
+        acquireAbortRef.current?.abort();
+        const ac = new AbortController();
+        acquireAbortRef.current = ac;
+
+        setPending(null);
+        setAnimState('downloading');
+        resetAcquireClock(gloss);
+        setDownload({
+            word: gloss, state: 'queued', tried: [], source: null, pending: 0,
+            stage: 'Waiting its turn', seconds: 0,
+        });
+
+        const read = (snap: AcquireResponse) => {
+            setDownload({
+                word: gloss,
+                state: snap.state,
+                tried: triedHosts(snap.job),
+                source: snap.job?.source ?? null,
+                pending: snap.pending ?? 0,
+                stage: acquireStageLabel(snap.job),
+                seconds: acquireElapsedSeconds(snap.job),
+            });
+        };
+
+        let started: AcquireResponse;
+        try {
+            started = await startAcquire(gloss, { signal: ac.signal });
+        } catch (err: any) {
+            if (ac.signal.aborted || reqId !== reqIdRef.current) return;
+            setFailure({
+                tier: entry.tier,
+                message: 'Could not reach the sign service to start the download.',
+            });
+            setAnimState('notfound');
+            return;
+        }
+        if (ac.signal.aborted || reqId !== reqIdRef.current) return;
+        if (started.status !== 'ok') {
+            // The service being down, or too many downloads at once, are states
+            // that pass — worth wording differently from "this word does not
+            // exist", which is what one shared failure message made them look like.
+            setFailure({ tier: entry.tier, message: started.message });
+            setAnimState('notfound');
+            return;
+        }
+        read(started);
+
+        const deadline = Date.now() + ACQUIRE_TIMEOUT_MS;
+        while (Date.now() < deadline) {
+            await new Promise(r => setTimeout(r, POLL_MS));
+            if (ac.signal.aborted || reqId !== reqIdRef.current) return;
+
+            let snap: AcquireResponse;
+            try {
+                snap = await pollAcquire(gloss, { signal: ac.signal });
+            } catch {
+                // One dropped poll is not a failed download. The queue is still
+                // working; the next poll picks the story back up.
+                continue;
+            }
+            if (ac.signal.aborted || reqId !== reqIdRef.current) return;
+            read(snap);
+
+            // Either signal is enough. `done` is the queue's word; `ready` is the
+            // server having flipped the tier after the clip landed, which is what
+            // a page that started polling after a restart would see instead.
+            if (snap.state === 'done' || snap.tier === 'ready') {
+                // No second download from here, whatever happens: the clip is on
+                // disk, so a failure now is a rendering problem and asking for the
+                // same file again would loop.
+                animateWord(entry, false);
+                return;
+            }
+            if (snap.state === 'failed') {
+                setFailure({
+                    tier: entry.tier,
+                    tried: triedHosts(snap.job),
+                    reason: snap.job?.reason ?? 'no-source',
+                });
+                setAnimState('notfound');
+                return;
+            }
+        }
+
+        setFailure({ tier: entry.tier, reason: 'still-working' });
+        setAnimState('notfound');
+    };
+
+    /**
+     * A play that produced nothing: download the word, or explain why not.
+     *
+     * `allowDownload` is false on the replay that follows a successful download,
+     * which is the whole loop guard — see downloadWord.
+     */
+    const failOrDownload = (entry: DictEntry, reqId: number, allowDownload: boolean) => {
+        setPending(null);
+        if (allowDownload) {
+            void downloadWord(entry, reqId);
+            return;
+        }
+        setFailure({ tier: entry.tier, reason: 'error' });
+        setAnimState('notfound');
+    };
+
+    const animateWord = async (entry: DictEntry, allowDownload = true) => {
         const query = (entry.word || entry.english || '').trim();
         if (!query) return;
 
@@ -232,10 +440,15 @@ export default function DictionaryPage() {
         setAnimState('generating');
         setPending(entry);
         setFailure(null);
+        setDownload(null);
         setIsPlaying(false);
         setAnimBoundaries([]);
         setAnimFrame(0);
         loopTokenRef.current++;          // stop whatever is drawing right now
+        // A poll loop still watching an earlier word would keep writing its own
+        // state into this one's scrim. Harmless on the reqId check alone, but this
+        // also drops the request that is on the wire.
+        acquireAbortRef.current?.abort();
         if (playStateRef.current) playStateRef.current.playing = false;
         playStateRef.current = null;
 
@@ -253,9 +466,7 @@ export default function DictionaryPage() {
         } catch (err: any) {
             if (reqId !== reqIdRef.current) return;
             if (!err?.payload) console.error('Error fetching animation:', err);
-            setFailure({ tier: entry.tier, source: entry.source });
-            setAnimState('notfound');
-            setPending(null);
+            failOrDownload(entry, reqId, allowDownload);
             return;
         }
         // A word the user has already navigated away from. Its clip is cached
@@ -303,8 +514,14 @@ export default function DictionaryPage() {
                 boundaries,
             };
         } else {
-            setFailure({ tier: entry.tier, source: entry.source });
-            setAnimState('notfound');
+            // The server answered, and there was nothing to play: the word came
+            // back as a caption-only skip. For a word with no local clip that is
+            // the normal miss, and the download is the answer to it. For a `ready`
+            // word it means the clip it holds could not be built into a sign —
+            // usually one it shares with several other words, i.e. a lesson video
+            // rather than the sign — and the acquirer is asked with `force` for
+            // exactly that case, so the same path is right.
+            failOrDownload(entry, reqId, allowDownload);
             return;
         }
 
@@ -340,6 +557,12 @@ export default function DictionaryPage() {
         // and all, 30 times a second; that was the stutter.
         let labelIdx = -1;
         const pacer = createPacer(state.fps);
+        // The integer frame the playhead has reached; the draw position is this
+        // plus the pacer's sub-frame phase. Landmark clips are read at that
+        // fractional position and blended, which lifts playback to the display's
+        // refresh rate without adding a frame to the payload.
+        let shown = fromFrame;
+        const sample = state.frames ? createLandmarkSampler(state.frames) : null;
 
         const loop = (now: number) => {
             const st = playStateRef.current;
@@ -347,7 +570,7 @@ export default function DictionaryPage() {
             requestAnimationFrame(loop);
 
             const steps = pacer.tick(now, (window as any).dictionarySpeed || 1.0);
-            if (steps === 0) return;
+            if (steps > 0) shown = frameIdx;
 
             const cw = canvas.width;
             const ch = canvas.height;
@@ -355,6 +578,7 @@ export default function DictionaryPage() {
             // Draw, then advance. Incrementing first left the canvas showing a
             // frame past the end of the clip for one tick.
             if (state.sprite) {
+                if (steps === 0) return;
                 const box = fitBox(cw, Math.max(ch - SKELETON_INSET, 1), state.frameWidth, state.frameHeight);
                 ctx.clearRect(0, 0, cw, ch);
                 ctx.drawImage(
@@ -364,14 +588,22 @@ export default function DictionaryPage() {
                     state.frameWidth, state.frameHeight,
                     box.x, box.y, box.w, box.h,
                 );
-            } else if (state.frames && state.frames[frameIdx]) {
-                drawStage(ctx, cw, ch);
-                drawSkeleton(ctx, cw, ch, state.frames[frameIdx], {
-                    trails,
-                    bottomInset: SKELETON_INSET,
-                    zoom: SKELETON_ZOOM,
-                });
+            } else if (sample) {
+                const lm = sample(shown + pacer.phase());
+                if (lm) {
+                    drawStage(ctx, cw, ch);
+                    drawSkeleton(ctx, cw, ch, lm, {
+                        trails,
+                        bottomInset: SKELETON_INSET,
+                        zoom: SKELETON_ZOOM,
+                        // Several draws share one recorded frame; only the first
+                        // of them extends the wrist trail, so the streak keeps
+                        // its duration at any refresh rate.
+                        advanceTrail: steps > 0,
+                    });
+                }
             } else if (state.images && state.images[frameIdx]?.complete) {
+                if (steps === 0) return;
                 const img = state.images[frameIdx];
                 if (img.naturalWidth) {
                     const box = fitBox(cw, Math.max(ch - SKELETON_INSET, 1), img.naturalWidth, img.naturalHeight);
@@ -379,6 +611,8 @@ export default function DictionaryPage() {
                     ctx.drawImage(img, box.x, box.y, box.w, box.h);
                 }
             }
+
+            if (steps === 0) return;
 
             const label = labelAtFrame(boundaries, frameIdx, Math.max(labelIdx, 0));
             if (label && label.index !== labelIdx) {
@@ -455,16 +689,21 @@ export default function DictionaryPage() {
         playStateRef.current = null;
         setAnimState('idle');
         setFailure(null);
+        setDownload(null);
         setIsPlaying(false);
-        // Every tier is attempted, including `fetch`: the server downloads that
-        // clip from its source host on first play and caches it, so refusing to
-        // try is the bug, not the safeguard. Only an entry that joined to no gloss
-        // at all has nothing to attempt.
+        // Stop reporting the previous word's download. The hunt itself is left
+        // running server-side; only this page's interest in it ends here.
+        acquireAbortRef.current?.abort();
+        // `unavailable` means this entry's gloss is not in the exported vocabulary,
+        // which is an index of one site's 2001 words — not a list of the signs that
+        // exist. Asking the translator for it would only confirm what the tier
+        // already says, so the download starts straight away and searches every
+        // source by word. The wall this replaces read "not in the sign vocabulary,
+        // so there is no clip to download".
         if (entry.tier === 'unavailable') {
-            reqIdRef.current++;      // discard anything still in flight
+            const reqId = ++reqIdRef.current;   // discard anything still in flight
             setPending(null);
-            setFailure({ tier: entry.tier, source: entry.source });
-            setAnimState('notfound');
+            void downloadWord(entry, reqId);
             return;
         }
         animateWord(entry);
@@ -478,6 +717,25 @@ export default function DictionaryPage() {
 
     const isSelected = (e: DictEntry) =>
         !!selectedEntry && selectedEntry.word === e.word && selectedEntry.english === e.english;
+
+    /**
+     * What a row should say while its word is being worked on, or null.
+     *
+     * Two different waits, and the second is the long one: `pending` is the local
+     * lookup, over in about a second, while `download` is a walk across video
+     * sites. The row used to say "Fetching" during the lookup — which never
+     * fetched anything — and then went quiet for the minute that actually mattered.
+     */
+    const busyLabel = (e: DictEntry): string | null => {
+        if (pending && pending.word === e.word && pending.english === e.english) {
+            return e.tier === 'ready' ? 'Loading' : 'Checking';
+        }
+        if (animState === 'downloading' && download &&
+            download.word === (e.english || '').trim().toLowerCase()) {
+            return download.state === 'queued' ? 'Queued' : 'Downloading';
+        }
+        return null;
+    };
 
     // The segmented control carries names only. Four labels with a number attached
     // to each one overflow a 320px column, and the numbers read better as one
@@ -501,13 +759,36 @@ export default function DictionaryPage() {
     /* The list, mounted in the left column above `lg` and inside the slide-over
        below it — one source of markup for both, so a fix to a row cannot land in
        only one of them. The search field is deliberately not in here: there is one
-       of it, in the toolbar, so its `id` stays unique however often this mounts. */
-    const listPanel = (
+       of it, in the toolbar, so its `id` stays unique however often this mounts.
+
+       `head` is the column's title, and it is a parameter because the two hosts
+       differ on exactly this: `Drawer` already draws a titled bar, so passing one
+       there would title the same list twice. Above `lg` there is no such bar, and
+       the answer is not to add a second one — see the band below. */
+    const listPanel = (head?: ReactNode) => (
         <>
-            {/* Sticky, so the filter and the count stay reachable a few hundred rows
-                down. Both hosts are `bg-card` and pad by 8px, so the negative margin
-                lines this band up with the scrollport in either one. */}
-            <div className="sticky top-0 z-10 -mx-2 -mt-2 px-2 py-2 bg-card">
+            {/* One band, and that is the fix for "an empty lil area above the All /
+                Instant / Downloads".
+
+                It used to be two. The card had a `<header>` of its own — `px-4 py-3`
+                with a bottom rule — and then this band opened with `py-2`, and the
+                segmented group adds `p-1` inside that. So between the title's
+                baseline and the first pill there were twelve pixels of bare card, a
+                hairline, and twelve more, none of which belonged to anything. The
+                gap was not a missing element; it was two heads stacked, each
+                correctly padded for being the only one.
+
+                Now the title, the count and the filter are one object with one rule
+                under it, and the whole of it is what sticks — so the thing that
+                stays put while four hundred rows go past is the panel's head rather
+                than a detached strip of controls.
+
+                The negative margins are still doing the same job: both hosts are
+                `bg-card` and pad by 8px, so `-mx-2 -mt-2` lets the band reach the
+                edges of the scrollport in either one. */}
+            <div className="sticky top-0 z-10 -mx-2 -mt-2 px-2 pt-2 pb-2 bg-card border-b border-line">
+                {head}
+
                 {/* Availability filter. Scrolls sideways rather than wrapping: a
                     fourth segment appears only when some word has no sign at all. */}
                 <div className="flex -mx-1 px-1 overflow-x-auto">
@@ -519,6 +800,10 @@ export default function DictionaryPage() {
                     />
                 </div>
 
+                {/* Under the pills rather than beside the title, in both hosts: it is
+                    the number the filter directly above it changes, and a count that
+                    moves when you press something two pixels away from it is the one
+                    piece of feedback this control has. */}
                 <p className="mt-2 text-micro text-ink-3 nums" aria-live="polite">
                     {loading
                         ? 'Loading the dictionary…'
@@ -534,7 +819,12 @@ export default function DictionaryPage() {
                     <p className="p-4 text-center text-body-sm text-ink-3">Loading dictionary…</p>
                 ) : visible.length > 0 ? (
                     <>
-                        <ul className="space-y-0.5">
+                        {/* `data-reveal-watch`: the rows arrive from a fetch and grow
+                            again on "load more", and they scroll inside the panel
+                            rather than inside the document. Both are things the route
+                            reveal's one-shot walk cannot see — see `lib/routeReveal`,
+                            which observes this list against its own scrollport. */}
+                        <ul data-reveal-watch className="space-y-0.5">
                             {visible.map((entry, i) => (
                                 <li key={`${entry.english}|${entry.word}|${i}`}>
                                     <button
@@ -556,10 +846,10 @@ export default function DictionaryPage() {
                                             </span>
                                         </span>
 
-                                        {pending && pending.word === entry.word && pending.english === entry.english ? (
+                                        {busyLabel(entry) ? (
                                             <span className="inline-flex items-center gap-1 shrink-0 rounded-full border px-2 py-0.5 text-micro font-semibold whitespace-nowrap bg-sky-500/10 text-sky-700 border-sky-600/25 dark:text-sky-300 dark:border-sky-400/25">
                                                 <ProgressActivity size={11} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-                                                {entry.tier === 'fetch' ? 'Fetching' : 'Loading'}
+                                                {busyLabel(entry)}
                                             </span>
                                         ) : (
                                             <span className={`shrink-0 rounded-full border px-2 py-0.5 text-micro font-semibold whitespace-nowrap ${
@@ -576,6 +866,12 @@ export default function DictionaryPage() {
                         </ul>
 
                         {filteredData.length > visible.length && (
+                            /* Not the swept pill. This is the last row of the list, and
+                               it belongs to the list: same width, same corner radius,
+                               same left edge as the rows above it. A pill here would
+                               read as a separate control that happens to sit nearby,
+                               and it would compete with the accent fill on the
+                               selected word two rows up. */
                             <button
                                 type="button"
                                 onClick={() => setVisibleCount(c => c + PAGE_SIZE)}
@@ -601,16 +897,12 @@ export default function DictionaryPage() {
                         </p>
                         <Button
                             variant="sweep"
-                            /* Default `md`, not `sm`, for two measured reasons.
-                               `sm` is 36px tall, under the 44px minimum, and this
-                               is the only way out of a dead end on a page people
-                               reach on a phone. And `--sweep-origin: 1.25rem` is
-                               calibrated to `md`'s 20px of inline padding, so the
-                               dot starts on the padding edge; at `sm`'s 14px it
-                               would start 6px inside the first letter. (Arrow
-                               clipping is not the reason — the incoming layer has
-                               17.7px of measured headroom at `md` and still 7.4px
-                               at `sm`.) */
+                            /* Default `md`, not `sm`: `sm` is 36px tall, under the
+                               44px minimum, and this is the only way out of a dead
+                               end on a page people reach on a phone. (The seed
+                               position is no longer a reason — `--sweep-seed` is
+                               half the padding of whichever size is used, so the
+                               dot clears the first letter at all three.) */
                             onClick={() => {
                                 setSearchQuery('');
                                 setTierFilter('all');
@@ -658,17 +950,20 @@ export default function DictionaryPage() {
                     />
                 </div>
 
-                <button
-                    type="button"
+                {/* `subtle`, matching the two other drawer-openers on the site: it
+                    sits beside a search field, and a control that floods next to the
+                    thing you are actually meant to type in points at the wrong one. */}
+                <Button
+                    variant="subtle"
                     onClick={() => setListOpen(true)}
                     aria-haspopup="dialog"
                     aria-expanded={listOpen}
-                    className="lg:hidden inline-flex items-center gap-2 shrink-0 rounded-full bg-surface border border-line px-4 min-h-11 text-body-sm font-medium text-ink-2 hover:text-ink hover:border-line-strong hover:-translate-y-0.5 active:translate-y-0 transition-[transform,border-color,color,box-shadow] duration-200 ease-soft motion-reduce:transform-none cursor-pointer"
+                    className="lg:hidden shrink-0"
                 >
                     <MenuBook size={16} aria-hidden="true" />
                     <span className="hidden sm:inline">{searchTrimmed ? 'Matches' : 'Words'}</span>
                     <span className="nums text-ink-3">{filteredData.length.toLocaleString('en-US')}</span>
-                </button>
+                </Button>
             </div>
 
             {/* Outside the list panel, which is hidden below `lg` — a dictionary
@@ -685,8 +980,30 @@ export default function DictionaryPage() {
 
             <div className="flex-1 min-h-0 flex gap-3 lg:gap-4">
                 {/* ── Word list, above `lg` ── */}
-                <aside className="hidden lg:flex flex-col shrink-0 w-80 xl:w-96 rounded-3xl bg-card border border-line shadow-panel overflow-hidden">
-                    <div className="flex-1 min-h-0 overflow-y-auto p-2">{listPanel}</div>
+                <aside
+                    aria-labelledby="wordlist-h"
+                    className="hidden lg:flex flex-col shrink-0 w-80 xl:w-96 rounded-3xl bg-card border border-line shadow-panel overflow-hidden"
+                >
+                    {/* Watched as well as the `<ul>` inside it, because the `<ul>` does
+                        not exist yet while the vocabulary loads — this is the element
+                        that survives the swap, so it is the one the route reveal can
+                        find. It hands the list down when the list appears.
+
+                        The card's title goes *into* the list's sticky band rather than
+                        into a header of its own here — see the note on that band for
+                        why the two heads had to become one. Which is also why this
+                        element is now the aside's only child: nothing sits between the
+                        rounded corner and the scrollport. */}
+                    <div data-reveal-watch className="flex-1 min-h-0 overflow-y-auto p-2">
+                        {listPanel(
+                            <h2
+                                id="wordlist-h"
+                                className="mb-2 text-nav-lg font-semibold tracking-tight text-ink"
+                            >
+                                {searchTrimmed ? 'Matches' : 'Words'}
+                            </h2>,
+                        )}
+                    </div>
                 </aside>
 
                 {/* ── Stage ──
@@ -711,14 +1028,20 @@ export default function DictionaryPage() {
                     {animState === 'generating' && (
                         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-black/45 backdrop-blur-sm px-8 pb-24 text-center">
                             <ProgressActivity size={32} aria-hidden="true" className="animate-spin motion-reduce:animate-none text-white/80" />
-                            {pending?.tier === 'fetch' ? (
+                            {pending && pending.tier !== 'ready' ? (
                                 <>
+                                    {/* Not "downloading" — this step never downloads
+                                        anything. It asks whether the clip is already
+                                        on the machine; the download is the next
+                                        scrim, and it only starts if this comes back
+                                        empty. The old copy here named the word's
+                                        listed source host as though it had been
+                                        contacted. */}
                                     <p className="text-body-sm font-semibold text-white">
-                                        Downloading this sign{pending.source ? ` from ${pending.source}` : ''}…
+                                        Looking for this sign…
                                     </p>
                                     <p className="text-micro text-white/70 max-w-xs">
-                                        About {FETCH_HINT} the first time. It is cached afterwards and
-                                        plays instantly.
+                                        If it is not on this machine yet, the download starts next.
                                     </p>
                                 </>
                             ) : (
@@ -727,30 +1050,92 @@ export default function DictionaryPage() {
                         </div>
                     )}
 
+                    {animState === 'downloading' && (
+                        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-black/45 backdrop-blur-sm px-8 pb-24 text-center">
+                            <ProgressActivity size={32} aria-hidden="true" className="animate-spin motion-reduce:animate-none text-white/80" />
+                            {/* The stage, not a fixed sentence. The queue reports which
+                                step it is on and the page says it, so the reader can see
+                                the work move: asking several sites, pulling the winner,
+                                then reading the hands out of it. The seconds beside it
+                                are the honest part — a counter that keeps going reads as
+                                progress where a still spinner reads as a hang. */}
+                            <p className="text-body-sm font-semibold text-white">
+                                {download?.state === 'queued'
+                                    ? 'Queued for download…'
+                                    : `${download?.stage ?? 'Downloading this sign'}…`}
+                                {download && download.seconds >= 3 ? (
+                                    <span className="ms-1 font-normal text-white/60 tabular-nums" dir="ltr">
+                                        {download.seconds}s
+                                    </span>
+                                ) : null}
+                            </p>
+                            {/* Hosts that were actually opened, newest last. This is
+                                the whole reason the server keeps a per-word job
+                                record, so the page never again names a site nothing
+                                asked. */}
+                            {download && download.tried.length > 0 ? (
+                                <p className="text-micro text-white/70 max-w-xs" dir="ltr">
+                                    Asked {download.tried.join(', ')}
+                                    {download.tried.length > 1 ? ' — still looking.' : '…'}
+                                </p>
+                            ) : (
+                                <p className="text-micro text-white/70 max-w-xs">
+                                    {download && download.pending > 1
+                                        ? `${download.pending} words ahead of this one. `
+                                        : ''}
+                                    Usually {FETCH_HINT}, longer if none of the first few sites
+                                    have it. It is cached afterwards and plays instantly.
+                                </p>
+                            )}
+                        </div>
+                    )}
+
                     {animState === 'notfound' && (
                         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-black/55 backdrop-blur-sm px-8 pb-24 text-center">
-                            {failure?.tier === 'fetch' ? (
+                            {failure?.reason === 'no-gloss' ? (
                                 <>
-                                    <CloudOff size={30} aria-hidden="true" className="text-amber-300" />
+                                    <Info size={30} aria-hidden="true" className="text-amber-300" />
                                     <p className="text-body-sm font-semibold text-white">
-                                        Could not download this sign right now.
+                                        No English word for this entry.
                                     </p>
                                     <p className="text-micro text-white/70 max-w-xs">
-                                        {failure.source
-                                            ? `${failure.source} did not answer.`
-                                            : 'The source host did not answer.'}{' '}
-                                        Press replay to try again.
+                                        The sign sites are indexed in English, so there is nothing
+                                        to search for yet.
+                                    </p>
+                                </>
+                            ) : failure?.reason === 'still-working' ? (
+                                <>
+                                    <Sync size={30} aria-hidden="true" className="text-sky-300" />
+                                    <p className="text-body-sm font-semibold text-white">
+                                        Still downloading in the background.
+                                    </p>
+                                    <p className="text-micro text-white/70 max-w-xs">
+                                        This one is taking longer than usual, but the search has not
+                                        stopped. Press replay in a moment.
                                     </p>
                                 </>
                             ) : (
                                 <>
-                                    <Info size={30} aria-hidden="true" className="text-amber-300" />
+                                    <CloudOff size={30} aria-hidden="true" className="text-amber-300" />
                                     <p className="text-body-sm font-semibold text-white">
-                                        No sign recorded for this word yet.
+                                        {failure?.reason === 'no-source'
+                                            ? 'No sign found for this word.'
+                                            : 'Could not download this sign right now.'}
                                     </p>
-                                    <p className="text-micro text-white/70 max-w-xs">
-                                        This entry is not in the sign vocabulary, so there is no clip to
-                                        download.
+                                    <p className="text-micro text-white/70 max-w-xs" dir="auto">
+                                        {/* In order of how much it tells the reader: a
+                                            service-level message, then the hosts that
+                                            were actually asked, then a plain
+                                            statement. Never a host from the word's
+                                            static source label — that is the sentence
+                                            "signstock did not answer" about a request
+                                            that was never made. */}
+                                        {failure?.message
+                                            ? failure.message
+                                            : failure?.tried && failure.tried.length > 0
+                                                ? `${failure.tried.join(', ')} ${failure.tried.length > 1 ? 'do not' : 'does not'} have it.`
+                                                : 'Every source was asked and none of them had it.'}{' '}
+                                        Press replay to try again.
                                     </p>
                                 </>
                             )}
@@ -779,7 +1164,14 @@ export default function DictionaryPage() {
                         {selectedEntry && (
                             <span className="inline-block mt-2 rounded-full bg-black/50 px-2.5 py-0.5 text-micro font-semibold text-white/85">
                                 {TIER_LABEL[selectedEntry.tier]}
-                                {selectedEntry.source ? ` · ${selectedEntry.source}` : ''}
+                                {/* Where the clip came from, once something has
+                                    actually gone and got it. `entry.source` is the
+                                    exported label — where a clip *could* come from —
+                                    and it is wrong the moment a word is found
+                                    somewhere else, which is most of them. */}
+                                {download?.source
+                                    ? ` · ${download.source}`
+                                    : selectedEntry.source ? ` · ${selectedEntry.source}` : ''}
                             </span>
                         )}
                     </div>
@@ -824,7 +1216,12 @@ export default function DictionaryPage() {
 
                                 {/* The word is a label only above `sm`: at 375px this row
                                     has about 310px to fit four controls into. aria-label
-                                    and aria-pressed carry it at every width. */}
+                                    and aria-pressed carry it at every width.
+
+                                    A toggle, so not the swept pill: the sweep spends its
+                                    whole vocabulary on hover, leaving nothing to say
+                                    "this is currently on". The accent tint is that
+                                    state, and it has to be the resting appearance. */}
                                 <button
                                     type="button"
                                     onClick={() => setIsLooping(!isLooping)}
@@ -873,7 +1270,7 @@ export default function DictionaryPage() {
                 onClose={() => setListOpen(false)}
                 title="Browse the dictionary"
             >
-                {listPanel}
+                {listPanel()}
             </Drawer>
         </PageShell>
     );

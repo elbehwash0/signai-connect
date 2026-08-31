@@ -6,7 +6,16 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "clear-cache": "node clear-cache.js"
+    "clear-cache": "node clear-cache.js",
+    "test": "node glossPlan.test.mjs && node gloss.test.mjs && node glossParse.test.mjs && node variants.test.mjs && node cacheKeys.test.mjs && node planCache.test.mjs && node clearCache.test.mjs && node localGuard.test.mjs && node progress.test.mjs && node acquireWord.test.mjs && node tools/bench-translate.test.mjs && node serverGloss.test.mjs",
+    "test:live": "node glossLive.test.mjs",
+    "test:gloss": "node gloss.test.mjs",
+    "test:plan": "node glossPlan.test.mjs",
+    "test:cache": "node cacheKeys.test.mjs && node planCache.test.mjs && node clearCache.test.mjs",
+    "test:server": "node serverGloss.test.mjs",
+    "bench": "node tools/bench-translate.mjs",
+    "bench:harness": "node tools/bench-translate.test.mjs",
+    "bench:smoke": "node tools/bench-smoke.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",

@@ -8,6 +8,7 @@ import ThemeToggle from '../components/ui/ThemeToggle';
 import Button from '../components/ui/Button';
 import Field from '../components/ui/Field';
 import { Error as ErrorIcon, ProgressActivity } from '../components/ui/icons';
+import { writeSession } from '../lib/session';
 
 type AuthMode = 'signup' | 'login';
 
@@ -41,12 +42,16 @@ export default function AuthPage() {
     }, [searchParams]);
 
     const storeUserData = (data: any) => {
-        localStorage.setItem('user_id', data.id);
-        localStorage.setItem('access_token', data.access);
-        localStorage.setItem('refresh_token', data.refresh);
-        localStorage.setItem('user_role', data.role);
-        localStorage.setItem('user_name', data.full_name || `${data.first_name} ${data.last_name}`.trim());
-        localStorage.setItem('profile_picture', data.profile_picture || '');
+        /* One writeSession rather than six setItem calls, so the header re-reads
+           the session once, at the end, instead of not at all. */
+        writeSession({
+            user_id: String(data.id),
+            access_token: data.access,
+            refresh_token: data.refresh,
+            user_role: data.role,
+            user_name: data.full_name || `${data.first_name} ${data.last_name}`.trim(),
+            profile_picture: data.profile_picture || '',
+        });
 
         // Update login streak on every login
         const userId = data.id;
@@ -93,11 +98,7 @@ export default function AuthPage() {
                     access_token: tokenResponse.access_token,
                 });
                 storeUserData(res.data);
-                if (res.data.is_admin) {
-                    navigate('/admin-dashboard');
-                } else {
-                    navigate('/dashboard');
-                }
+                navigate('/dashboard', { replace: true });
             } catch (err: any) {
                 const msg =
                     err.response?.data?.error ||
@@ -142,19 +143,11 @@ export default function AuthPage() {
                     headers: { 'Content-Type': 'multipart/form-data' },
                 });
                 storeUserData(res.data);
-                if (res.data.role === 'ADMIN') {
-                    navigate('/admin-dashboard');
-                } else {
-                    navigate('/dashboard');
-                }
+                navigate('/dashboard', { replace: true });
             } else {
                 const res = await api.post('/login/', { email, password });
                 storeUserData(res.data);
-                if (res.data.is_admin) {
-                    navigate('/admin-dashboard');
-                } else {
-                    navigate('/dashboard');
-                }
+                navigate('/dashboard', { replace: true });
             }
         } catch (err: any) {
             const msg =
@@ -188,7 +181,24 @@ export default function AuthPage() {
            edge moves right as the viewport widens, while a centred container moves
            right faster and eventually walks the card into it. Left-aligned copy is
            also what the design does, for the same reason. */
-        <div className="relative min-h-screen bg-page text-ink flex flex-col overflow-hidden">
+        /* `data-reveal-root`, like every other page — and its absence here is most
+           of what "the transtion between the landing page and the sign in page …
+           showing that empty page" was.
+
+           Without it the reveal walk stopped on this element: it paints (`bg-page`)
+           and it contains a `<video>`, so it was classified as one un-blurred stage
+           and animated as a single slab from `opacity: 0`. The page's own background
+           is *inside* that slab, so for the first third of a second there was
+           nothing on screen but the shell's flat `bg-page` — and the aurora is
+           hidden on this route, so there was nothing behind it either. Marked as the
+           root, this element is descended through instead of animated: the backdrop
+           and the clip are solid from the first frame, and the header row and the
+           card resolve out of a blur over the top of them, which is the effect every
+           other page gets. */
+        <div
+            data-reveal-root=""
+            className="relative min-h-screen bg-page text-ink flex flex-col overflow-hidden"
+        >
             {/* Decorative, and only above xl. Narrower than that the clip is a band
                 at the top (see the `band:` screen) and the form would sit on it. */}
             <HeroVideo className="hidden xl:block" />
@@ -315,18 +325,19 @@ export default function AuthPage() {
                                 }
                             />
 
-                            {/* `sweep` only at rest. Once the request is in flight
-                                the control is a plain filled button with a
-                                spinner: a fill that floods on hover while the
-                                server is deciding would be motion promising
-                                something that has not happened. The variant
-                                switch is also the honest signal that the press
-                                landed — outline becomes solid accent. */}
+                            {/* Swept only at rest. Once the request is in flight the
+                                control is a plain filled button with a spinner: a
+                                fill that floods on hover while the server is
+                                deciding would be motion promising something that
+                                has not happened. The variant switch is also the
+                                honest signal that the press landed — the hairline
+                                pill becomes solid accent. `solid` is the filled
+                                variant by name now; it used to be called
+                                `primary`, which is the swept one. */}
                             <Button
                                 type="submit"
-                                variant={loading ? 'primary' : 'sweep'}
+                                variant={loading ? 'solid' : 'sweep'}
                                 disabled={loading}
-                                withArrow={!loading}
                                 className="w-full mt-2"
                             >
                                 {loading && (

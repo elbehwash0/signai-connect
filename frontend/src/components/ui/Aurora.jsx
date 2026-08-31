@@ -17,8 +17,10 @@ import './Aurora.css';
  *  - A `ResizeObserver` alongside the window listener: this instance is
  *    `position: fixed`, and a viewport change does not always reach a resize
  *    handler before the first paint.
- *  - The frame loop yields while `html[data-route-animating]` is set, so a page
- *    transition does not share its frame budget with a full-viewport shader.
+ *  - The frame loop halves its rate while `html[data-route-animating]` is set, so
+ *    a page transition does not share its whole frame budget with a full-viewport
+ *    shader — but the curtain keeps moving, because a WebGL canvas that stops
+ *    drawing goes blank rather than still (`preserveDrawingBuffer`).
  *  - A debug handle on the container (`__aurora`) so the loop can be proved to
  *    be running from the console rather than judged by eye.
  *
@@ -170,6 +172,21 @@ export default function Aurora(props) {
             alpha: true,
             premultipliedAlpha: true,
             antialias: true,
+            /* The fix for "the background disappears and then comes back a few
+               milliseconds into a transition".
+               A WebGL drawing buffer is cleared the moment the browser composites
+               it, unless this is set. So the loop below yielding a frame does not
+               freeze the picture — it erases it: the canvas goes fully
+               transparent on the next composite, and the curtain reappears only
+               when drawing resumes. That is not a pause, it is a blank, and it
+               was visible on every navigation.
+               Kept true even though the loop now draws straight through a
+               transition, because `paused` still stops it on the routes that
+               cover this layer, and coming back from one of those must not flash
+               an empty frame either. The cost is that the driver cannot discard
+               the buffer after compositing; for one full-screen quad that is not
+               measurable. */
+            preserveDrawingBuffer: true,
         });
         const gl = renderer.gl;
         gl.clearColor(0, 0, 0, 0);
@@ -178,15 +195,47 @@ export default function Aurora(props) {
         gl.canvas.style.backgroundColor = 'transparent';
 
         let program;
+        /* Set once the mesh exists. `resize` can be reached from the
+           `ResizeObserver`'s first callback, which is scheduled the moment it
+           observes, and rendering needs both halves of the pipeline. */
+        let ready = false;
+        let sizedW = -1;
+        let sizedH = -1;
 
+        /**
+         * Resize, and draw the new buffer before anything can composite it.
+         *
+         * The draw is the fix for the last of the "flashy effect on every
+         * transition", and it is the one place the reader's own guess — that it came
+         * from the background — was right. `setSize` reallocates the drawing buffer,
+         * and a fresh buffer is empty; `preserveDrawingBuffer` preserves what was
+         * drawn into a buffer, it cannot preserve a buffer that never existed. So the
+         * canvas is blank from the resize until the loop's next tick, and during a
+         * transition that tick may be half a frame away (the half-rate skip below) or
+         * arbitrarily far (`paused` on the landing and auth routes).
+         *
+         * And it fires on *navigations*, not just on window resizes: this layer is
+         * `position: fixed; inset: 0`, so its width is the viewport minus the
+         * scrollbar, and moving between a page that scrolls and a page that does not
+         * changes that by the width of the scrollbar. Which is most pairs of pages on
+         * this site. (`scrollbar-gutter: stable` in `index.css` now reserves the
+         * track so the width stops changing at all — this is the belt to that
+         * braces, and it also covers a real window resize mid-transition.)
+         *
+         * Guarded on the dimensions actually changing, because `ResizeObserver` fires
+         * once on observe and again on every layout that touches the box.
+         */
         function resize() {
             if (!ctn) return;
             const width = ctn.offsetWidth;
             const height = ctn.offsetHeight;
+            if (width === sizedW && height === sizedH) return;
+            sizedW = width;
+            sizedH = height;
             renderer.setSize(width, height);
-            if (program) {
-                program.uniforms.uResolution.value = [width, height];
-            }
+            if (!ready) return;
+            program.uniforms.uResolution.value = [width, height];
+            renderer.render({ scene: mesh });
         }
         window.addEventListener('resize', resize);
         const ro = new ResizeObserver(resize);
@@ -217,6 +266,7 @@ export default function Aurora(props) {
         });
 
         const mesh = new Mesh(gl, { geometry, program });
+        ready = true;
         ctn.appendChild(gl.canvas);
 
         /* Quarter speed under `prefers-reduced-motion`, not a freeze: the request
@@ -263,30 +313,46 @@ export default function Aurora(props) {
         let rampKey = '';
         let ramp = colorStopsArray;
         const root = document.documentElement;
+        /* Alternates while a route is changing, so the curtain keeps moving at
+           about half rate instead of stopping — see the note in `update`. */
+        let skip = false;
         const update = (t) => {
             animateId = requestAnimationFrame(update);
             /* ── Yield the frame ──
-               A full-viewport fragment shader plus this callback is the single
-               largest recurring cost on the page, and a page transition is the
-               one moment that needs the whole frame budget for the reveal's
-               blur. The loop stays scheduled and the clock stays on wall time,
-               so what the reader sees on the other side is the curtain a second
-               further along — not a restart. At `speed` 0.45 that second of
-               drift is not perceptible; a dropped frame in the reveal is.
+               `paused` is for a route that does not show this layer at all — the
+               landing hero and the auth screens cover it completely. The context
+               is deliberately kept alive, so arriving on a page that *does* show
+               it costs nothing; it simply stops drawing while nobody can see it.
+               With `preserveDrawingBuffer` above, the last frame stays on the
+               canvas for the whole time it is hidden, so the fade back in has
+               something to fade.
 
-               `paused` is the same trade for a route that does not show this
-               layer at all — the landing hero and the auth screens cover it
-               completely. The context is deliberately kept alive, so arriving on
-               a page that *does* show it costs nothing; it simply stops drawing
-               while nobody can see it.
-
-               `frames > 0` guards both. Whatever else is true, the canvas draws
-               its first frame: a layer that is blank because it has never
-               rendered looks exactly like a layer that is broken, and this is the
-               line that keeps the two apart. */
-            if (frames > 0 && (propsRef.current.paused || root.hasAttribute('data-route-animating'))) {
+               `frames > 0` guards it. Whatever else is true, the canvas draws its
+               first frame: a layer that is blank because it has never rendered
+               looks exactly like a layer that is broken, and this is the line
+               that keeps the two apart. */
+            if (frames > 0 && propsRef.current.paused) {
                 lastT = t;
                 return;
+            }
+            /* ── A route change ──
+               A full-viewport fragment shader plus this callback is the single
+               largest recurring cost on the page, and a page transition is the
+               one moment that needs the frame budget for the reveal's blur. So
+               this used to bail out entirely for the length of a transition — and
+               that is what the reader saw as the background vanishing, because
+               not drawing a WebGL canvas is not the same as leaving it alone.
+
+               Half rate is the honest middle: the reveal gets most of the budget
+               back, and the curtain never stops. It drifts at `speed` 0.45, where
+               30fps for half a second is not perceptible — a dropped frame in the
+               reveal is. */
+            if (frames > 0 && root.hasAttribute('data-route-animating')) {
+                skip = !skip;
+                if (skip) {
+                    lastT = t;
+                    return;
+                }
             }
             const { time = t * 0.01, speed = 1.0 } = propsRef.current;
             program.uniforms.uTime.value = time * speed * 0.1 * (reduced.matches ? 0.25 : 1);

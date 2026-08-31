@@ -1,9 +1,9 @@
 {
- "generatedAt": "2026-08-24T22:09:44+00:00",
+ "generatedAt": "2026-08-29T16:45:23+00:00",
  "counts": {
-  "ready": 230,
-  "fetch": 1771,
-  "total": 2001
+  "ready": 908,
+  "fetch": 1101,
+  "total": 2009
  },
  "words": [
   {
@@ -18,15 +18,15 @@
   },
   {
    "english": "a lot",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "A Lot"
   },
   {
    "english": "abdomen",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "البطن"
    ],
@@ -34,8 +34,8 @@
   },
   {
    "english": "able",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "قادر"
    ],
@@ -50,8 +50,8 @@
   },
   {
    "english": "above",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "فوق"
    ],
@@ -59,8 +59,8 @@
   },
   {
    "english": "accent",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لهجة"
    ],
@@ -68,8 +68,8 @@
   },
   {
    "english": "accept",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يقبل"
    ],
@@ -77,8 +77,8 @@
   },
   {
    "english": "accident",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "حادثة"
    ],
@@ -86,8 +86,8 @@
   },
   {
    "english": "accomplish",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "ينجز"
    ],
@@ -95,8 +95,8 @@
   },
   {
    "english": "accountant",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "محاسب"
    ],
@@ -104,8 +104,8 @@
   },
   {
    "english": "across",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "عير"
    ],
@@ -129,8 +129,8 @@
   },
   {
    "english": "active",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "نشيط"
    ],
@@ -138,8 +138,8 @@
   },
   {
    "english": "activity",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "نشاط"
    ],
@@ -147,8 +147,8 @@
   },
   {
    "english": "actor",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "ممثل"
    ],
@@ -156,8 +156,8 @@
   },
   {
    "english": "adapt",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يتكيف"
    ],
@@ -165,8 +165,8 @@
   },
   {
    "english": "add",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يضيف"
    ],
@@ -190,8 +190,8 @@
   },
   {
    "english": "adjust",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يُعدِّل",
     "يعدل"
@@ -200,8 +200,8 @@
   },
   {
    "english": "admire",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يُعجَب ب",
     "يعجب ب"
@@ -210,8 +210,8 @@
   },
   {
    "english": "admit",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يعترف"
    ],
@@ -219,8 +219,8 @@
   },
   {
    "english": "adopt",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يتبنى",
     "يتبني"
@@ -229,8 +229,8 @@
   },
   {
    "english": "adult",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بالغ"
    ],
@@ -238,8 +238,8 @@
   },
   {
    "english": "advanced",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "متقدم"
    ],
@@ -247,8 +247,8 @@
   },
   {
    "english": "advantage",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ميزة"
    ],
@@ -263,8 +263,8 @@
   },
   {
    "english": "affect",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يؤثر"
    ],
@@ -272,8 +272,8 @@
   },
   {
    "english": "afraid",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "خائف"
    ],
@@ -291,8 +291,8 @@
   },
   {
    "english": "after",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "بعد"
    ],
@@ -300,8 +300,8 @@
   },
   {
    "english": "afternoon",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "بعد الظهر"
    ],
@@ -326,8 +326,8 @@
   },
   {
    "english": "age",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "عمر"
    ],
@@ -335,8 +335,8 @@
   },
   {
    "english": "agenda",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جدول الأعمال",
     "جدول الاعمال"
@@ -352,8 +352,8 @@
   },
   {
    "english": "agree",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يوافق"
    ],
@@ -370,8 +370,8 @@
   },
   {
    "english": "ahead",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "قدما"
    ],
@@ -393,8 +393,8 @@
   },
   {
    "english": "airplane",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "طائرة"
    ],
@@ -402,8 +402,8 @@
   },
   {
    "english": "alarm",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "إنذار",
     "انذار"
@@ -412,8 +412,8 @@
   },
   {
    "english": "alcohol",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الكحول"
    ],
@@ -421,8 +421,8 @@
   },
   {
    "english": "algebra",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الجبر"
    ],
@@ -430,8 +430,8 @@
   },
   {
    "english": "all",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الجميع"
    ],
@@ -439,8 +439,8 @@
   },
   {
    "english": "all day",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "طوال اليوم"
    ],
@@ -448,8 +448,8 @@
   },
   {
    "english": "allergy",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حساسية"
    ],
@@ -457,8 +457,8 @@
   },
   {
    "english": "alligator",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "التمساح"
    ],
@@ -481,14 +481,14 @@
   {
    "english": "alone",
    "tier": "ready",
-   "source": "local_video",
+   "source": "landmarks",
    "arabic": [],
    "gloss": "Alone"
   },
   {
    "english": "alphabet",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الأبجدية",
     "الابجدية"
@@ -497,8 +497,8 @@
   },
   {
    "english": "already",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بالفعل"
    ],
@@ -506,8 +506,8 @@
   },
   {
    "english": "also",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "أيضًا"
    ],
@@ -515,8 +515,8 @@
   },
   {
    "english": "always",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دائماً",
     "دائما"
@@ -534,8 +534,8 @@
   },
   {
    "english": "america",
-   "tier": "fetch",
-   "source": "elementalasl",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أمريكا",
     "امريكا"
@@ -544,8 +544,8 @@
   },
   {
    "english": "amputate",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بتر"
    ],
@@ -553,8 +553,8 @@
   },
   {
    "english": "analyze",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تحليل"
    ],
@@ -562,8 +562,8 @@
   },
   {
    "english": "anatomy",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تشريح"
    ],
@@ -571,15 +571,15 @@
   },
   {
    "english": "and",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "spreadthesign",
    "arabic": [],
    "gloss": "And"
   },
   {
    "english": "angel",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ملاك"
    ],
@@ -587,8 +587,8 @@
   },
   {
    "english": "angle",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "زاوية"
    ],
@@ -605,8 +605,8 @@
   },
   {
    "english": "animal",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حيوان"
    ],
@@ -614,8 +614,8 @@
   },
   {
    "english": "anniversary",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عيد"
    ],
@@ -623,8 +623,8 @@
   },
   {
    "english": "announce",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يعلن"
    ],
@@ -641,8 +641,8 @@
   },
   {
    "english": "another",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Another"
   },
@@ -658,8 +658,8 @@
   },
   {
    "english": "any",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "أي"
    ],
@@ -667,8 +667,8 @@
   },
   {
    "english": "anyway",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "على أي حال",
     "علي اي حال"
@@ -677,8 +677,8 @@
   },
   {
    "english": "apart",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "منفصل"
    ],
@@ -686,8 +686,8 @@
   },
   {
    "english": "apartment",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شقة"
    ],
@@ -695,8 +695,8 @@
   },
   {
    "english": "apostrophe",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الفاصلة العليا"
    ],
@@ -704,8 +704,8 @@
   },
   {
    "english": "appear",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يظهر"
    ],
@@ -713,8 +713,8 @@
   },
   {
    "english": "appetite",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شهية"
    ],
@@ -722,8 +722,8 @@
   },
   {
    "english": "apple",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "spreadthesign",
    "arabic": [
     "تفاحة"
    ],
@@ -731,8 +731,8 @@
   },
   {
    "english": "appointment",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ميعاد"
    ],
@@ -740,8 +740,8 @@
   },
   {
    "english": "appreciate",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يُقَدِّر",
     "يقدر"
@@ -750,8 +750,8 @@
   },
   {
    "english": "approach",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يقترب"
    ],
@@ -759,8 +759,8 @@
   },
   {
    "english": "appropriate",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ملائم"
    ],
@@ -768,15 +768,15 @@
   },
   {
    "english": "approve",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Approve"
   },
   {
    "english": "april",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أبريل",
     "ابريل"
@@ -785,8 +785,8 @@
   },
   {
    "english": "archery",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الرماية"
    ],
@@ -794,8 +794,8 @@
   },
   {
    "english": "area",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "منطقة"
    ],
@@ -803,8 +803,8 @@
   },
   {
    "english": "argue",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يجادل"
    ],
@@ -812,8 +812,8 @@
   },
   {
    "english": "arizona",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أريزونا",
     "اريزونا"
@@ -822,8 +822,8 @@
   },
   {
    "english": "arm",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ذراع"
    ],
@@ -831,15 +831,15 @@
   },
   {
    "english": "army",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [],
    "gloss": "Army"
   },
   {
    "english": "around",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حول"
    ],
@@ -847,8 +847,8 @@
   },
   {
    "english": "arrest",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "اعتقال"
    ],
@@ -856,8 +856,8 @@
   },
   {
    "english": "arrive",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يصل"
    ],
@@ -865,15 +865,15 @@
   },
   {
    "english": "arrogant",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [],
    "gloss": "Arrogant"
   },
   {
    "english": "art",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فن"
    ],
@@ -881,8 +881,8 @@
   },
   {
    "english": "article",
-   "tier": "fetch",
-   "source": "elementalasl",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شرط"
    ],
@@ -890,8 +890,8 @@
   },
   {
    "english": "artist",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فنان"
    ],
@@ -899,8 +899,8 @@
   },
   {
    "english": "asia",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "آسيا",
     "اسيا"
@@ -909,8 +909,8 @@
   },
   {
    "english": "ask",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بسأل",
     "بسال"
@@ -919,22 +919,22 @@
   },
   {
    "english": "asl",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Asl"
   },
   {
    "english": "assist",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Assist"
   },
   {
    "english": "assistant",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مساعد"
    ],
@@ -942,8 +942,8 @@
   },
   {
    "english": "assume",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [],
    "gloss": "Assume"
   },
@@ -974,22 +974,22 @@
   },
   {
    "english": "attitude",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Attitude"
   },
   {
    "english": "attorney",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Attorney"
   },
   {
    "english": "attract",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جذب"
    ],
@@ -997,8 +997,8 @@
   },
   {
    "english": "auction",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مزاد"
    ],
@@ -1006,8 +1006,8 @@
   },
   {
    "english": "audience",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جمهور"
    ],
@@ -1015,8 +1015,8 @@
   },
   {
    "english": "audiologist",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أخصائي السمع",
     "اخصائي السمع"
@@ -1025,8 +1025,8 @@
   },
   {
    "english": "audiology",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "علم السمع"
    ],
@@ -1044,8 +1044,8 @@
   },
   {
    "english": "aunt",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عمة"
    ],
@@ -1053,8 +1053,8 @@
   },
   {
    "english": "australia",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أستراليا",
     "استراليا"
@@ -1063,8 +1063,8 @@
   },
   {
    "english": "austria",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "النمسا"
    ],
@@ -1072,8 +1072,8 @@
   },
   {
    "english": "author",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مؤلف"
    ],
@@ -1081,15 +1081,15 @@
   },
   {
    "english": "authority",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Authority"
   },
   {
    "english": "autumn",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "خريف"
    ],
@@ -1097,8 +1097,8 @@
   },
   {
    "english": "available",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "متاح"
    ],
@@ -1106,8 +1106,8 @@
   },
   {
    "english": "average",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "متوسط"
    ],
@@ -1115,8 +1115,8 @@
   },
   {
    "english": "avoid",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يتجنب"
    ],
@@ -1124,8 +1124,8 @@
   },
   {
    "english": "awake",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مستيقظ"
    ],
@@ -1133,8 +1133,8 @@
   },
   {
    "english": "award",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جائزة"
    ],
@@ -1142,8 +1142,8 @@
   },
   {
    "english": "aware",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "واعي"
    ],
@@ -1151,15 +1151,15 @@
   },
   {
    "english": "away",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [],
    "gloss": "Away"
   },
   {
    "english": "awful",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مريع"
    ],
@@ -1167,8 +1167,8 @@
   },
   {
    "english": "awkward",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "محرج"
    ],
@@ -1176,8 +1176,8 @@
   },
   {
    "english": "b",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "ب"
    ],
@@ -1185,15 +1185,15 @@
   },
   {
    "english": "baby",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [],
    "gloss": "Baby"
   },
   {
    "english": "babysitter",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جليسة أطفال",
     "جليسة اطفال"
@@ -1202,15 +1202,15 @@
   },
   {
    "english": "back",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [],
    "gloss": "Back"
   },
   {
    "english": "background",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "خلفية"
    ],
@@ -1218,8 +1218,8 @@
   },
   {
    "english": "backpack",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "حقيبة ظهر"
    ],
@@ -1227,8 +1227,8 @@
   },
   {
    "english": "bacon",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لحم خنزير مقدد"
    ],
@@ -1253,8 +1253,8 @@
   },
   {
    "english": "balance",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "توازن"
    ],
@@ -1262,8 +1262,8 @@
   },
   {
    "english": "bald",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أصلع",
     "اصلع"
@@ -1272,8 +1272,8 @@
   },
   {
    "english": "ball",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "spreadthesign",
    "arabic": [
     "كرة"
    ],
@@ -1281,8 +1281,8 @@
   },
   {
    "english": "balloon",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بالون"
    ],
@@ -1290,8 +1290,8 @@
   },
   {
    "english": "banana",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "موز"
    ],
@@ -1308,8 +1308,8 @@
   },
   {
    "english": "baptize",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عمد"
    ],
@@ -1317,8 +1317,8 @@
   },
   {
    "english": "bar",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "حاجِز",
     "حاجز"
@@ -1327,8 +1327,8 @@
   },
   {
    "english": "barely",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بالكاد"
    ],
@@ -1336,8 +1336,8 @@
   },
   {
    "english": "bark",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "نباح"
    ],
@@ -1345,8 +1345,8 @@
   },
   {
    "english": "baseball",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "البيسبول"
    ],
@@ -1363,8 +1363,8 @@
   },
   {
    "english": "basic",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أساسي",
     "اساسي"
@@ -1400,8 +1400,8 @@
   },
   {
    "english": "battery",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بطارية"
    ],
@@ -1409,8 +1409,8 @@
   },
   {
    "english": "battle",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "معركة"
    ],
@@ -1418,8 +1418,8 @@
   },
   {
    "english": "bear",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دُبٌّ",
     "دب"
@@ -1428,8 +1428,8 @@
   },
   {
    "english": "beard",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لحية"
    ],
@@ -1437,8 +1437,8 @@
   },
   {
    "english": "beautiful",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Beautiful"
   },
@@ -1454,8 +1454,8 @@
   },
   {
    "english": "become",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يصبح"
    ],
@@ -1463,8 +1463,8 @@
   },
   {
    "english": "bed",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "سرير"
    ],
@@ -1472,8 +1472,8 @@
   },
   {
    "english": "bedroom",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "غرفة نوم"
    ],
@@ -1481,8 +1481,8 @@
   },
   {
    "english": "bee",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "نحلة"
    ],
@@ -1490,8 +1490,8 @@
   },
   {
    "english": "beer",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جعة"
    ],
@@ -1499,8 +1499,8 @@
   },
   {
    "english": "before",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "قبل"
    ],
@@ -1508,8 +1508,8 @@
   },
   {
    "english": "beg",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "التسول"
    ],
@@ -1517,8 +1517,8 @@
   },
   {
    "english": "beginning",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "بداية"
    ],
@@ -1526,8 +1526,8 @@
   },
   {
    "english": "behavior",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "سلوك"
    ],
@@ -1535,8 +1535,8 @@
   },
   {
    "english": "behind",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "خلف"
    ],
@@ -1544,8 +1544,8 @@
   },
   {
    "english": "belief",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الاعتقاد"
    ],
@@ -1553,8 +1553,8 @@
   },
   {
    "english": "believe",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يعتقد"
    ],
@@ -1562,22 +1562,22 @@
   },
   {
    "english": "bell",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Bell"
   },
   {
    "english": "below",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Below"
   },
   {
    "english": "belt",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حزام"
    ],
@@ -1585,8 +1585,8 @@
   },
   {
    "english": "benefit",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فائدة"
    ],
@@ -1594,8 +1594,8 @@
   },
   {
    "english": "berry",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بيري"
    ],
@@ -1603,8 +1603,8 @@
   },
   {
    "english": "beside",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بجانب"
    ],
@@ -1612,8 +1612,8 @@
   },
   {
    "english": "best",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أفضل",
     "افضل"
@@ -1622,8 +1622,8 @@
   },
   {
    "english": "bet",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "رهان"
    ],
@@ -1631,8 +1631,8 @@
   },
   {
    "english": "better",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أحسن",
     "احسن"
@@ -1641,8 +1641,8 @@
   },
   {
    "english": "between",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بين"
    ],
@@ -1659,15 +1659,15 @@
   },
   {
    "english": "bicycle",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [],
    "gloss": "Bicycle"
   },
   {
    "english": "big",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كبير"
    ],
@@ -1721,8 +1721,8 @@
   },
   {
    "english": "birthday",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عيد ميلاد"
    ],
@@ -1748,8 +1748,8 @@
   },
   {
    "english": "black",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أسود",
     "اسود"
@@ -1785,8 +1785,8 @@
   },
   {
    "english": "bless",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يبارك"
    ],
@@ -1813,8 +1813,8 @@
   },
   {
    "english": "blow",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ينفخ"
    ],
@@ -1822,8 +1822,8 @@
   },
   {
    "english": "blue",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أزرق",
     "ازرق"
@@ -1842,8 +1842,8 @@
   },
   {
    "english": "boat",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "قارب"
    ],
@@ -1851,8 +1851,8 @@
   },
   {
    "english": "body",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جسم"
    ],
@@ -1860,8 +1860,8 @@
   },
   {
    "english": "boil",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يغلي"
    ],
@@ -1869,8 +1869,8 @@
   },
   {
    "english": "bone",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عظم"
    ],
@@ -1887,8 +1887,8 @@
   },
   {
    "english": "bookshelf",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "رف الكتب"
    ],
@@ -1896,8 +1896,8 @@
   },
   {
    "english": "bookstore",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Bookstore"
   },
@@ -1917,8 +1917,8 @@
   },
   {
    "english": "borrow",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يستعير"
    ],
@@ -1926,8 +1926,8 @@
   },
   {
    "english": "boss",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Boss"
   },
@@ -1949,8 +1949,8 @@
   },
   {
    "english": "bottle",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "زجاجة"
    ],
@@ -1967,8 +1967,8 @@
   },
   {
    "english": "bowl",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "صَحن",
     "صحن"
@@ -1977,8 +1977,8 @@
   },
   {
    "english": "bowling",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "البولينج"
    ],
@@ -1986,8 +1986,8 @@
   },
   {
    "english": "box",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "صندوق"
    ],
@@ -1995,8 +1995,8 @@
   },
   {
    "english": "boxing",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ملاكمة"
    ],
@@ -2004,8 +2004,8 @@
   },
   {
    "english": "boy",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ولد"
    ],
@@ -2013,8 +2013,8 @@
   },
   {
    "english": "boyfriend",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "صديقها"
    ],
@@ -2022,8 +2022,8 @@
   },
   {
    "english": "bra",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حمالة الصدر"
    ],
@@ -2031,8 +2031,8 @@
   },
   {
    "english": "bracelet",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "إسورة",
     "اسورة"
@@ -2041,8 +2041,8 @@
   },
   {
    "english": "brag",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تفاخر"
    ],
@@ -2050,8 +2050,8 @@
   },
   {
    "english": "braid",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جديلة"
    ],
@@ -2059,8 +2059,8 @@
   },
   {
    "english": "brain",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مخ"
    ],
@@ -2068,8 +2068,8 @@
   },
   {
    "english": "brave",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شجاع"
    ],
@@ -2077,8 +2077,8 @@
   },
   {
    "english": "bread",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "خبز"
    ],
@@ -2086,15 +2086,15 @@
   },
   {
    "english": "break",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Break"
   },
   {
    "english": "breakdown",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "انفصال"
    ],
@@ -2102,8 +2102,8 @@
   },
   {
    "english": "breakfast",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "إفطار",
     "افطار"
@@ -2112,8 +2112,8 @@
   },
   {
    "english": "breathe",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يتنفس"
    ],
@@ -2121,8 +2121,8 @@
   },
   {
    "english": "breeze",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "نسيم"
    ],
@@ -2139,8 +2139,8 @@
   },
   {
    "english": "bridge",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كوبري"
    ],
@@ -2148,8 +2148,8 @@
   },
   {
    "english": "brief",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مختصر"
    ],
@@ -2157,8 +2157,8 @@
   },
   {
    "english": "bright",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ساطع"
    ],
@@ -2166,15 +2166,15 @@
   },
   {
    "english": "bring",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [],
    "gloss": "Bring"
   },
   {
    "english": "brochure",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "كتيب"
    ],
@@ -2191,8 +2191,8 @@
   },
   {
    "english": "brother",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أخ",
     "اخ"
@@ -2201,8 +2201,8 @@
   },
   {
    "english": "brown",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بني"
    ],
@@ -2210,8 +2210,8 @@
   },
   {
    "english": "brush",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فرشاة"
    ],
@@ -2219,8 +2219,8 @@
   },
   {
    "english": "buffalo",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جاموس"
    ],
@@ -2235,8 +2235,8 @@
   },
   {
    "english": "build",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يبني"
    ],
@@ -2244,8 +2244,8 @@
   },
   {
    "english": "building",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مبنى",
     "مبني"
@@ -2263,8 +2263,8 @@
   },
   {
    "english": "bully",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "متنمر"
    ],
@@ -2281,8 +2281,8 @@
   },
   {
    "english": "bus",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حافلة"
    ],
@@ -2290,8 +2290,8 @@
   },
   {
    "english": "bush",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شجيرة"
    ],
@@ -2299,8 +2299,8 @@
   },
   {
    "english": "business",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Business"
   },
@@ -2315,8 +2315,8 @@
   },
   {
    "english": "but",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لكن"
    ],
@@ -2333,8 +2333,8 @@
   },
   {
    "english": "butterfly",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فراشة"
    ],
@@ -2342,8 +2342,8 @@
   },
   {
    "english": "button",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "زر"
    ],
@@ -2372,8 +2372,8 @@
   },
   {
    "english": "cabbage",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كرنب"
    ],
@@ -2381,8 +2381,8 @@
   },
   {
    "english": "cabinet",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مجلس الوزراء"
    ],
@@ -2390,8 +2390,8 @@
   },
   {
    "english": "cafeteria",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كافتيريا"
    ],
@@ -2408,8 +2408,8 @@
   },
   {
    "english": "calculate",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "احسب"
    ],
@@ -2417,8 +2417,8 @@
   },
   {
    "english": "calculator",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "آلة حاسبة",
     "الة حاسبة"
@@ -2427,8 +2427,8 @@
   },
   {
    "english": "calculus",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حساب التفاضل والتكامل"
    ],
@@ -2436,8 +2436,8 @@
   },
   {
    "english": "california",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كاليفورنيا"
    ],
@@ -2445,22 +2445,22 @@
   },
   {
    "english": "call",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Call"
   },
   {
    "english": "calm",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Calm"
   },
   {
    "english": "camel",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جمل"
    ],
@@ -2468,8 +2468,8 @@
   },
   {
    "english": "camera",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "آلة تصوير",
     "الة تصوير"
@@ -2478,8 +2478,8 @@
   },
   {
    "english": "camp",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مخيم"
    ],
@@ -2487,8 +2487,8 @@
   },
   {
    "english": "camping",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "التخييم"
    ],
@@ -2496,8 +2496,8 @@
   },
   {
    "english": "can",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يستطيع"
    ],
@@ -2505,8 +2505,8 @@
   },
   {
    "english": "canada",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كندا"
    ],
@@ -2514,8 +2514,8 @@
   },
   {
    "english": "cancel",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يلغي"
    ],
@@ -2523,8 +2523,8 @@
   },
   {
    "english": "candidate",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مُرَشَّح",
     "مرشح"
@@ -2533,8 +2533,8 @@
   },
   {
    "english": "candle",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شمعة"
    ],
@@ -2551,8 +2551,8 @@
   },
   {
    "english": "cannot",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لا أستطيع",
     "لا استطيع"
@@ -2561,8 +2561,8 @@
   },
   {
    "english": "canoe",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "زورق"
    ],
@@ -2570,8 +2570,8 @@
   },
   {
    "english": "captain",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "قبطان"
    ],
@@ -2579,8 +2579,8 @@
   },
   {
    "english": "caption",
-   "tier": "fetch",
-   "source": "elementalasl",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "التسمية التوضيحية"
    ],
@@ -2597,8 +2597,8 @@
   },
   {
    "english": "card",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "بطاقة"
    ],
@@ -2615,8 +2615,8 @@
   },
   {
    "english": "care",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "رعاية"
    ],
@@ -2624,8 +2624,8 @@
   },
   {
    "english": "careful",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حذرا"
    ],
@@ -2633,8 +2633,8 @@
   },
   {
    "english": "careless",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مهمل"
    ],
@@ -2642,8 +2642,8 @@
   },
   {
    "english": "carnival",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كرنفال"
    ],
@@ -2651,8 +2651,8 @@
   },
   {
    "english": "carrot",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جزرة"
    ],
@@ -2660,8 +2660,8 @@
   },
   {
    "english": "carry",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يحمل"
    ],
@@ -2669,8 +2669,8 @@
   },
   {
    "english": "cat",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "spreadthesign",
    "arabic": [
     "قطة"
    ],
@@ -2678,15 +2678,15 @@
   },
   {
    "english": "catch",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [],
    "gloss": "Catch"
   },
   {
    "english": "category",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فئة"
    ],
@@ -2694,8 +2694,8 @@
   },
   {
    "english": "caterpillar",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كاتربيلر"
    ],
@@ -2703,8 +2703,8 @@
   },
   {
    "english": "catholic",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كاثوليكي"
    ],
@@ -2712,8 +2712,8 @@
   },
   {
    "english": "cause",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Cause"
   },
@@ -2737,8 +2737,8 @@
   },
   {
    "english": "cemetery",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مقبرة"
    ],
@@ -2746,8 +2746,8 @@
   },
   {
    "english": "cent",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "سنت"
    ],
@@ -2755,8 +2755,8 @@
   },
   {
    "english": "center",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مركز"
    ],
@@ -2764,8 +2764,8 @@
   },
   {
    "english": "cereal",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "رقائق الذرة"
    ],
@@ -2773,15 +2773,15 @@
   },
   {
    "english": "certificate",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Certificate"
   },
   {
    "english": "chain",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "سلسلة"
    ],
@@ -2796,8 +2796,8 @@
   },
   {
    "english": "challenge",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تحدي"
    ],
@@ -2805,8 +2805,8 @@
   },
   {
    "english": "champion",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بطل"
    ],
@@ -2814,8 +2814,8 @@
   },
   {
    "english": "chance",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فرصة"
    ],
@@ -2823,8 +2823,8 @@
   },
   {
    "english": "change",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يتغير"
    ],
@@ -2832,8 +2832,8 @@
   },
   {
    "english": "chapter",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الفصل"
    ],
@@ -2848,8 +2848,8 @@
   },
   {
    "english": "chase",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يطارد"
    ],
@@ -2857,15 +2857,15 @@
   },
   {
    "english": "chat",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Chat"
   },
   {
    "english": "cheap",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "رخيص"
    ],
@@ -2873,8 +2873,8 @@
   },
   {
    "english": "cheat",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يغش"
    ],
@@ -2882,8 +2882,8 @@
   },
   {
    "english": "check",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يفحص"
    ],
@@ -2900,8 +2900,8 @@
   },
   {
    "english": "cheese",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "spreadthesign",
    "arabic": [
     "جبن"
    ],
@@ -2909,8 +2909,8 @@
   },
   {
    "english": "chemical",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كيميائية"
    ],
@@ -2918,8 +2918,8 @@
   },
   {
    "english": "chemistry",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كيمياء"
    ],
@@ -2927,8 +2927,8 @@
   },
   {
    "english": "cherry",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الكرز"
    ],
@@ -2945,8 +2945,8 @@
   },
   {
    "english": "chicken",
-   "tier": "fetch",
-   "source": "aslsignbank",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فرخة"
    ],
@@ -2961,8 +2961,8 @@
   },
   {
    "english": "children",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أطفال",
     "اطفال"
@@ -2971,8 +2971,8 @@
   },
   {
    "english": "china",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الصين"
    ],
@@ -2989,8 +2989,8 @@
   },
   {
    "english": "choice",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "خيار"
    ],
@@ -2998,8 +2998,8 @@
   },
   {
    "english": "choir",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جوقة"
    ],
@@ -3007,8 +3007,8 @@
   },
   {
    "english": "choke",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "خنق"
    ],
@@ -3030,8 +3030,8 @@
   },
   {
    "english": "christ",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "المسيح"
    ],
@@ -3039,8 +3039,8 @@
   },
   {
    "english": "christian",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مسيحي"
    ],
@@ -3048,8 +3048,8 @@
   },
   {
    "english": "christmas",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عيد الميلاد"
    ],
@@ -3057,8 +3057,8 @@
   },
   {
    "english": "church",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "كنيسة"
    ],
@@ -3066,8 +3066,8 @@
   },
   {
    "english": "cigarette",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "سيجارة"
    ],
@@ -3084,8 +3084,8 @@
   },
   {
    "english": "city",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مدينة"
    ],
@@ -3093,8 +3093,8 @@
   },
   {
    "english": "class",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [],
    "gloss": "Class"
   },
@@ -3109,8 +3109,8 @@
   },
   {
    "english": "clean",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ينظف"
    ],
@@ -3118,8 +3118,8 @@
   },
   {
    "english": "clear",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "واضح"
    ],
@@ -3136,8 +3136,8 @@
   },
   {
    "english": "click",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "انقر"
    ],
@@ -3145,8 +3145,8 @@
   },
   {
    "english": "climb",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تسلق"
    ],
@@ -3154,15 +3154,15 @@
   },
   {
    "english": "clock",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Clock"
   },
   {
    "english": "close",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يغلق"
    ],
@@ -3170,8 +3170,8 @@
   },
   {
    "english": "closet",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "خزانة"
    ],
@@ -3179,8 +3179,8 @@
   },
   {
    "english": "clothes",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ملابس"
    ],
@@ -3188,8 +3188,8 @@
   },
   {
    "english": "cloud",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "سحاب"
    ],
@@ -3206,8 +3206,8 @@
   },
   {
    "english": "clueless",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جاهل"
    ],
@@ -3215,8 +3215,8 @@
   },
   {
    "english": "clumsy",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مرتبك"
    ],
@@ -3224,8 +3224,8 @@
   },
   {
    "english": "coach",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مدرب"
    ],
@@ -3233,8 +3233,8 @@
   },
   {
    "english": "coat",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "معطف"
    ],
@@ -3242,8 +3242,8 @@
   },
   {
    "english": "cochlear implant",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "زراعة القوقعة الصناعية"
    ],
@@ -3251,8 +3251,8 @@
   },
   {
    "english": "coconut",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جوزة الهند"
    ],
@@ -3260,8 +3260,8 @@
   },
   {
    "english": "coffee",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "قهوة"
    ],
@@ -3269,8 +3269,8 @@
   },
   {
    "english": "cold",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بارد"
    ],
@@ -3278,8 +3278,8 @@
   },
   {
    "english": "collect",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يجمع"
    ],
@@ -3287,15 +3287,15 @@
   },
   {
    "english": "college",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "College"
   },
   {
    "english": "color",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لون"
    ],
@@ -3303,8 +3303,8 @@
   },
   {
    "english": "comb",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مشط"
    ],
@@ -3312,8 +3312,8 @@
   },
   {
    "english": "come",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يأتي",
     "ياتي"
@@ -3322,8 +3322,8 @@
   },
   {
    "english": "come here",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تعال الى هنا",
     "تعال الي هنا"
@@ -3332,8 +3332,8 @@
   },
   {
    "english": "comfortable",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مريح"
    ],
@@ -3341,8 +3341,8 @@
   },
   {
    "english": "comma",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فاصلة"
    ],
@@ -3350,8 +3350,8 @@
   },
   {
    "english": "command",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يأمر",
     "يامر"
@@ -3360,15 +3360,15 @@
   },
   {
    "english": "comment",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Comment"
   },
   {
    "english": "commit",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يقترف"
    ],
@@ -3376,8 +3376,8 @@
   },
   {
    "english": "committee",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لجنة"
    ],
@@ -3385,15 +3385,15 @@
   },
   {
    "english": "common",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Common"
   },
   {
    "english": "common sense",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الفطرة السليمة"
    ],
@@ -3401,22 +3401,22 @@
   },
   {
    "english": "community",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Community"
   },
   {
    "english": "commute",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Commute"
   },
   {
    "english": "company",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شركة"
    ],
@@ -3424,8 +3424,8 @@
   },
   {
    "english": "compare",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يقارن"
    ],
@@ -3433,8 +3433,8 @@
   },
   {
    "english": "compete",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تنافس"
    ],
@@ -3442,8 +3442,8 @@
   },
   {
    "english": "complain",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يشتكي"
    ],
@@ -3451,8 +3451,8 @@
   },
   {
    "english": "complete",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مكتمل"
    ],
@@ -3460,8 +3460,8 @@
   },
   {
    "english": "complex",
-   "tier": "fetch",
-   "source": "elementalasl",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "معقد"
    ],
@@ -3469,8 +3469,8 @@
   },
   {
    "english": "compromise",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مساومة"
    ],
@@ -3478,8 +3478,8 @@
   },
   {
    "english": "computer",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "spreadthesign",
    "arabic": [
     "حاسوب"
    ],
@@ -3487,8 +3487,8 @@
   },
   {
    "english": "concentrate",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يركز"
    ],
@@ -3496,8 +3496,8 @@
   },
   {
    "english": "concept",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مفهوم"
    ],
@@ -3505,8 +3505,8 @@
   },
   {
    "english": "concern",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "هَم"
    ],
@@ -3514,8 +3514,8 @@
   },
   {
    "english": "conflict",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "صراع"
    ],
@@ -3523,8 +3523,8 @@
   },
   {
    "english": "confront",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مواجهة"
    ],
@@ -3532,8 +3532,8 @@
   },
   {
    "english": "confused",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مشوش"
    ],
@@ -3541,8 +3541,8 @@
   },
   {
    "english": "congratulations",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تهانينا"
    ],
@@ -3550,8 +3550,8 @@
   },
   {
    "english": "congress",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الكونغرس"
    ],
@@ -3559,15 +3559,15 @@
   },
   {
    "english": "connect",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Connect"
   },
   {
    "english": "conquer",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يغزو"
    ],
@@ -3575,8 +3575,8 @@
   },
   {
    "english": "consider",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يعتبر"
    ],
@@ -3584,8 +3584,8 @@
   },
   {
    "english": "constitution",
-   "tier": "fetch",
-   "source": "elementalasl",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دستور"
    ],
@@ -3593,15 +3593,15 @@
   },
   {
    "english": "construct",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Construct"
   },
   {
    "english": "consume",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تستهلك"
    ],
@@ -3609,8 +3609,8 @@
   },
   {
    "english": "contact",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "اتصال"
    ],
@@ -3618,8 +3618,8 @@
   },
   {
    "english": "contest",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "منافسة"
    ],
@@ -3627,8 +3627,8 @@
   },
   {
    "english": "continue",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يكمل"
    ],
@@ -3636,8 +3636,8 @@
   },
   {
    "english": "contract",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عقد"
    ],
@@ -3645,8 +3645,8 @@
   },
   {
    "english": "contribute",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يساهم"
    ],
@@ -3654,8 +3654,8 @@
   },
   {
    "english": "control",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يتحكم"
    ],
@@ -3663,8 +3663,8 @@
   },
   {
    "english": "conversation",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "محادثة"
    ],
@@ -3672,8 +3672,8 @@
   },
   {
    "english": "convert",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يتحول"
    ],
@@ -3681,8 +3681,8 @@
   },
   {
    "english": "convince",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يقنع"
    ],
@@ -3690,8 +3690,8 @@
   },
   {
    "english": "cook",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يطبخ"
    ],
@@ -3699,8 +3699,8 @@
   },
   {
    "english": "cookie",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ملف تعريف الارتباط"
    ],
@@ -3708,15 +3708,15 @@
   },
   {
    "english": "cool",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Cool"
   },
   {
    "english": "cooperate",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "التعاون"
    ],
@@ -3724,15 +3724,15 @@
   },
   {
    "english": "cop",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Cop"
   },
   {
    "english": "copy",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ينسخ"
    ],
@@ -3740,8 +3740,8 @@
   },
   {
    "english": "corn",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حبوب ذرة"
    ],
@@ -3749,8 +3749,8 @@
   },
   {
    "english": "corner",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ركن"
    ],
@@ -3758,8 +3758,8 @@
   },
   {
    "english": "correct",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "صحيح"
    ],
@@ -3767,8 +3767,8 @@
   },
   {
    "english": "cost",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يكلف"
    ],
@@ -3776,15 +3776,15 @@
   },
   {
    "english": "couch",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Couch"
   },
   {
    "english": "cough",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "سعال"
    ],
@@ -3792,15 +3792,15 @@
   },
   {
    "english": "counsel",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Counsel"
   },
   {
    "english": "counselor",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مستشار"
    ],
@@ -3808,8 +3808,8 @@
   },
   {
    "english": "count",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عدد"
    ],
@@ -3817,8 +3817,8 @@
   },
   {
    "english": "country",
-   "tier": "fetch",
-   "source": "elementalasl",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دولة"
    ],
@@ -3826,8 +3826,8 @@
   },
   {
    "english": "court",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "محكمة"
    ],
@@ -3835,8 +3835,8 @@
   },
   {
    "english": "cousin",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ابن عم"
    ],
@@ -3844,8 +3844,8 @@
   },
   {
    "english": "cover",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "غطاء"
    ],
@@ -3853,8 +3853,8 @@
   },
   {
    "english": "cow",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بقرة"
    ],
@@ -3862,8 +3862,8 @@
   },
   {
    "english": "crab",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كراب"
    ],
@@ -3871,8 +3871,8 @@
   },
   {
    "english": "cracker",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "المفرقع"
    ],
@@ -3880,8 +3880,8 @@
   },
   {
    "english": "crash",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يتحطم"
    ],
@@ -3889,8 +3889,8 @@
   },
   {
    "english": "crave",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "نتلهف"
    ],
@@ -3898,15 +3898,15 @@
   },
   {
    "english": "crazy",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Crazy"
   },
   {
    "english": "create",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يخلق"
    ],
@@ -3914,8 +3914,8 @@
   },
   {
    "english": "crocodile",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تمساح"
    ],
@@ -3923,15 +3923,15 @@
   },
   {
    "english": "cross",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Cross"
   },
   {
    "english": "crown",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تاج"
    ],
@@ -3939,8 +3939,8 @@
   },
   {
    "english": "cruel",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فظ"
    ],
@@ -3948,8 +3948,8 @@
   },
   {
    "english": "crush",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "معجب"
    ],
@@ -3957,8 +3957,8 @@
   },
   {
    "english": "cry",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يبكي"
    ],
@@ -3975,8 +3975,8 @@
   },
   {
    "english": "culture",
-   "tier": "fetch",
-   "source": "elementalasl",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ثقافة"
    ],
@@ -3984,8 +3984,8 @@
   },
   {
    "english": "cup",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كوب"
    ],
@@ -3993,8 +3993,8 @@
   },
   {
    "english": "curious",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فضولي"
    ],
@@ -4002,8 +4002,8 @@
   },
   {
    "english": "curriculum",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مقرر"
    ],
@@ -4011,8 +4011,8 @@
   },
   {
    "english": "curse",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لعنة"
    ],
@@ -4029,8 +4029,8 @@
   },
   {
    "english": "customer",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عميل"
    ],
@@ -4038,8 +4038,8 @@
   },
   {
    "english": "cut",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يقطع"
    ],
@@ -4047,8 +4047,8 @@
   },
   {
    "english": "cute",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لطيف"
    ],
@@ -4056,8 +4056,8 @@
   },
   {
    "english": "d",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "د"
    ],
@@ -4065,15 +4065,15 @@
   },
   {
    "english": "dad",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Dad"
   },
   {
    "english": "daily",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يوميًا",
     "يوميا"
@@ -4082,8 +4082,8 @@
   },
   {
    "english": "damage",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ضرر"
    ],
@@ -4091,8 +4091,8 @@
   },
   {
    "english": "dance",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "رقص"
    ],
@@ -4100,8 +4100,8 @@
   },
   {
    "english": "dancer",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "راقصة"
    ],
@@ -4109,8 +4109,8 @@
   },
   {
    "english": "danger",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "خطر"
    ],
@@ -4118,8 +4118,8 @@
   },
   {
    "english": "dangerous",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "خطير"
    ],
@@ -4127,8 +4127,8 @@
   },
   {
    "english": "dark",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مظلم"
    ],
@@ -4136,22 +4136,22 @@
   },
   {
    "english": "date",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Date"
   },
   {
    "english": "daughter",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Daughter"
   },
   {
    "english": "dawn",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فَجر",
     "فجر"
@@ -4160,8 +4160,8 @@
   },
   {
    "english": "day",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يوم"
    ],
@@ -4178,8 +4178,8 @@
   },
   {
    "english": "deaf",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أصم",
     "اصم"
@@ -4188,8 +4188,8 @@
   },
   {
    "english": "death",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "موت"
    ],
@@ -4197,8 +4197,8 @@
   },
   {
    "english": "debate",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مناظرة"
    ],
@@ -4206,8 +4206,8 @@
   },
   {
    "english": "debt",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دَين"
    ],
@@ -4215,8 +4215,8 @@
   },
   {
    "english": "december",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ديسمبر"
    ],
@@ -4224,8 +4224,8 @@
   },
   {
    "english": "decide",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يقرر"
    ],
@@ -4242,8 +4242,8 @@
   },
   {
    "english": "decrease",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ينقص"
    ],
@@ -4251,8 +4251,8 @@
   },
   {
    "english": "deduct",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "خصم"
    ],
@@ -4260,8 +4260,8 @@
   },
   {
    "english": "deep",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عميق"
    ],
@@ -4269,8 +4269,8 @@
   },
   {
    "english": "deer",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عزيزي"
    ],
@@ -4278,8 +4278,8 @@
   },
   {
    "english": "defeat",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "هزيمة"
    ],
@@ -4287,8 +4287,8 @@
   },
   {
    "english": "defend",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الدفاع"
    ],
@@ -4296,8 +4296,8 @@
   },
   {
    "english": "degree",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "درجة"
    ],
@@ -4315,8 +4315,8 @@
   },
   {
    "english": "delicious",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لذيذ"
    ],
@@ -4324,8 +4324,8 @@
   },
   {
    "english": "deliver",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يسلم"
    ],
@@ -4333,8 +4333,8 @@
   },
   {
    "english": "demand",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يطلب"
    ],
@@ -4342,8 +4342,8 @@
   },
   {
    "english": "democrat",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ديمقراطي"
    ],
@@ -4351,8 +4351,8 @@
   },
   {
    "english": "demonstrate",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يوضح"
    ],
@@ -4360,8 +4360,8 @@
   },
   {
    "english": "dentist",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "طبيب أسنان",
     "طبيب اسنان"
@@ -4370,8 +4370,8 @@
   },
   {
    "english": "deny",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ينكر"
    ],
@@ -4379,8 +4379,8 @@
   },
   {
    "english": "deodorant",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مزيل العرق"
    ],
@@ -4388,15 +4388,15 @@
   },
   {
    "english": "department",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Department"
   },
   {
    "english": "depend",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تعتمد"
    ],
@@ -4404,8 +4404,8 @@
   },
   {
    "english": "deposit",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "إيداع",
     "ايداع"
@@ -4414,8 +4414,8 @@
   },
   {
    "english": "depressed",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "محبَط",
     "محبط"
@@ -4424,8 +4424,8 @@
   },
   {
    "english": "descend",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ينزل"
    ],
@@ -4433,8 +4433,8 @@
   },
   {
    "english": "describe",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يصف"
    ],
@@ -4442,8 +4442,8 @@
   },
   {
    "english": "desert",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "صحراء"
    ],
@@ -4451,8 +4451,8 @@
   },
   {
    "english": "design",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تصميم"
    ],
@@ -4460,15 +4460,15 @@
   },
   {
    "english": "desk",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Desk"
   },
   {
    "english": "dessert",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حَلوَى",
     "حلوي"
@@ -4477,8 +4477,8 @@
   },
   {
    "english": "destroy",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تدمير"
    ],
@@ -4486,8 +4486,8 @@
   },
   {
    "english": "detach",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فصل"
    ],
@@ -4495,8 +4495,8 @@
   },
   {
    "english": "detective",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "المحقق"
    ],
@@ -4504,8 +4504,8 @@
   },
   {
    "english": "determine",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يحدد"
    ],
@@ -4513,8 +4513,8 @@
   },
   {
    "english": "develop",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يطور"
    ],
@@ -4522,8 +4522,8 @@
   },
   {
    "english": "devil",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شيطان"
    ],
@@ -4531,8 +4531,8 @@
   },
   {
    "english": "diabetes",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "السكري"
    ],
@@ -4540,8 +4540,8 @@
   },
   {
    "english": "diamond",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الماس"
    ],
@@ -4549,8 +4549,8 @@
   },
   {
    "english": "diaper",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حفاضات"
    ],
@@ -4558,8 +4558,8 @@
   },
   {
    "english": "diarrhea",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "إسهال",
     "اسهال"
@@ -4568,8 +4568,8 @@
   },
   {
    "english": "dice",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "النرد"
    ],
@@ -4577,8 +4577,8 @@
   },
   {
    "english": "dictionary",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "قاموس"
    ],
@@ -4586,8 +4586,8 @@
   },
   {
    "english": "die",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يموت"
    ],
@@ -4604,8 +4604,8 @@
   },
   {
    "english": "difficult",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Difficult"
   },
@@ -4620,8 +4620,8 @@
   },
   {
    "english": "dime",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "قرش"
    ],
@@ -4629,8 +4629,8 @@
   },
   {
    "english": "dining room",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "غرفة الطعام"
    ],
@@ -4638,8 +4638,8 @@
   },
   {
    "english": "dinner",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عشاء"
    ],
@@ -4647,8 +4647,8 @@
   },
   {
    "english": "dinosaur",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ديناصور"
    ],
@@ -4656,8 +4656,8 @@
   },
   {
    "english": "diploma",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دبلوم"
    ],
@@ -4665,8 +4665,8 @@
   },
   {
    "english": "director",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مخرج"
    ],
@@ -4674,8 +4674,8 @@
   },
   {
    "english": "dirt",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الأوساخ",
     "الاوساخ"
@@ -4684,8 +4684,8 @@
   },
   {
    "english": "dirty",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "متسخ"
    ],
@@ -4693,8 +4693,8 @@
   },
   {
    "english": "disagree",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لا أوافق",
     "لا اوافق"
@@ -4703,8 +4703,8 @@
   },
   {
    "english": "disappear",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يختفي"
    ],
@@ -4712,8 +4712,8 @@
   },
   {
    "english": "discipline",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تأديب",
     "تاديب"
@@ -4722,8 +4722,8 @@
   },
   {
    "english": "disconnect",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "قطع الاتصال"
    ],
@@ -4731,8 +4731,8 @@
   },
   {
    "english": "discount",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تخفيض"
    ],
@@ -4740,8 +4740,8 @@
   },
   {
    "english": "discover",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يكتشف"
    ],
@@ -4749,8 +4749,8 @@
   },
   {
    "english": "discuss",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يناقش"
    ],
@@ -4776,15 +4776,15 @@
   },
   {
    "english": "dismiss",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Dismiss"
   },
   {
    "english": "dissolve",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حل"
    ],
@@ -4792,8 +4792,8 @@
   },
   {
    "english": "disturb",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يزعج"
    ],
@@ -4801,8 +4801,8 @@
   },
   {
    "english": "dive",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الغوص"
    ],
@@ -4810,8 +4810,8 @@
   },
   {
    "english": "divide",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تقسيم"
    ],
@@ -4819,8 +4819,8 @@
   },
   {
    "english": "division",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "قسم"
    ],
@@ -4828,8 +4828,8 @@
   },
   {
    "english": "divorce",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الطلاق"
    ],
@@ -4837,13 +4837,20 @@
   },
   {
    "english": "dizzy",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دائِخ",
     "دائخ"
    ],
    "gloss": "Dizzy"
+  },
+  {
+   "english": "do",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Do"
   },
   {
    "english": "doctor",
@@ -4859,8 +4866,8 @@
   },
   {
    "english": "document",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "وثيقة"
    ],
@@ -4868,8 +4875,8 @@
   },
   {
    "english": "dog",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "spreadthesign",
    "arabic": [
     "كلب"
    ],
@@ -4877,15 +4884,15 @@
   },
   {
    "english": "doll",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Doll"
   },
   {
    "english": "dollar",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دولار"
    ],
@@ -4893,8 +4900,8 @@
   },
   {
    "english": "dolphin",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دولفين"
    ],
@@ -4902,8 +4909,8 @@
   },
   {
    "english": "don't want",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لا تريد"
    ],
@@ -4911,8 +4918,8 @@
   },
   {
    "english": "done",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "منتهي"
    ],
@@ -4920,8 +4927,8 @@
   },
   {
    "english": "door",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "باب"
    ],
@@ -4929,8 +4936,8 @@
   },
   {
    "english": "dorm",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "النوم"
    ],
@@ -4938,8 +4945,8 @@
   },
   {
    "english": "dormitory",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "المهجع"
    ],
@@ -4947,8 +4954,8 @@
   },
   {
    "english": "double",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مزدوج"
    ],
@@ -4956,8 +4963,8 @@
   },
   {
    "english": "doubt",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شك"
    ],
@@ -4965,15 +4972,15 @@
   },
   {
    "english": "down",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Down"
   },
   {
    "english": "downstairs",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "في الطابق السفلي"
    ],
@@ -4981,8 +4988,8 @@
   },
   {
    "english": "drag",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يجر"
    ],
@@ -4990,8 +4997,8 @@
   },
   {
    "english": "dragon",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تنين"
    ],
@@ -4999,8 +5006,8 @@
   },
   {
    "english": "drama",
-   "tier": "fetch",
-   "source": "elementalasl",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دراما"
    ],
@@ -5008,8 +5015,8 @@
   },
   {
    "english": "draw",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يرسم"
    ],
@@ -5017,8 +5024,8 @@
   },
   {
    "english": "drawer",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "درج"
    ],
@@ -5026,8 +5033,8 @@
   },
   {
    "english": "dream",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حلم"
    ],
@@ -5035,8 +5042,8 @@
   },
   {
    "english": "dress",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فستان"
    ],
@@ -5055,15 +5062,15 @@
   },
   {
    "english": "drive",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Drive"
   },
   {
    "english": "drop",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يسقط"
    ],
@@ -5071,8 +5078,8 @@
   },
   {
    "english": "drug",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دواء"
    ],
@@ -5080,8 +5087,8 @@
   },
   {
    "english": "drum",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "طبل"
    ],
@@ -5089,8 +5096,8 @@
   },
   {
    "english": "drunk",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "في حالة سكر"
    ],
@@ -5098,8 +5105,8 @@
   },
   {
    "english": "dry",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جاف"
    ],
@@ -5116,8 +5123,8 @@
   },
   {
    "english": "due",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حق"
    ],
@@ -5125,8 +5132,8 @@
   },
   {
    "english": "dull",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ممل"
    ],
@@ -5134,22 +5141,22 @@
   },
   {
    "english": "dumb",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Dumb"
   },
   {
    "english": "during",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "During"
   },
   {
    "english": "dusk",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الغسق"
    ],
@@ -5157,8 +5164,8 @@
   },
   {
    "english": "duty",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "واجب"
    ],
@@ -5166,8 +5173,8 @@
   },
   {
    "english": "dvd",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دي في دي"
    ],
@@ -5175,8 +5182,8 @@
   },
   {
    "english": "dye",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "صبغ"
    ],
@@ -5184,8 +5191,8 @@
   },
   {
    "english": "e",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ه"
    ],
@@ -5193,15 +5200,15 @@
   },
   {
    "english": "each",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Each"
   },
   {
    "english": "eagle",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "نسر"
    ],
@@ -5209,8 +5216,8 @@
   },
   {
    "english": "ear",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أذن",
     "اذن"
@@ -5219,8 +5226,8 @@
   },
   {
    "english": "early",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مبكر"
    ],
@@ -5228,8 +5235,8 @@
   },
   {
    "english": "earn",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يكسب"
    ],
@@ -5237,8 +5244,8 @@
   },
   {
    "english": "earring",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حلق"
    ],
@@ -5246,15 +5253,15 @@
   },
   {
    "english": "earth",
-   "tier": "fetch",
-   "source": "elementalasl",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Earth"
   },
   {
    "english": "earthquake",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "زلزال"
    ],
@@ -5262,8 +5269,8 @@
   },
   {
    "english": "east",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شرق"
    ],
@@ -5271,8 +5278,8 @@
   },
   {
    "english": "easter",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عيد الفصح"
    ],
@@ -5280,8 +5287,8 @@
   },
   {
    "english": "easy",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "سهل"
    ],
@@ -5301,8 +5308,8 @@
   },
   {
    "english": "economy",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "اقتصاد"
    ],
@@ -5319,15 +5326,15 @@
   },
   {
    "english": "education",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Education"
   },
   {
    "english": "effort",
-   "tier": "fetch",
-   "source": "elementalasl",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جهد"
    ],
@@ -5335,8 +5342,8 @@
   },
   {
    "english": "egg",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بيضة"
    ],
@@ -5344,8 +5351,8 @@
   },
   {
    "english": "egypt",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "spreadthesign",
    "arabic": [
     "مصر"
    ],
@@ -5371,8 +5378,8 @@
   },
   {
    "english": "either",
-   "tier": "fetch",
-   "source": "aslsignbank",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أيضاً",
     "ايضا"
@@ -5381,8 +5388,8 @@
   },
   {
    "english": "electrician",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كهربائي"
    ],
@@ -5390,8 +5397,8 @@
   },
   {
    "english": "electricity",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كهرباء"
    ],
@@ -5399,8 +5406,8 @@
   },
   {
    "english": "elementary",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ابتدائي"
    ],
@@ -5408,8 +5415,8 @@
   },
   {
    "english": "elephant",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فيل"
    ],
@@ -5417,8 +5424,8 @@
   },
   {
    "english": "elevator",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مصعد"
    ],
@@ -5426,15 +5433,15 @@
   },
   {
    "english": "else",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Else"
   },
   {
    "english": "email",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بريد إلكتروني",
     "بريد الكتروني"
@@ -5443,8 +5450,8 @@
   },
   {
    "english": "embarrass",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "إحراج",
     "احراج"
@@ -5453,8 +5460,8 @@
   },
   {
    "english": "emergency",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "طارئ"
    ],
@@ -5462,8 +5469,8 @@
   },
   {
    "english": "emotion",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "العاطفة"
    ],
@@ -5471,8 +5478,8 @@
   },
   {
    "english": "empty",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فارغ"
    ],
@@ -5480,8 +5487,8 @@
   },
   {
    "english": "encourage",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يشجع"
    ],
@@ -5489,8 +5496,8 @@
   },
   {
    "english": "end",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "نهاية"
    ],
@@ -5498,8 +5505,8 @@
   },
   {
    "english": "energy",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "طاقة"
    ],
@@ -5578,8 +5585,8 @@
   },
   {
    "english": "enough",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كافٍ",
     "كاف"
@@ -5689,8 +5696,8 @@
   },
   {
    "english": "evening",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مساء"
    ],
@@ -5815,8 +5822,8 @@
   },
   {
    "english": "excuse",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عذر"
    ],
@@ -5856,8 +5863,8 @@
   },
   {
    "english": "expensive",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "غالي"
    ],
@@ -6056,8 +6063,8 @@
   },
   {
    "english": "far",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بعيد"
    ],
@@ -6083,8 +6090,8 @@
   },
   {
    "english": "fast",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Fast"
   },
@@ -6099,8 +6106,8 @@
   },
   {
    "english": "father",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أب",
     "اب"
@@ -6198,8 +6205,8 @@
   },
   {
    "english": "few",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عدد قليل"
    ],
@@ -6254,8 +6261,8 @@
   },
   {
    "english": "fine",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بخير"
    ],
@@ -6273,8 +6280,8 @@
   },
   {
    "english": "finish",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ينهي"
    ],
@@ -6310,8 +6317,8 @@
   },
   {
    "english": "fish",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "spreadthesign",
    "arabic": [
     "سمكة"
    ],
@@ -6328,8 +6335,8 @@
   },
   {
    "english": "five",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "خمسة"
    ],
@@ -6476,8 +6483,8 @@
   },
   {
    "english": "football",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "كرة القدم"
    ],
@@ -6486,7 +6493,7 @@
   {
    "english": "for",
    "tier": "ready",
-   "source": "landmarks",
+   "source": "acquired",
    "arabic": [
     "ل"
    ],
@@ -6522,8 +6529,8 @@
   },
   {
    "english": "forget",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ينسى",
     "ينسي"
@@ -6605,8 +6612,8 @@
   },
   {
    "english": "free",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حر"
    ],
@@ -6688,8 +6695,8 @@
   },
   {
    "english": "from",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "From"
   },
@@ -6816,8 +6823,8 @@
   },
   {
    "english": "game",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لعبة"
    ],
@@ -6934,8 +6941,8 @@
   },
   {
    "english": "get",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يحصل"
    ],
@@ -6977,8 +6984,8 @@
   },
   {
    "english": "girl",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "بنت"
    ],
@@ -6995,8 +7002,8 @@
   },
   {
    "english": "give",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يعطي"
    ],
@@ -7038,8 +7045,8 @@
   },
   {
    "english": "go",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "اذهب",
     "روح",
@@ -7119,8 +7126,8 @@
   },
   {
    "english": "goodbye",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "مع السلامة",
     "باي"
@@ -7252,8 +7259,8 @@
   },
   {
    "english": "great",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عظيم"
    ],
@@ -7270,8 +7277,8 @@
   },
   {
    "english": "green",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أخضر",
     "اخضر"
@@ -7484,8 +7491,8 @@
   },
   {
    "english": "hard",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "صعب"
    ],
@@ -7511,8 +7518,8 @@
   },
   {
    "english": "hate",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يكره"
    ],
@@ -7535,6 +7542,15 @@
     "هاواي"
    ],
    "gloss": "Hawaii"
+  },
+  {
+   "english": "he",
+   "tier": "ready",
+   "source": "acquired",
+   "arabic": [
+    "هو"
+   ],
+   "gloss": "He"
   },
   {
    "english": "head",
@@ -7634,8 +7650,8 @@
   },
   {
    "english": "helicopter",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "هليكوبتر"
    ],
@@ -7678,8 +7694,8 @@
   },
   {
    "english": "her",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ها"
    ],
@@ -7687,12 +7703,19 @@
   },
   {
    "english": "here",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "هنا"
    ],
    "gloss": "Here"
+  },
+  {
+   "english": "hers",
+   "tier": "ready",
+   "source": "acquired",
+   "arabic": [],
+   "gloss": "Hers"
   },
   {
    "english": "herself",
@@ -7745,6 +7768,15 @@
     "تلة"
    ],
    "gloss": "Hill"
+  },
+  {
+   "english": "him",
+   "tier": "ready",
+   "source": "acquired",
+   "arabic": [
+    "إياه"
+   ],
+   "gloss": "Him"
   },
   {
    "english": "hippopotamus",
@@ -7904,8 +7936,8 @@
   },
   {
    "english": "hot",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حار"
    ],
@@ -7922,8 +7954,8 @@
   },
   {
    "english": "hour",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ساعة"
    ],
@@ -7931,8 +7963,8 @@
   },
   {
    "english": "house",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "منزل"
    ],
@@ -7941,7 +7973,7 @@
   {
    "english": "how",
    "tier": "ready",
-   "source": "landmarks",
+   "source": "sfix",
    "arabic": [
     "كيف",
     "ازاي",
@@ -7981,8 +8013,8 @@
   },
   {
    "english": "hungry",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جائع"
    ],
@@ -7990,8 +8022,8 @@
   },
   {
    "english": "hunt",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "مطاردة"
    ],
@@ -7999,8 +8031,8 @@
   },
   {
    "english": "hurricane",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "إعصار"
    ],
@@ -8017,8 +8049,8 @@
   },
   {
    "english": "hurt",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يؤذي"
    ],
@@ -8026,8 +8058,8 @@
   },
   {
    "english": "husband",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "زوج"
    ],
@@ -8075,8 +8107,8 @@
   },
   {
    "english": "if",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لو"
    ],
@@ -8256,8 +8288,8 @@
   },
   {
    "english": "inside",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Inside"
   },
@@ -8337,8 +8369,8 @@
   },
   {
    "english": "internet",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "إنترنت",
     "انترنت"
@@ -8482,6 +8514,13 @@
    "gloss": "Israel"
   },
   {
+   "english": "it",
+   "tier": "ready",
+   "source": "acquired",
+   "arabic": [],
+   "gloss": "It"
+  },
+  {
    "english": "italy",
    "tier": "fetch",
    "source": "spreadthesign",
@@ -8490,6 +8529,13 @@
     "ايطاليا"
    ],
    "gloss": "Italy"
+  },
+  {
+   "english": "its",
+   "tier": "ready",
+   "source": "acquired",
+   "arabic": [],
+   "gloss": "Its"
   },
   {
    "english": "j",
@@ -8881,8 +8927,8 @@
   },
   {
    "english": "late",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "متأخر",
     "متاخر"
@@ -8891,8 +8937,8 @@
   },
   {
    "english": "later",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لاحقاً",
     "لاحقا"
@@ -8901,8 +8947,8 @@
   },
   {
    "english": "laugh",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يضحك"
    ],
@@ -9016,8 +9062,8 @@
   },
   {
    "english": "left",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "غادر"
    ],
@@ -9062,8 +9108,8 @@
   },
   {
    "english": "less",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أقل",
     "اقل"
@@ -9088,8 +9134,8 @@
   },
   {
    "english": "letter",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Letter"
   },
@@ -9326,8 +9372,8 @@
   },
   {
    "english": "long",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Long"
   },
@@ -9387,7 +9433,7 @@
   {
    "english": "love",
    "tier": "ready",
-   "source": "landmarks",
+   "source": "sfix",
    "arabic": [
     "حب",
     "بحبك",
@@ -9406,8 +9452,8 @@
   },
   {
    "english": "lunch",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "غداء"
    ],
@@ -9477,8 +9523,8 @@
   },
   {
    "english": "make",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يصنع"
    ],
@@ -9486,8 +9532,8 @@
   },
   {
    "english": "man",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "رجل"
    ],
@@ -9513,8 +9559,8 @@
   },
   {
    "english": "many",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Many"
   },
@@ -9573,8 +9619,8 @@
   },
   {
    "english": "maybe",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ان شاء الله",
     "ربما"
@@ -9583,8 +9629,8 @@
   },
   {
    "english": "me",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [],
    "gloss": "Me"
   },
@@ -9636,8 +9682,8 @@
   },
   {
    "english": "medicine",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الدواء"
    ],
@@ -9645,8 +9691,8 @@
   },
   {
    "english": "meet",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يقابل"
    ],
@@ -9654,8 +9700,8 @@
   },
   {
    "english": "meeting",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مقابلة"
    ],
@@ -9708,8 +9754,8 @@
   },
   {
    "english": "message",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "رسالة"
    ],
@@ -9771,8 +9817,8 @@
   },
   {
    "english": "midnight",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "منتصف الليل"
    ],
@@ -9789,8 +9835,8 @@
   },
   {
    "english": "milk",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لبن"
    ],
@@ -9826,8 +9872,8 @@
   },
   {
    "english": "minute",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دقيقة"
    ],
@@ -9907,8 +9953,8 @@
   },
   {
    "english": "money",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مال"
    ],
@@ -9934,8 +9980,8 @@
   },
   {
    "english": "month",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شهر"
    ],
@@ -9970,8 +10016,8 @@
   },
   {
    "english": "more",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أكثر",
     "اكثر"
@@ -10007,8 +10053,8 @@
   },
   {
    "english": "mother",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الأم",
     "الام"
@@ -10154,8 +10200,8 @@
   },
   {
    "english": "must",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Must"
   },
@@ -10170,8 +10216,8 @@
   },
   {
    "english": "my",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "لي"
    ],
@@ -10234,8 +10280,8 @@
   },
   {
    "english": "near",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "قريب"
    ],
@@ -10271,7 +10317,7 @@
   {
    "english": "need",
    "tier": "ready",
-   "source": "fixed",
+   "source": "landmarks",
    "arabic": [
     "احتاج",
     "أحتاج",
@@ -10348,8 +10394,8 @@
   },
   {
    "english": "never",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أبداً",
     "ابدا"
@@ -10358,8 +10404,8 @@
   },
   {
    "english": "new",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "جديد"
    ],
@@ -10394,8 +10440,8 @@
   },
   {
    "english": "nice",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "لطيف - جيد"
    ],
@@ -10431,8 +10477,8 @@
   },
   {
    "english": "nine",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "spreadthesign",
    "arabic": [
     "تسعة"
    ],
@@ -10559,8 +10605,8 @@
   },
   {
    "english": "now",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "الآن",
     "الان"
@@ -10594,8 +10640,8 @@
   },
   {
    "english": "nurse",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ممرضة"
    ],
@@ -10717,8 +10763,8 @@
   },
   {
    "english": "office",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مكتب"
    ],
@@ -10726,8 +10772,8 @@
   },
   {
    "english": "often",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "غالباً",
     "غالبا"
@@ -10746,8 +10792,8 @@
   },
   {
    "english": "old",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "قديم"
    ],
@@ -10774,8 +10820,8 @@
   },
   {
    "english": "once",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "مرة واحدة"
    ],
@@ -10783,8 +10829,8 @@
   },
   {
    "english": "one",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "spreadthesign",
    "arabic": [
     "واحد"
    ],
@@ -10801,8 +10847,8 @@
   },
   {
    "english": "only",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "فقط"
    ],
@@ -10810,8 +10856,8 @@
   },
   {
    "english": "open",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يفتح"
    ],
@@ -10846,8 +10892,8 @@
   },
   {
    "english": "or",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أو",
     "او"
@@ -10890,8 +10936,8 @@
   },
   {
    "english": "other",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "آخر",
     "اخر"
@@ -10900,8 +10946,8 @@
   },
   {
    "english": "our",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ملكنا"
    ],
@@ -10909,8 +10955,8 @@
   },
   {
    "english": "out",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "خارج"
    ],
@@ -10918,8 +10964,8 @@
   },
   {
    "english": "outside",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "الخارج"
    ],
@@ -10927,8 +10973,8 @@
   },
   {
    "english": "over",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "زيادة"
    ],
@@ -11046,8 +11092,8 @@
   },
   {
    "english": "paper",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ورق"
    ],
@@ -11110,8 +11156,8 @@
   },
   {
    "english": "party",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حزب"
    ],
@@ -11160,8 +11206,8 @@
   },
   {
    "english": "pay",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Pay"
   },
@@ -11331,8 +11377,8 @@
   },
   {
    "english": "person",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شخص"
    ],
@@ -11384,8 +11430,8 @@
   },
   {
    "english": "phone",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Phone"
   },
@@ -11425,8 +11471,8 @@
   },
   {
    "english": "piano",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "signstock",
    "arabic": [
     "بيانو"
    ],
@@ -11452,8 +11498,8 @@
   },
   {
    "english": "picture",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "صورة"
    ],
@@ -11587,8 +11633,8 @@
   },
   {
    "english": "please",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "signstock",
    "arabic": [
     "من فضلك",
     "لو سمحت",
@@ -11695,8 +11741,8 @@
   },
   {
    "english": "poop",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يتبرّز",
     "يتبرز"
@@ -12474,8 +12520,8 @@
   },
   {
    "english": "question",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "سؤال"
    ],
@@ -12570,8 +12616,8 @@
   },
   {
    "english": "rain",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مطر"
    ],
@@ -12618,8 +12664,8 @@
   },
   {
    "english": "read",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يقرأ",
     "اقرأ",
@@ -12654,8 +12700,8 @@
   },
   {
    "english": "really",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حقًا",
     "حقا"
@@ -12869,8 +12915,8 @@
   },
   {
    "english": "remember",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يتذكر"
    ],
@@ -13073,8 +13119,8 @@
   },
   {
    "english": "retire",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "التقاعد"
    ],
@@ -13143,8 +13189,8 @@
   },
   {
    "english": "right",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يمين"
    ],
@@ -13179,8 +13225,8 @@
   },
   {
    "english": "road",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Road"
   },
@@ -13332,8 +13378,8 @@
   },
   {
    "english": "run",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يجري"
    ],
@@ -13424,8 +13470,8 @@
   },
   {
    "english": "same",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "نفس"
    ],
@@ -13498,8 +13544,8 @@
   },
   {
    "english": "say",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يقول"
    ],
@@ -13516,8 +13562,8 @@
   },
   {
    "english": "scared",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مقدس"
    ],
@@ -13525,8 +13571,8 @@
   },
   {
    "english": "schedule",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "جدول"
    ],
@@ -13669,8 +13715,8 @@
   },
   {
    "english": "see",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يرى",
     "يري"
@@ -13708,8 +13754,8 @@
   },
   {
    "english": "sell",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يبيع"
    ],
@@ -13762,8 +13808,8 @@
   },
   {
    "english": "separate",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "متفرق"
    ],
@@ -13897,8 +13943,8 @@
   },
   {
    "english": "she",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "هي"
    ],
@@ -13970,8 +14016,8 @@
   },
   {
    "english": "shop",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [],
    "gloss": "Shop"
   },
@@ -13986,8 +14032,8 @@
   },
   {
    "english": "short",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "قصير"
    ],
@@ -13995,8 +14041,8 @@
   },
   {
    "english": "should",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يجب"
    ],
@@ -14031,8 +14077,8 @@
   },
   {
    "english": "show",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "يعرض"
    ],
@@ -14040,8 +14086,8 @@
   },
   {
    "english": "shower",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دش"
    ],
@@ -14067,8 +14113,8 @@
   },
   {
    "english": "sick",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مريض"
    ],
@@ -14113,8 +14159,8 @@
   },
   {
    "english": "silly",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "سخيف"
    ],
@@ -14261,8 +14307,8 @@
   },
   {
    "english": "skate",
-   "tier": "fetch",
-   "source": "aslbricks",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [],
    "gloss": "Skate"
   },
@@ -14368,8 +14414,8 @@
   },
   {
    "english": "sleep",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "نوم",
     "ينام",
@@ -14406,8 +14452,8 @@
   },
   {
    "english": "slow",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بطيء"
    ],
@@ -14415,8 +14461,8 @@
   },
   {
    "english": "small",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "صغير"
    ],
@@ -14505,8 +14551,8 @@
   },
   {
    "english": "snow",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ثلج"
    ],
@@ -14532,8 +14578,8 @@
   },
   {
    "english": "soccer",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Soccer"
   },
@@ -15031,8 +15077,8 @@
   },
   {
    "english": "start",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يبدأ",
     "يبدا"
@@ -15098,8 +15144,8 @@
   },
   {
    "english": "still",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "ما زال"
    ],
@@ -15164,8 +15210,8 @@
   },
   {
    "english": "store",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "محل"
    ],
@@ -15217,8 +15263,8 @@
   },
   {
    "english": "street",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شارع"
    ],
@@ -15298,8 +15344,8 @@
   },
   {
    "english": "student",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "طالب"
    ],
@@ -15307,8 +15353,8 @@
   },
   {
    "english": "study",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يذاكر"
    ],
@@ -15397,8 +15443,8 @@
   },
   {
    "english": "sun",
-   "tier": "fetch",
-   "source": "elementalasl",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شمس"
    ],
@@ -15468,8 +15514,8 @@
   },
   {
    "english": "sure",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بالتأكيد",
     "بالتاكيد"
@@ -15505,8 +15551,8 @@
   },
   {
    "english": "surprise",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مفاجأة",
     "مفاجاة"
@@ -15669,8 +15715,8 @@
   },
   {
    "english": "table",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "طاولة"
    ],
@@ -15678,8 +15724,8 @@
   },
   {
    "english": "take",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يأخذ",
     "ياخذ"
@@ -15849,8 +15895,8 @@
   },
   {
    "english": "tell",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يخبر"
    ],
@@ -15885,8 +15931,8 @@
   },
   {
    "english": "ten",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عشرة"
    ],
@@ -15967,8 +16013,8 @@
   },
   {
    "english": "text",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "نص"
    ],
@@ -16040,8 +16086,8 @@
   },
   {
    "english": "their",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "هُم"
    ],
@@ -16049,8 +16095,8 @@
   },
   {
    "english": "them",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [],
    "gloss": "Them"
   },
@@ -16103,8 +16149,8 @@
   },
   {
    "english": "there",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "هناك"
    ],
@@ -16130,8 +16176,8 @@
   },
   {
    "english": "they",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "هم"
    ],
@@ -16166,8 +16212,8 @@
   },
   {
    "english": "think",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يفكر"
    ],
@@ -16184,8 +16230,8 @@
   },
   {
    "english": "thirsty",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "عطشان"
    ],
@@ -16193,8 +16239,8 @@
   },
   {
    "english": "this",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "هذا"
    ],
@@ -16314,8 +16360,8 @@
   },
   {
    "english": "tired",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مرهق"
    ],
@@ -16392,8 +16438,8 @@
   },
   {
    "english": "toilet paper",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "مناديل المراحيض"
    ],
@@ -16557,8 +16603,8 @@
   },
   {
    "english": "town",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "بلدة"
    ],
@@ -16593,8 +16639,8 @@
   },
   {
    "english": "train",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يدرب"
    ],
@@ -16699,8 +16745,8 @@
   },
   {
    "english": "true",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "حقيقي"
    ],
@@ -16781,8 +16827,8 @@
   },
   {
    "english": "tv",
-   "tier": "fetch",
-   "source": "aslbricks",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "تلفزيون"
    ],
@@ -16852,8 +16898,8 @@
   },
   {
    "english": "under",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "تحت"
    ],
@@ -16861,8 +16907,8 @@
   },
   {
    "english": "understand",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يفهم"
    ],
@@ -16888,8 +16934,8 @@
   },
   {
    "english": "united states",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "الولايات المتحدة"
    ],
@@ -16916,8 +16962,8 @@
   },
   {
    "english": "up",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أعلى",
     "اعلي"
@@ -16941,6 +16987,13 @@
     "الطابق العلوي"
    ],
    "gloss": "Upstairs"
+  },
+  {
+   "english": "us",
+   "tier": "ready",
+   "source": "acquired",
+   "arabic": [],
+   "gloss": "Us"
   },
   {
    "english": "use",
@@ -16971,8 +17024,8 @@
   },
   {
    "english": "vacation",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أجازة",
     "اجازة"
@@ -17162,8 +17215,8 @@
   },
   {
    "english": "w",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "ث"
    ],
@@ -17171,8 +17224,8 @@
   },
   {
    "english": "wait",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "انتظر"
    ],
@@ -17198,8 +17251,8 @@
   },
   {
    "english": "walk",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "امشي",
     "يمشي"
@@ -17234,6 +17287,13 @@
    "gloss": "Wander"
   },
   {
+   "english": "wanna",
+   "tier": "ready",
+   "source": "landmarks",
+   "arabic": [],
+   "gloss": "Wanna"
+  },
+  {
    "english": "want",
    "tier": "ready",
    "source": "landmarks",
@@ -17259,8 +17319,8 @@
   },
   {
    "english": "warm",
-   "tier": "fetch",
-   "source": "signstock",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "دافيء"
    ],
@@ -17334,8 +17394,8 @@
   },
   {
    "english": "waterfall",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "شلال"
    ],
@@ -17427,8 +17487,8 @@
   },
   {
    "english": "weekend",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "عطلة نهاية الأسبوع",
     "عطلة نهاية الاسبوع"
@@ -17567,8 +17627,8 @@
   },
   {
    "english": "which",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "spreadthesign",
    "arabic": [
     "أيّ",
     "اي"
@@ -17595,8 +17655,8 @@
   },
   {
    "english": "white",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أبيض",
     "ابيض"
@@ -17605,8 +17665,8 @@
   },
   {
    "english": "who",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "من"
    ],
@@ -17632,8 +17692,8 @@
   },
   {
    "english": "wife",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "spreadthesign",
    "arabic": [
     "زوجة"
    ],
@@ -17641,8 +17701,8 @@
   },
   {
    "english": "will",
-   "tier": "fetch",
-   "source": "asldeafined",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "سوف"
    ],
@@ -17750,8 +17810,8 @@
   },
   {
    "english": "wolf",
-   "tier": "ready",
-   "source": "landmarks",
+   "tier": "fetch",
+   "source": "spreadthesign",
    "arabic": [
     "ذئب"
    ],
@@ -17759,8 +17819,8 @@
   },
   {
    "english": "woman",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "امرأة",
     "امراة"
@@ -17803,8 +17863,8 @@
   },
   {
    "english": "work",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "landmarks",
    "arabic": [
     "شغل",
     "عمل"
@@ -17915,8 +17975,8 @@
   },
   {
    "english": "write",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "يكتب",
     "اكتب"
@@ -17925,8 +17985,8 @@
   },
   {
    "english": "wrong",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "خطأ",
     "خطا"
@@ -17935,8 +17995,8 @@
   },
   {
    "english": "year",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "سنة"
    ],
@@ -17944,8 +18004,8 @@
   },
   {
    "english": "yellow",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أصفر",
     "اصفر"
@@ -17955,7 +18015,7 @@
   {
    "english": "yes",
    "tier": "ready",
-   "source": "fixed",
+   "source": "landmarks",
    "arabic": [
     "نعم",
     "ايوه",
@@ -17965,8 +18025,8 @@
   },
   {
    "english": "yesterday",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "أمس",
     "امس"
@@ -17988,8 +18048,8 @@
   },
   {
    "english": "young",
-   "tier": "fetch",
-   "source": "spreadthesign",
+   "tier": "ready",
+   "source": "acquired",
    "arabic": [
     "شاب"
    ],

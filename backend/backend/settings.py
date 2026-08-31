@@ -7,7 +7,19 @@ from datetime import timedelta
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'django-insecure-signai-connect-dev-key-change-in-production'
+# Read from the environment so a deployment can hold the real key outside the
+# repository. The literal below is a dev fallback and is safe to publish
+# precisely because it is not the production key: set DJANGO_SECRET_KEY on the
+# host and this value is never used. It stays here so a fresh clone runs with no
+# setup, and it keeps Django's own `django-insecure-` prefix to say what it is.
+#
+# Anything signed with a key is only as private as that key: session cookies,
+# password-reset links and any signed token. A deployment that leaves this unset
+# is one where a reader of this file can forge all three.
+SECRET_KEY = os.environ.get(
+    'DJANGO_SECRET_KEY',
+    'django-insecure-signai-connect-dev-key-change-in-production',
+)
 
 DEBUG = True
 

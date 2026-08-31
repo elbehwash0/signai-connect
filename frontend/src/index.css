@@ -113,6 +113,15 @@
 
   html {
     scroll-behavior: smooth;
+    /* Reserve the scrollbar track whether or not the page needs one.
+       Without it, every navigation between a page that scrolls and a page that
+       does not changes the viewport width by the width of the scrollbar. That
+       moves the whole layout sideways by ten pixels in the middle of a
+       transition — and it also resizes the aurora's WebGL canvas, whose drawing
+       buffer is reallocated empty by the resize, which was one of the flashes
+       being reported. Reserving the track removes both, and it is the reason a
+       centred heading no longer shifts when a modal locks the body. */
+    scrollbar-gutter: stable;
     /* Anchor navigation lands below the floating header pill instead of under
        it. `--header-h` is measured by a ResizeObserver in `SiteHeader` and
        declared `0px` in `:root`, so this is correct before the first measurement
@@ -351,35 +360,52 @@ html[data-route-animating] .tile {
   }
 
   /* ── Sweep button ───────────────────────────────────────────────────────────
-     The `sweep` variant's moving parts. In CSS rather than as Tailwind classes
-     on the component, because all three things that make it correct are cascade
-     problems: the pointer trigger has to sit inside `@media (hover: hover)` and
-     this project does not enable Tailwind's `hoverOnlyWhenSupported`; the RTL
-     mirror has to beat the LTR rule by specificity rather than by hoping the
-     variant sort puts it later; and the reduced-motion form has to override a
-     blanket `!important`. As stacked arbitrary variants those become strings you
-     have to compile to check.
+     The swept variants' moving parts — which is every button on the site with a
+     word on it. In CSS rather than as Tailwind classes on the component, because
+     all three things that make it correct are cascade problems: the pointer
+     trigger has to sit inside `@media (hover: hover)` and this project does not
+     enable Tailwind's `hoverOnlyWhenSupported`; the RTL mirror has to beat the
+     LTR rule by specificity rather than by hoping the variant sort puts it later;
+     and the reduced-motion form has to override a blanket `!important`. As
+     stacked arbitrary variants those become strings you have to compile to check.
 
-     The fill is one element clipped to a circle at the inline start, and the dot
-     visible at rest is not a second element — it is that same circle at a 4px
-     radius. Growing it to 160% is the whole flood.
+     The dot you see at rest is a real element in the button's flow, and that is
+     the whole of what was wrong before. It used to be the fill circle at a 4px
+     radius, positioned from the pill's inline edge — so it reserved no space,
+     the label started wherever the padding put it, and the dot ended up as a
+     stray bullet crammed against the left cap. The reference gets away with a
+     positioned dot because its button is a fixed `w-32` with a short centred
+     label, so there is a wide empty margin for the dot to sit in. Ours shrink to
+     their labels and have no margin at all. Putting the dot in the flow gives it
+     that margin by construction, at every label length and every size.
 
-     160%, not the demo's `scale-[100.8]`: a percentage radius resolves against
-     the element's own diagonal, so one number covers a 100px chip and a 600px
-     full-width bar with no per-size arithmetic and no guess about how wide the
-     caller made it. The bound is provable rather than tuned — as the width grows
-     the ratio of "distance to the far corner" to that reference tends to √2, so
-     anything past 142% covers every button this app can produce. 160% is that
-     with room.
+     The flood is still a separate clipped layer rather than the reference's
+     `scale-[100.8]` on the dot itself. A percentage radius resolves against the
+     element's own diagonal, so one number covers a 100px chip and a 600px
+     full-width bar with no per-size arithmetic: as the width grows the ratio of
+     "distance to the far corner" to that reference tends to √2, so anything past
+     142% covers every button this app can produce, and 160% is that with room.
+     `scale-[100.8]` is a guess about how wide the caller made it.
 
-     `clip-path` is on the allowed list but it is not a compositor property in
-     Chrome: the fill layer repaints each frame. That layer is a flat accent
-     rectangle with no text in it, which is the cheapest thing in the document to
-     repaint. The compositable alternative — a small circle scaled up — needs the
-     button's measured width to pick a scale factor, which is exactly the guess
-     `scale-[100.8]` was. */
+     The layer starts at a zero radius centred exactly on the dot, so the growth
+     reads as the dot expanding — it is the same colour, so there is no seam.
+     `clip-path` is not a compositor property in Chrome, but the layer it
+     repaints is a flat accent rectangle with no text in it.
+
+     Two values come from the caller. `--sweep-seed` is the dot's centre and is
+     set by the size class in `Button.tsx`, because it is that size's padding plus
+     the dot's own radius and nothing else. `--sweep-fill` is the flood colour,
+     and the dot reads it too, which is how `danger` sweeps red without a second
+     copy of any of this.
+
+     The seed coincides with the dot on every button that shrinks to its label,
+     which is all but two of them. On a `w-full` button the flex line is centred,
+     so the dot sits beside the centred label and the flood starts from the left
+     cap instead of from under it — deliberately left alone, because the flood
+     then reads as sweeping in and collecting the dot on its way past, and
+     because the alternative is measuring the label in script. */
   .btn-sweep {
-    --sweep-origin: 1.25rem;
+    --sweep-origin: var(--sweep-seed, 1.5rem);
     --sweep-travel: 10px;
     position: relative;
     overflow: hidden;
@@ -387,26 +413,42 @@ html[data-route-animating] .tile {
   }
   [dir='rtl'] .btn-sweep,
   .btn-sweep[dir='rtl'] {
-    --sweep-origin: calc(100% - 1.25rem);
+    --sweep-origin: calc(100% - var(--sweep-seed, 1.5rem));
     --sweep-travel: -10px;
+  }
+  /* In flow, so it reserves its own width and the button's `gap` sets the space
+     between it and the first word. `flex: none` because a flex item with an
+     intrinsic size of 8px is otherwise a candidate for shrinking, and a dot that
+     goes oval on a crowded row is worse than one that overflows. */
+  .btn-sweep-dot {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: var(--sweep-fill, rgb(var(--accent)));
   }
   .btn-sweep-fill {
     position: absolute;
     inset: 0;
     z-index: 0;
-    background: rgb(var(--accent));
-    clip-path: circle(4px at var(--sweep-origin) 50%);
+    background: var(--sweep-fill, rgb(var(--accent)));
+    clip-path: circle(0 at var(--sweep-origin) 50%);
     transition: clip-path 460ms cubic-bezier(0.23, 1, 0.32, 1);
   }
   .btn-sweep-rest {
     position: relative;
     z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
   }
   /* Absolutely positioned, so it adds nothing to the button's width: the resting
      layer alone decides how wide the control is, which is what lets this one
-     carry a trailing arrow the resting layer does not have. The padding is what
-     keeps that arrow off the clip — the narrowest size still holds 28px of it
-     against roughly 20px of arrow. */
+     carry the trailing arrow the resting layer never has. The padding is what
+     keeps that arrow off the clip, and every size has enough — see the fit in
+     `SweepContent`. */
   .btn-sweep-in {
     position: absolute;
     inset: 0;
@@ -415,7 +457,7 @@ html[data-route-animating] .tile {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    color: rgb(var(--on-accent));
+    color: var(--sweep-ink, rgb(var(--on-accent)));
     opacity: 0;
     transform: translateX(calc(-1 * var(--sweep-travel)));
   }
@@ -627,11 +669,48 @@ html[data-route-animating] .tile {
      deceleration the entry variants use, so a card still fading in and a card
      being hovered travel on one curve rather than two. 180ms: a hover response
      has to feel like a consequence of the pointer, not an animation. */
+  /* ── A card that answers the pointer ────────────────────────────────────────
+     `.tile` now goes on the `GlowCard` itself — `.border-glow-card` — and not on
+     anything inside it. That is a correction, not a preference. It used to sit on
+     `.border-glow-inner` on the two feature cards, so `translateY(-2px)` moved the
+     *content sheet* while the element that draws the border, the background and
+     the glow stayed exactly where it was: a hairline of card colour opened along
+     the bottom edge, and two pixels of content hung over a rounded corner they
+     were no longer inside. Something left its container, but not as one object.
+
+     Nothing above the card clips it either. `BorderGlow` keeps it at
+     `overflow: visible` on purpose — the bloom hangs `--glow-padding` outside it —
+     `PageShell` only sets `overflow-hidden` on the pinned full-height pages, and a
+     grid does not clip its cells. So the lift travels into the `gap-4`/`gap-5`
+     gutter and is seen, which is the whole point of a lift.
+
+     The render leaves the card as well, and by more than the card leaves the page.
+     `.art-lift` below, the render's own float and `.tile-art`'s scale compound to
+     1.125 on a box 300px tall and translate up 26px, so the tall render's top
+     reaches about 25px past the card's top edge. The clip that used to be there —
+     `overflow: hidden` on `.border-glow-inner` — cut it into a flat horizontal
+     line, which is the one place on this page where motion read as a bug rather
+     than as an object. `GlowCard`'s `escape` lifts that clip for these two card
+     families only, and its `decor` keeps the wash and the spheres cropped to the
+     card, because those are of the card and the render is on it. `z-index: 2`
+     below is what then puts a hovered card, and the render hanging off it, above
+     every neighbour regardless of DOM order.
+
+     Six pixels, and no scale. These cards run to 600px wide and carry body copy
+     over a photographic render; growing them resamples the text for the length of
+     the transition, and at this size the travel is already the louder signal.
+     300ms rather than the 180ms this was: the further a surface moves, the longer
+     it has to take, or the movement reads as a jump.
+
+     `border-color` has left the transition list. The old value — `--line-strong` —
+     is an opaque ink token, and this card's edge is a white alpha over a live
+     aurora; the token drew a grey box around glass. The card already says it is
+     under the pointer far more clearly than a border could, with the lit hairline
+     running laps of its edge (see `border-glow-lap` further down). */
   .tile {
     transition:
-      transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
-      border-color 180ms cubic-bezier(0.23, 1, 0.32, 1),
-      box-shadow 180ms cubic-bezier(0.23, 1, 0.32, 1);
+      transform 300ms cubic-bezier(0.23, 1, 0.32, 1),
+      box-shadow 300ms cubic-bezier(0.23, 1, 0.32, 1);
   }
   .tile-medal,
   .tile-arrow {
@@ -1047,10 +1126,35 @@ html[data-route-animating] .tile {
   }
 
   @media (hover: hover) and (pointer: fine) {
+    /* `translate3d(…, 0.01px)`, not `translateY`. Upstream holds the card on its
+       own compositor layer with that z at rest, and a hover transform that dropped
+       it would demote the layer for the length of the gesture and promote it again
+       afterwards — two full repaints of the card per hover.
+
+       The shadow is the other half of the lift, and it is written as upstream's own
+       six layers plus a seventh rather than as `--shadow-md`. Two reasons, the
+       second load-bearing: swapping in one wide shadow changes all six layers at
+       once, so the card reads as changing material instead of rising; and
+       `box-shadow` only interpolates layer for layer, so the hovered list has to
+       begin with the resting list or the transition snaps. The six are verbatim
+       from BorderGlow.css — if that stack changes, this one follows.
+
+       `z-index` puts the raised card in front of its neighbours. Grid items paint
+       in document order, so without it a later card's edge bloom could cross over
+       the one the reader is actually pointing at. Not transitioned: there is no
+       in-between value for "in front", and a neighbour's bloom is at zero opacity
+       while it is not hovered, so nothing pops on the way back down. */
     .tile:hover {
-      transform: translateY(-2px);
-      border-color: rgb(var(--line-strong));
-      box-shadow: var(--shadow-md);
+      transform: translate3d(0, -6px, 0.01px);
+      z-index: 2;
+      box-shadow:
+        rgba(0, 0, 0, 0.1) 0px 1px 2px,
+        rgba(0, 0, 0, 0.1) 0px 2px 4px,
+        rgba(0, 0, 0, 0.1) 0px 4px 8px,
+        rgba(0, 0, 0, 0.1) 0px 8px 16px,
+        rgba(0, 0, 0, 0.1) 0px 16px 32px,
+        rgba(0, 0, 0, 0.1) 0px 32px 64px,
+        rgba(0, 0, 0, 0.14) 0px 44px 88px;
     }
     .tile:hover .tile-medal {
       transform: scale(1.07);
@@ -1065,16 +1169,24 @@ html[data-route-animating] .tile {
   }
 
   /* The press state is not gated: on a touchscreen the tap *is* the whole
-     interaction. 0.985 rather than the 0.97 a button gets — the larger the
-     surface, the less scale it needs to read as pressed. Declared after the
-     hover block so a press overrides the lift instead of fighting it. */
+     interaction. It settles most of the way back down rather than dipping below
+     the resting plane, so a press on a raised card reads as the card being pushed
+     rather than as it falling through the page. 0.994 — the larger the surface,
+     the less scale it needs to read as pressed — and the z is carried through for
+     the same reason it is above. Declared after the hover block on purpose: the
+     two selectors have equal specificity, so source order is what lets a press
+     override the lift instead of tying with it. */
   .tile:active {
-    transform: scale(0.985);
+    transform: translate3d(0, -2px, 0.01px) scale(0.994);
   }
 
   @media (prefers-reduced-motion: reduce) {
+    /* Back to the resting transform rather than `none`, which would take the
+       compositor layer away with it. */
     .tile:hover,
-    .tile:active,
+    .tile:active {
+      transform: translate3d(0, 0, 0.01px);
+    }
     .tile:hover .tile-medal,
     .tile:hover .tile-arrow,
     .tile:hover .tile-art {
@@ -1288,5 +1400,394 @@ html[data-route-animating] .tile {
   .border-glow-card:hover {
     animation: none;
     --edge-proximity: 100;
+  }
+}
+
+/* ── The one-shot edge run ────────────────────────────────────────────────────
+   A comet runs two laps of an element's border and fades out. It is the
+   text-to-sign composer's answer to being clicked into; it fires again on send,
+   and it re-arms for as long as the page is generating or the mic is open.
+
+   Three layers, and the reason there are three is that the first version had
+   one and a half. It was a 1px hairline lit by a conic gradient fixed to the
+   box, under a rotating mask — so the *segment* moved but its colour did not,
+   and beside it a `box-shadow` halo brightened around the whole perimeter at
+   once. Nothing about the light appeared to come from the moving part, which is
+   the whole of "it doesn't feel live". And on the light theme it was close to
+   invisible for a reason that has nothing to do with the light theme: this bar
+   floats over a video, so its surroundings are dark in *both* themes, and light
+   mode paints `--accent` #2563EB — a dark blue on a dark stage. Hence
+   `--edge-run-hot`, a near-white blue defined here rather than in the token
+   blocks, because it is a property of sitting on a photographic stage and not
+   of the theme.
+
+   What the three layers do now:
+
+   `::after` is the comet — a 1.5px band whose *colour* conic is anchored to
+   `--edge-run-angle` alongside its mask, so the hot end is always the head and
+   the tail cools behind it over about a quarter of the perimeter.
+
+   `.edge-run-glow` is the same comet, thicker and blurred, so the bloom travels
+   with the head. It has to be a real child rather than a third pseudo, and not
+   only because there is no third pseudo: a filter on an element is applied
+   before that element's own mask, so blurring a masked ring spreads its colour
+   inside the band and leaves the edge exactly as hard. Nesting is the fix — the
+   child owns the mask, the parent owns the blur, and the parent blurs a result
+   that is already a ring.
+
+   `::before` is the only thing left that lights the whole perimeter, and it is
+   now a low wash rather than the effect: it says the bar is live while the
+   comet says where the light is.
+
+   Both custom properties are animated on the *element* and inherit down into
+   the pseudos and the glow child, rather than each layer animating itself. That
+   is not stylistic — three layers have to agree on where the head is on every
+   frame, and one keyframe list on a common ancestor is how they do that without
+   three durations to keep in sync. Registering them is what makes them
+   interpolate at all: an unregistered custom property has no type, so
+   `@keyframes` over it would step.
+
+   The lap carries its own fade in and out (`--edge-run-lit` 0 → 1 → 0), which
+   is what lets this be re-armed instead of stopped. Nothing ever interrupts a
+   run mid-flight: while a sentence is generating, the page starts another run as
+   the last one ends, and when generation finishes it simply stops re-arming and
+   the run in flight fades out on its own. There is no frame in which a bright
+   line vanishes.
+
+   Reduced motion drops the animation outright rather than leaving it to the
+   root's 0.01ms rule. A zeroed duration still fires `animationend`, and the
+   re-arm above would turn that into thousands of restarts a second. With no
+   animation at all, `--edge-run-lit` stays 0, no layer ever paints, and the
+   `focus-within` border the bar already carries is the whole feedback. */
+@property --edge-run-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@property --edge-run-lit {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+/* Two laps in one run, not one lap twice. `iteration-count: 2` would take
+   `--edge-run-lit` back to 0 at the seam and blink the comet out halfway
+   through; 720° in a single pass keeps the head moving at a constant speed and
+   fades once, at each end. `linear` is deliberate for the same reason — easing
+   the angle would make the comet lunge and stall, and a runner that changes
+   speed on a straight edge reads as a dropped frame. */
+@keyframes edge-run-lap {
+  0% {
+    --edge-run-angle: 0deg;
+    --edge-run-lit: 0;
+  }
+  9% {
+    --edge-run-lit: 1;
+  }
+  86% {
+    --edge-run-lit: 1;
+  }
+  100% {
+    --edge-run-angle: 720deg;
+    --edge-run-lit: 0;
+  }
+}
+
+.edge-run {
+  /* blue-100. The head of the comet and the brightest point of the bloom. */
+  --edge-run-hot: 219 234 254;
+  position: relative;
+}
+
+/* Both layers sit on the element's own box and inherit its radius, and neither
+   can be reached by a pointer. They paint above the bar's in-flow children —
+   absolutely positioned, `z-index: auto` — which is why the visible part of
+   each is kept strictly outside the content: the runner is masked down to the
+   1px border, and the bloom is a spread shadow with no `inset`, so it exists
+   only beyond the border box. Nothing is ever drawn over the typed sentence. */
+.edge-run::before,
+.edge-run::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* The wash: the whole perimeter, low. Its job is only to say the bar is live,
+   so the comet can say where the light is. It is a shadow rather than a blurred
+   copy of the ring for the reason recorded above — filters run before masks —
+   and it carries no `inset`, so it exists strictly outside the border box and
+   nothing is ever drawn over the typed sentence.
+
+   `--edge-run-hot` in the innermost stop rather than `--accent`: this bar floats
+   on a video, and a 1px dark-blue line at the edge of a white pill on a dark
+   stage disappears into the stage. */
+.edge-run::before {
+  opacity: calc(var(--edge-run-lit) * 0.85);
+  box-shadow:
+    0 0 0 1px rgb(var(--edge-run-hot) / 0.5),
+    0 0 10px rgb(var(--accent-bright) / 0.34),
+    0 0 34px rgb(var(--accent-bright) / 0.18);
+}
+
+/* The comet.
+   Both gradients start `from var(--edge-run-angle)`, which is the whole trick:
+   the mask keeps a short window at 0% and a long ramp returning to 0% from
+   behind, and because the colour conic is anchored to the same angle, whatever
+   is inside that window is always the same part of the colour ramp. So the head
+   is `--edge-run-hot`, it cools to `--accent-bright` and then `--accent` over
+   the tail, and it stays that way at every rotation and every aspect ratio.
+   Anchoring only the mask — which is what this did before — lit a moving segment
+   of a stationary rainbow, and a segment whose colour is decided by where it
+   happens to be does not read as something travelling.
+
+   1.5px rather than 1px. The band is `border-box minus padding-box`, so the
+   border width *is* the line width, and a hairline is what made this read as a
+   scratch at 100% zoom on a white bar. */
+.edge-run::after {
+  border: 1.5px solid transparent;
+  opacity: var(--edge-run-lit);
+  background:
+    conic-gradient(
+      from var(--edge-run-angle) at center,
+      rgb(var(--edge-run-hot)) 0deg,
+      rgb(var(--accent-bright)) 8deg,
+      rgb(var(--accent)) 46deg,
+      rgb(var(--accent) / 0.35) 130deg,
+      rgb(var(--accent) / 0.35) 230deg,
+      rgb(var(--accent)) 310deg,
+      rgb(var(--accent-bright)) 348deg,
+      rgb(var(--edge-run-hot)) 360deg
+    )
+    border-box;
+
+  mask-image:
+    conic-gradient(
+      from var(--edge-run-angle) at center,
+      black 0%,
+      black 2%,
+      transparent 7%,
+      transparent 70%,
+      rgb(0 0 0 / 0.28) 84%,
+      black 100%
+    ),
+    linear-gradient(black, black),
+    linear-gradient(black, black);
+  mask-clip: border-box, border-box, padding-box;
+  mask-composite: intersect, subtract, add;
+}
+
+/* The travelling bloom. Same comet, three times as thick and blurred — and the
+   blur is on this element while the mask is on its `::before`, because a filter
+   applies to an element before that element's own mask and would otherwise
+   spread colour inside the band instead of outside it.
+
+   `inset: -1px` puts the band on the outer face of the border rather than
+   inside it, so the bloom grows away from the sentence. It still bleeds a few
+   pixels inward under a 7px blur, which lands in the bar's own 8px padding and
+   not on any text.
+
+   `opacity` is the inherited `--edge-run-lit` directly, with no multiplier: this
+   is the layer that has to carry the effect on a white bar over dark video. */
+.edge-run-glow {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--edge-run-lit);
+  filter: blur(7px);
+}
+
+.edge-run-glow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 4.5px solid transparent;
+  background:
+    conic-gradient(
+      from var(--edge-run-angle) at center,
+      rgb(var(--edge-run-hot)) 0deg,
+      rgb(var(--accent-bright)) 14deg,
+      rgb(var(--accent)) 60deg,
+      rgb(var(--accent) / 0) 150deg,
+      rgb(var(--accent) / 0) 210deg,
+      rgb(var(--accent)) 300deg,
+      rgb(var(--accent-bright)) 346deg,
+      rgb(var(--edge-run-hot)) 360deg
+    )
+    border-box;
+
+  mask-image:
+    conic-gradient(
+      from var(--edge-run-angle) at center,
+      black 0%,
+      black 4%,
+      transparent 12%,
+      transparent 68%,
+      rgb(0 0 0 / 0.3) 86%,
+      black 100%
+    ),
+    linear-gradient(black, black),
+    linear-gradient(black, black);
+  mask-clip: border-box, border-box, padding-box;
+  mask-composite: intersect, subtract, add;
+}
+
+/* Armed by hand from the page, not by a state class in JSX. The composer
+   re-renders on every keystroke, and React rewrites the `class` attribute
+   whenever the string it rendered last differs — which would wipe a run in
+   progress. A className that never changes is left alone, so the class that
+   does change is added to the node directly.
+
+   1250ms for two laps. The single 900ms lap it replaces was over before the eye
+   had found it, and one pass of a comet reads as a glitch where two read as a
+   circuit. */
+.edge-run.edge-run-on {
+  animation: edge-run-lap 1250ms linear 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-run.edge-run-on {
+    animation: none;
+  }
+}
+
+/* ── The stage pill's two continuous signals ───────────────────────────────────
+   Both belong to `StagePill`, which reports what a translation is doing while it
+   is being built. Both repeat without end for the same reason the mic's rings do:
+   the state they describe has no duration the page can know in advance.
+
+   The dot breathes and the rail sweeps, and they are separate signals rather than
+   one because they answer different questions. "Is this still alive" is the dot,
+   and it is legible in peripheral vision while the user is reading their own
+   sentence. "How far through" is the rail, and it only sweeps when the stage
+   genuinely cannot count itself — once frames start arriving the component
+   switches it to a determinate scaleX, so a moving sweep always means "no
+   estimate" rather than "no progress".
+
+   Deliberately not a spinner. There is one on the send button already, and a
+   second circular thing 40px away would read as two operations running.
+
+   Kept as keyframes in here rather than as Tailwind's `animate-pulse`: pulse
+   fades to 50% and back on opacity alone, which over a black pill on a light
+   canvas nearly disappears at the bottom of its cycle. Scale carries it. */
+@keyframes stage-dot-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.stage-dot-pulse {
+  animation: stage-dot-breathe 1400ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* The sweep travels a little past each end and eases at the turns, so it reads as
+   something scanning rather than a block sliding on a loop. The element is a third
+   of the rail's width, so 300% of its own width is exactly one rail — hence the
+   0/200% pair for a full traverse with no jump at the wrap. */
+@keyframes stage-rail-sweep {
+  0% {
+    transform: translateX(0%);
+  }
+  50% {
+    transform: translateX(200%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+.stage-rail-sweep {
+  animation: stage-rail-sweep 1800ms cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+/* `animation: none`, not a near-zero duration. A zeroed duration still fires
+   `animationend`, and anything that re-arms itself on that event turns into a
+   restart storm — the bug the composer's comet was fixed for. These two loop on
+   their own, so the failure mode here is milder, but the rule is the rule. */
+@media (prefers-reduced-motion: reduce) {
+  .stage-dot-pulse,
+  .stage-rail-sweep {
+    animation: none;
+  }
+}
+
+/* ── The mic's listening state ─────────────────────────────────────────────────
+   Two rings breathing out of the mic button while speech recognition is open.
+
+   The composer's comet says "something is happening to this bar"; it cannot also
+   say "and it is listening", because it is already spoken for by focus and by
+   send. So dictation gets its own vocabulary, and it is the one effect on the
+   page that repeats without end — correctly, because the state it reports has no
+   duration the page knows in advance. It stops when the mic does.
+
+   Rings rather than a brighter icon: the icon already carries the accent colour
+   for this state, and a second colour change on the same 44px square would be a
+   change nobody notices. Something leaving the button is visible in peripheral
+   vision, which is where a user's attention is while they are talking.
+
+   Two of them at half a cycle apart, from one keyframe list and a delay, so the
+   pulse is continuous rather than a single ring reappearing at the middle. They
+   start inside the button's box and finish outside it — nothing clips them,
+   because `IconButton` sets no `overflow`.
+
+   `--edge-run-hot` again, and for the same reason: this button is inside the bar
+   that floats on the video, so its surroundings are dark in both themes. */
+@keyframes mic-live-ring {
+  0% {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+.mic-live {
+  position: relative;
+}
+
+.mic-live::before,
+.mic-live::after {
+  content: '';
+  position: absolute;
+  inset: 0.375rem;
+  border-radius: 9999px;
+  pointer-events: none;
+  /* Inherited from the `.edge-run` bar this button sits in; the fallback is the
+     same value, so the class is not silently broken if it is ever used outside
+     one. */
+  border: 1.5px solid rgb(var(--edge-run-hot, 219 234 254) / 0.85);
+  box-shadow: 0 0 12px rgb(var(--accent-bright) / 0.35);
+  animation: mic-live-ring 1800ms cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.mic-live::after {
+  animation-delay: 900ms;
+}
+
+/* Not the root's 0.01ms rule: an infinite animation at a zeroed duration is a
+   ring redrawn every frame at its end state, which is a flicker rather than a
+   removal. `opacity: 0` as well as `animation: none`, because with no animation
+   the keyframes never apply and the ring would otherwise sit there at full
+   strength and never move. */
+@media (prefers-reduced-motion: reduce) {
+  .mic-live::before,
+  .mic-live::after {
+    animation: none;
+    opacity: 0;
   }
 }

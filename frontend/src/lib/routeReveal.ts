@@ -38,6 +38,28 @@ export const FEEL: Record<RouteFeel, FeelToken> = {
     relaxed: { mul: 1.55, amp: 1.25, gap: 30, ease: 'cubic-bezier(0.32,0.72,0,1)' },
 };
 
+/**
+ * The curve a *departure* rides, and the reason the transition no longer flashes.
+ *
+ * `FeelToken.ease` — `cubic-bezier(0.16,1,0.3,1)` — is an ease-*out*: it spends
+ * most of its travel in the first fifth of its duration. That is exactly right for
+ * something arriving, and it was also being used for everything leaving, which is
+ * a different thing entirely. Run 1 → 0 on it and the outgoing content sheds about
+ * 80% of its opacity in the first 90ms; the incoming content is still holding at
+ * zero behind its own lead at that instant. So for two or three frames around
+ * t ≈ 100ms there was almost nothing on screen — measured, the outgoing content
+ * was at ~0.02 — and what showed through the hole was `bg-page` and the aurora
+ * behind it. A near-blank frame between two lit ones is seen as a flash of the
+ * background, which is precisely how it was reported.
+ *
+ * So departures get their own curve: `ease-in`, which holds and then goes. The
+ * outgoing page is still at ~0.88 of its ink at 60ms and ~0.62 at 120ms, by which
+ * time the incoming half is climbing, and the sum of the two never drops below
+ * ~0.78 for the whole transition. Nothing else changes — every duration, blur
+ * radius, lift and scale is the number that was signed off.
+ */
+const EXIT_EASE = 'cubic-bezier(0.42, 0, 1, 1)';
+
 /** Unscaled bases (ms / px). Every shipped number is one of these × a feel. */
 const BASE = {
     containerOut: 150, // ×2.2 = 330ms
@@ -163,6 +185,37 @@ function blurs(el: HTMLElement, cs: CSSStyleDeclaration): boolean {
 /** How far below the fold still counts as "arriving with the page". */
 const FOLD_SLACK = 120;
 
+/**
+ * The box an element actually scrolls inside, or `null` when that is the document.
+ *
+ * Two of this app's pages do not scroll the document at all. `DictionaryPage` is a
+ * `fullHeight` shell: the window never scrolls, and the word list moves inside
+ * `<div className="flex-1 min-h-0 overflow-y-auto">`. Every piece of scroll logic
+ * below used to assume the viewport — the fold test compared against
+ * `window.innerHeight`, and the observer was rooted at the viewport — so rows sitting
+ * a thousand pixels down inside a 600px-tall pane measured as *on screen*, animated
+ * where nobody could see them, and then never animated again when they were scrolled
+ * to. That is "there is no transition when scrolling the dictionary", and it is a
+ * measurement bug rather than a missing feature.
+ *
+ * `overflow: hidden` is deliberately not a scroller: `PageShell`'s `fullHeight` root
+ * is `overflow-hidden`, and it clips rather than scrolls — treating it as a scrollport
+ * would put the fold at the bottom of the window, which is where it already is.
+ */
+function scrollerOf(el: HTMLElement): HTMLElement | null {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const oy = getComputedStyle(p).overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && p.clientHeight > 0) return p;
+    }
+    return null;
+}
+
+/** The y past which content waits for a scroll, in whichever box it scrolls in. */
+function foldFor(el: HTMLElement): number {
+    const s = scrollerOf(el);
+    return (s ? Math.min(window.innerHeight, s.getBoundingClientRect().bottom) : window.innerHeight) + FOLD_SLACK;
+}
+
 /** A headline's own weight, or a plain block. `kicker` is opt-in via markup. */
 const roleFor = (el: HTMLElement): RevealRole =>
     el.tagName === 'H1' || el.tagName === 'H2' ? 'headline'
@@ -207,14 +260,17 @@ const startAt = (root: HTMLElement): HTMLElement =>
  * is another animation's element (a page's own `whileInView` reveal), and driving
  * it from two places is how it ends up stuck half-faded.
  */
-function flatten(root: HTMLElement, deferred: HTMLElement[]): Slot[] {
+function flatten(root: HTMLElement, deferred: HTMLElement[], skipWatched = false): Slot[] {
     const slots: Slot[] = [];
-    const fold = window.innerHeight + FOLD_SLACK;
 
-    const walk = (parent: HTMLElement, depth: number): void => {
+    const walk = (parent: HTMLElement, depth: number, fold: number): void => {
         for (const el of els(parent)) {
             if (slots.length >= MAX_TARGETS) return;
             if (el.dataset.reveal === 'none' || el.hidden) continue;
+            // A watched list belongs to `watch()`, which drives its children one by
+            // one as they arrive. Animating the container here as well would fade
+            // the whole feed in over the top of them.
+            if (skipWatched && el.dataset.revealWatch !== undefined) continue;
 
             const cs = getComputedStyle(el);
             if (cs.display === 'none' || cs.visibility === 'hidden') continue;
@@ -260,6 +316,13 @@ function flatten(root: HTMLElement, deferred: HTMLElement[]): Slot[] {
 
             const kids = els(el);
             if (depth < MAX_DEPTH && kids.length > 0 && !paints(el, cs)) {
+                // A scrollport resets the fold for everything inside it: the bottom
+                // of the pane, not the bottom of the window.
+                const oy = cs.overflowY;
+                const inner =
+                    (oy === 'auto' || oy === 'scroll') && el.clientHeight > 0
+                        ? Math.min(fold, rect.bottom + FOLD_SLACK)
+                        : fold;
                 // `MAX_FANOUT` is a ceiling on *tracks* only: a grid of forty
                 // cards arrives as one thing rather than forty layers. It used to
                 // gate the descent as well, which meant a `<main>` holding
@@ -267,8 +330,8 @@ function flatten(root: HTMLElement, deferred: HTMLElement[]): Slot[] {
                 // bound how many things animate at once, not how deep the walk is
                 // allowed to look for them. Depth, the fold and `MAX_TARGETS`
                 // already bound the descent.
-                if (!isTrack(cs, kids.length)) {
-                    walk(el, depth + 1);
+                if (!isTrack(cs, kids.length) || kids.some(holdsHeadline)) {
+                    walk(el, depth + 1, inner);
                     continue;
                 }
                 if (kids.length <= MAX_FANOUT) {
@@ -288,9 +351,22 @@ function flatten(root: HTMLElement, deferred: HTMLElement[]): Slot[] {
         }
     };
 
-    walk(startAt(root), 0);
+    walk(startAt(root), 0, window.innerHeight + FOLD_SLACK);
     return slots;
 }
+
+/**
+ * Does this box contain a pre-split headline?
+ *
+ * `PageHeading`'s title row is `flex flex-col sm:flex-row`, which at `sm` and up is
+ * a flex *row* — so `isTrack` was true for it and every page that uses `PageHeading`
+ * had its `<h1>` swallowed into a two-card track: the whole heading block arrived as
+ * one slab and the per-word choreography, the most visible part of the effect, never
+ * ran on any of them. A row holding a headline is a heading with something beside
+ * it, not a track of peers, so the walk descends and the words get their turn.
+ */
+const holdsHeadline = (el: HTMLElement): boolean =>
+    el.dataset.reveal === 'headline' || el.querySelector('[data-reveal="headline"]') !== null;
 
 const round = (n: number): number => Math.round(n * 100) / 100;
 
@@ -395,7 +471,7 @@ function leave(el: HTMLElement, duration: number, f: FeelToken, out: Animation[]
     // Held, not released: the page is mid-exit and must stay gone until it is
     // unmounted, which `AnimatePresence` does when the container's own exit
     // resolves — a little after this one finishes.
-    const anim = el.animate([from, to], { duration, easing: f.ease, fill: 'forwards' });
+    const anim = el.animate([from, to], { duration, easing: EXIT_EASE, fill: 'forwards' });
     anim.finished.then(
         () => { el.style.willChange = ''; },
         () => release(el),
@@ -412,6 +488,20 @@ const NOOP: RevealHandle = { cancel() {} };
 
 const supported = (): boolean =>
     typeof window !== 'undefined' && typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function';
+
+/**
+ * How long the content half of an entrance runs for, from the moment `playEnter` is
+ * called to the moment the first block has finished resolving.
+ *
+ * `RouteTransition` needs it to know when the transition is actually over. It was
+ * standing the ambient animations back up on the frame the *container's* entrance
+ * ended — 616ms — while the content was still 250ms from being sharp, so the aurora
+ * and the drifting orbs came back to full rate and competed for the frame budget
+ * during the most expensive part of the reveal. The blocks further down the page run
+ * later still; this is the first one, which is the one being looked at.
+ */
+export const revealSpan = ({ feel = 'cinematic', reduced = false }: RevealOpts = {}): number =>
+    reduced ? 0 : BASE.lead * FEEL[feel].mul + durationFor(WEIGHT.headline, FEEL[feel].mul);
 
 export interface RevealOpts {
     feel?: RouteFeel;
@@ -434,6 +524,16 @@ export interface RevealOpts {
      * resolve behind a page that has not left yet.
      */
     offset?: number;
+    /**
+     * Override the feel's empty beat (`FeelToken.gap`) in front of the content.
+     *
+     * The beat is part of a fade-through: the old page has gone, nothing happens
+     * for a moment, the new one begins. When the two pages are dissolved into
+     * each other instead there is no empty moment to sit in, and paying 70ms for
+     * one anyway puts the content behind its own container by that much. `0`
+     * here is what keeps the two halves landing together.
+     */
+    gap?: number;
 }
 
 /**
@@ -447,23 +547,31 @@ export interface RevealOpts {
  */
 export function playEnter(
     root: HTMLElement,
-    { feel = 'cinematic', reduced = false, scrollOnly = false, offset = 0 }: RevealOpts = {},
+    { feel = 'cinematic', reduced = false, scrollOnly = false, offset = 0, gap }: RevealOpts = {},
 ): RevealHandle {
     if (reduced || !supported()) return NOOP;
     const f = FEEL[feel];
     const anims: Animation[] = [];
     const deferred: HTMLElement[] = [];
-    const slots = flatten(root, deferred);
+    const slots = flatten(root, deferred, true);
     // Measured from this call, which is the moment the page mounted — so the
-    // outgoing page's exit (`offset`) and the beat after it (`f.gap`) are both
-    // paid here, or the content would start resolving while the old page is
-    // still there.
-    if (!scrollOnly) runSlots(slots, f, anims, offset + f.gap + BASE.lead * f.mul);
+    // wait on the outgoing page (`offset`) and the beat after it (`gap`, the
+    // feel's own unless overridden) are both paid here, or the content would
+    // start resolving ahead of the container it lives in.
+    const lead = offset + (gap ?? f.gap) + BASE.lead * f.mul;
+    if (!scrollOnly) runSlots(slots, f, anims, lead);
     const scroll = observe(deferred, f);
+    // Queried rather than collected by the walk, because the walk cannot reach some
+    // of them: `DictionaryPage`'s list is inside an `<aside>` that paints, so the
+    // walk correctly stops one level above it. A watched list is found wherever it is.
+    const lists = Array.from(root.querySelectorAll<HTMLElement>('[data-reveal-watch]')).map((el) =>
+        watch(el, f, scrollOnly ? 0 : lead),
+    );
     return {
         cancel() {
             for (const a of anims) a.cancel();
             scroll.cancel();
+            for (const l of lists) l.cancel();
         },
     };
 }
@@ -503,6 +611,31 @@ export function playExit(root: HTMLElement, { feel = 'cinematic', reduced = fals
 function observe(items: HTMLElement[], f: FeelToken): RevealHandle {
     if (items.length === 0 || typeof IntersectionObserver === 'undefined') return NOOP;
 
+    // One observer per scrollport. An `IntersectionObserver` measures against a
+    // single root, and a page can hand this function a mix: a section below the
+    // window's fold and a row below the bottom of a pane. Rooting a pane's rows at
+    // the viewport reports them as visible immediately — they are, in the sense that
+    // their coordinates fall inside the window — and they resolve behind their own
+    // scroll container's clip, seen by nobody.
+    const groups = new Map<HTMLElement | null, HTMLElement[]>();
+    for (const el of items) {
+        const key = scrollerOf(el);
+        const list = groups.get(key);
+        if (list) list.push(el);
+        else groups.set(key, [el]);
+    }
+    if (groups.size > 1) {
+        const parts = Array.from(groups, ([root, list]) => observeIn(list, f, root));
+        return {
+            cancel() {
+                for (const p of parts) p.cancel();
+            },
+        };
+    }
+    return observeIn(items, f, groups.keys().next().value ?? null);
+}
+
+function observeIn(items: HTMLElement[], f: FeelToken, root: HTMLElement | null): RevealHandle {
     const anims: Animation[] = [];
     const nested: RevealHandle[] = [];
     const pending = new Set(items);
@@ -534,7 +667,7 @@ function observe(items: HTMLElement[], f: FeelToken): RevealHandle {
         },
         // Enters slightly *after* the top edge crosses, so a block is not resolving
         // while it is still under the header.
-        { rootMargin: '0px 0px -8% 0px', threshold: 0 },
+        { root, rootMargin: '0px 0px -8% 0px', threshold: 0 },
     );
     for (const el of items) io.observe(el);
 
@@ -550,6 +683,265 @@ function observe(items: HTMLElement[], f: FeelToken): RevealHandle {
             for (const el of Array.from(pending)) release(el);
             for (const a of anims) a.cancel();
             for (const n of nested) n.cancel();
+        },
+    };
+}
+
+/** A batch of arrivals is coalesced over this long, so one render is one wave. */
+const WATCH_DEBOUNCE = 80;
+/** How many arrivals resolve at once; the rest wait for the scroll. */
+const WATCH_BURST = 8;
+/** Hard ceiling on how many arrivals one list may hold pending at zero opacity. */
+const WATCH_MAX = 160;
+
+/**
+ * Arrivals we are holding at zero opacity, so `uncloak` can tell our inline
+ * `opacity` from somebody else's.
+ *
+ * A `WeakSet` rather than a `data-` attribute: this is written in a
+ * `MutationObserver` callback, and setting an attribute inside one queues another
+ * record — harmless here (the observer only watches `childList`) but the kind of
+ * thing that becomes a loop the moment the observer's options change.
+ */
+const CLOAKED = new WeakSet<HTMLElement>();
+
+/**
+ * Hide an arrival before the browser has a chance to paint it.
+ *
+ * This is the fix for "the posts gets flashed and loaded instanously instead of
+ * following the transtion", and the whole of it is *when* it runs. A
+ * `MutationObserver` callback is delivered at the microtask checkpoint at the end
+ * of the task React committed in — after the nodes are in the document, before the
+ * frame is painted. The callback used to only push to `queue` and let
+ * `WATCH_DEBOUNCE` decide when to look at it, which spends that one opportunity:
+ * for the ~5 frames until `flush`, a freshly fetched feed is on screen at full
+ * opacity, and then `enter()` snaps it back to zero to animate it in. The reader
+ * sees the posts arrive, blink out and arrive again — reported, accurately, as
+ * flashing and as loading "instanously" rather than transitioning.
+ *
+ * So the decision to hide is taken in the callback and the decision of *how to
+ * reveal* still waits for the debounce, which is what keeps one render one wave.
+ * Nothing here reads layout — no `getComputedStyle`, no rect — because this runs
+ * inside React's commit and a forced reflow there is paid on every insertion.
+ *
+ * Two exclusions. An element already carrying an inline `opacity` or `transform`
+ * belongs to another animation. And a nested `[data-reveal-watch]` container is
+ * never animated as a unit — `run` hands it to its own `watch` — so hiding it
+ * would leave the container itself at zero opacity with its children animating
+ * invisibly inside it.
+ */
+function cloak(el: HTMLElement): void {
+    if (el.dataset.revealWatch !== undefined || el.dataset.reveal === 'none') return;
+    if (el.style.opacity !== '' || el.style.transform !== '') return;
+    CLOAKED.add(el);
+    el.style.opacity = '0';
+}
+
+/**
+ * Release a cloak, leaving anything we did not set alone.
+ *
+ * Called on the whole batch at the top of `run`, before `claimable` sees it, so
+ * that the rest of this file works on elements with no inline opacity exactly as
+ * it did before the cloak existed — and, more importantly, so that an arrival the
+ * cloak caught but the reveal then *declines* (removed again, `display: none`,
+ * still zero-sized at flush time) cannot be left invisible for the life of the
+ * page. Whatever does get revealed is hidden again in the same task, by `enter`'s
+ * `fill: 'backwards'` or by `observeIn`, neither of which allows a paint in
+ * between.
+ */
+function uncloak(el: HTMLElement): void {
+    if (CLOAKED.delete(el)) {
+        el.style.opacity = '';
+        if (el.getAttribute('style') === '') el.removeAttribute('style');
+    }
+}
+
+/** Is this element free for us to animate, and worth animating? */
+function claimable(el: HTMLElement): boolean {
+    if (!el.isConnected || el.hidden || el.dataset.reveal === 'none') return false;
+    if (el.style.opacity !== '' || el.style.transform !== '') return false;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width >= 1 && rect.height >= 1;
+}
+
+/**
+ * A list whose children arrive after the page has.
+ *
+ * The walk in `flatten` runs once, at the instant the route container is attached,
+ * and it can only reveal what is in the document at that instant. `CommunityPage`
+ * fetches its feed — `api.get('/posts/')` — so at that instant the feed holds one
+ * loading card and nothing else. Everything the page is actually *for* is inserted a
+ * few hundred milliseconds later, by which time the reveal has finished and moved
+ * on. That is exactly the report: "in community the blurry effect isn't applied
+ * except for the container of making the post" — the composer is the only thing on
+ * that page that exists early enough to be seen. `DictionaryPage`'s rows have the
+ * same shape, and so does its "Show 50 more".
+ *
+ * So the container is watched instead of walked. Whatever is already there is
+ * classified now; whatever appears later is classified when it appears, on the same
+ * two rules the entrance uses — what is inside the visible band resolves, and what is
+ * past the fold is handed to `observe` and waits for the scroll. Which is also where
+ * the scroll reveal on both of those pages comes from: it is the same mechanism, and
+ * it covers "Show more" and filter renders as well as the first load.
+ *
+ * Opt-in via `data-reveal-watch`, never inferred. A `MutationObserver` that animated
+ * every insertion anywhere on the page would animate a toast, a dropdown, a
+ * validation message and every tick of a live counter.
+ */
+function watch(container: HTMLElement, f: FeelToken, lead: number): RevealHandle {
+    if (typeof MutationObserver === 'undefined') return NOOP;
+
+    const anims: Animation[] = [];
+    const nested: RevealHandle[] = [];
+    /** Nested watches, paired with their element so dead ones can be pruned. */
+    const subs: { el: HTMLElement; handle: RevealHandle }[] = [];
+    let queue: HTMLElement[] = [];
+    let timer = 0;
+    let held = 0;
+
+    /**
+     * Hand a nested watched container to its own `watch`, at most once.
+     *
+     * Pruning first is what stops observers accumulating: changing
+     * `DictionaryPage`'s availability filter unmounts the list and mounts a new
+     * one, so without it a reader clicking through the filter would leave one
+     * observer behind per click, each on a `<ul>` no longer in the document.
+     */
+    const arm = (el: HTMLElement, delay: number): void => {
+        for (let i = subs.length - 1; i >= 0; i -= 1) {
+            if (!subs[i].el.isConnected) {
+                subs[i].handle.cancel();
+                subs.splice(i, 1);
+            }
+        }
+        if (subs.some((s) => s.el === el)) return;
+        subs.push({ el, handle: watch(el, f, delay) });
+    };
+
+    /**
+     * One arrival, revealed — descending through it if it draws nothing itself.
+     *
+     * The same rule `observeIn`'s `show` already applies to a scroll arrival, and
+     * it is missing here for the same reason it mattered there: a box with no
+     * background, border or shadow is layout, and animating it as one card
+     * animates everything inside it as a single slab.
+     *
+     * `ProfilePage` is the case that needs it. It returns a *different*
+     * `PageShell` subtree while it loads — a lone "Loading the profile…" card —
+     * so its entire content tree, identity card and feed together, is one late
+     * arrival rather than a list of them. Revealed as a card it was one page-sized
+     * fade with no choreography at all; walked, the header card, the heading and
+     * each post get the turns the entrance would have given them.
+     *
+     * A row in a list still lands on `WEIGHT.card`, which is the number those have
+     * always had. A heading is the one exception, because it is the same element
+     * the entrance walk would have weighted as a headline.
+     */
+    const reveal = (el: HTMLElement, delay: number, far: HTMLElement[]): void => {
+        const slots =
+            els(el).length > 0 && !paints(el, getComputedStyle(el)) ? flatten(el, far, true) : [];
+        if (slots.length === 0) {
+            enter(el, WEIGHT[roleFor(el) === 'headline' ? 'headline' : 'card'], delay, f, anims);
+            return;
+        }
+        runSlots(slots, f, anims, delay);
+        /* `flatten` was asked to skip watched containers, so anything inside that
+           owns its own arrivals — a feed under a profile header — is armed here
+           instead of being animated as part of this block. */
+        for (const sub of Array.from(el.querySelectorAll<HTMLElement>('[data-reveal-watch]'))) {
+            arm(sub, delay);
+        }
+    };
+
+    const run = (batch: HTMLElement[], delay: number): void => {
+        /* Every cloak this batch is holding comes off here, before anything is
+           classified: from this line on, an arrival is an ordinary element with no
+           inline opacity, and the branches below hide the ones they are going to
+           animate — in this same task, so nothing paints unhidden. Releasing the
+           whole batch rather than only the claimable part is deliberate: an
+           insertion that is gone again, hidden or still zero-sized by the time the
+           debounce expires must be handed back to CSS, not left at zero opacity. */
+        for (const el of batch) uncloak(el);
+
+        const fresh = batch.filter(claimable);
+        if (fresh.length === 0) return;
+
+        const fold = foldFor(container);
+        const near: HTMLElement[] = [];
+        const far: HTMLElement[] = [];
+        for (const el of fresh) {
+            /* A watched container inside a watched container is handed down rather
+               than revealed as one block. This is what makes a list that only exists
+               *after* its fetch work at all: `DictionaryPage` renders "Loading
+               dictionary…" where its `<ul>` will go, so at attach time there is no
+               `[data-reveal-watch]` in the document for `playEnter` to find, and the
+               rows would arrive with nothing armed to notice them. Marking the panel
+               that survives the swap as well as the list inside it covers both — and
+               without this branch the list would land as a single 400-row fade
+               instead of row by row. */
+            if (el.dataset.revealWatch !== undefined) {
+                arm(el, delay);
+                continue;
+            }
+            (el.getBoundingClientRect().top > fold ? far : near).push(el);
+        }
+        if (near.length === 0 && far.length === 0) return;
+
+        // Past the burst, an on-screen arrival is treated as a scroll arrival: its
+        // observer fires on the next frame anyway, so it still resolves promptly —
+        // it just does not add a hundredth composited layer to one frame.
+        for (const el of near.slice(WATCH_BURST)) far.push(el);
+        near.slice(0, WATCH_BURST).forEach((el, i) => {
+            reveal(el, delay + i * BASE.gridStep * f.mul, far);
+        });
+
+        const room = Math.max(0, WATCH_MAX - held);
+        if (far.length > 0 && room > 0) {
+            held += Math.min(room, far.length);
+            nested.push(observe(far.slice(0, room), f));
+        }
+    };
+
+    const flush = (): void => {
+        timer = 0;
+        const batch = queue;
+        queue = [];
+        run(batch, 0);
+    };
+
+    const mo = new MutationObserver((records) => {
+        for (const r of records) {
+            for (const node of Array.from(r.addedNodes)) {
+                if (!(node instanceof HTMLElement)) continue;
+                // Hidden now, classified later — see `cloak`. This is the only
+                // moment at which an arrival can be taken off screen without the
+                // reader having seen it first.
+                cloak(node);
+                queue.push(node);
+            }
+        }
+        if (queue.length > 0 && timer === 0) timer = window.setTimeout(flush, WATCH_DEBOUNCE);
+    });
+    mo.observe(container, { childList: true });
+
+    // What is already there travels with the page, behind the same lead as every
+    // other block, so a list that happens to be warm is not a second effect.
+    run(els(container), lead);
+
+    return {
+        cancel() {
+            mo.disconnect();
+            if (timer) window.clearTimeout(timer);
+            // Arrivals cloaked but never flushed: a navigation away mid-fetch would
+            // otherwise leave them at zero opacity, and the DOM they are in outlives
+            // this handle whenever the container is not the thing being unmounted.
+            for (const el of queue) uncloak(el);
+            queue = [];
+            for (const a of anims) a.cancel();
+            for (const n of nested) n.cancel();
+            for (const s of subs) s.handle.cancel();
         },
     };
 }

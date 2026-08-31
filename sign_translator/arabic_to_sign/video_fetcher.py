@@ -28,10 +28,14 @@ Two hazards this module exists to handle:
   * Some hosts present certificate chains that this Python's trust store
     rejects. These are public sign-language clips with no credentials attached
     and the payload is verified by magic bytes either way, so a TLS failure
-    falls back to an unverified retry — logged, and only for the retry.
+    falls back to an unverified retry — logged, and only for the retry, and only
+    for the hosts in LIVE_HOSTS. That last restriction is about cost: the retry
+    used to apply to every URL, which meant one bad certificate on an arbitrary
+    template host bought two full timeouts on a word somebody was waiting for.
 """
 
 import json
+import os
 import time
 from pathlib import Path
 from urllib.parse import urlparse
@@ -110,6 +114,24 @@ FETCH_STATE = PROCESSED_DIR / "fetch_state.json"
 # forever by a cache entry.
 NEGATIVE_TTL_SECONDS = 6 * 60 * 60
 
+# Two numbers, not one. `requests` takes (connect, read) and the old single
+# `timeout=20` applied to both, so a host that never completes a TCP handshake —
+# the common failure for these small volunteer dictionaries — cost twenty seconds
+# to establish nothing. A host that is up answers the handshake in well under a
+# second from anywhere; a host that is going to serve a clip has sent its first
+# bytes long before ten. Both were measured against the seven live hosts.
+CONNECT_TIMEOUT = 4.0
+READ_TIMEOUT = 10.0
+
+# A probe asks whether a URL has a video behind it without downloading the
+# video. Tighter than the real fetch on purpose: several of these run at once and
+# the point of the whole exercise is to find out which host to spend the real
+# timeouts on.
+PROBE_TIMEOUT = (3.0, 4.0)
+# Enough for the container sniff, which needs 12 bytes, with room for a server
+# that ignores Range and starts streaming — the connection is dropped either way.
+PROBE_BYTES = 2048
+
 
 def _host(url):
     try:
@@ -182,6 +204,36 @@ def rank_instances(instances):
     return [(inst, how) for _, _, _, inst, how in scored]
 
 
+def replace_over(tmp, target, attempts=5):
+    """
+    Move `tmp` onto `target`, allowing for a reader that has `target` open.
+
+    On Windows a plain open() does not grant FILE_SHARE_DELETE, so replacing a
+    file while another thread reads it fails with ERROR_ACCESS_DENIED — nothing is
+    wrong, the reader is simply mid-read. Both JSON files in this package are
+    written by a background worker and read by other threads and, since
+    tools/probe_sources.py exists, by other processes, so the two collide: it
+    showed up as six `WinError 5` warnings inside a *passing* test_acquire.py run.
+    A read of a few kilobytes takes microseconds, so a short retry turns a lost
+    write into a slightly later one. The whole ladder is 150ms and it is never
+    spent on a request thread. POSIX renames over open files and never sleeps
+    here.
+
+    Lives in this module because it is the lowest one in the package's import
+    chain — source_registry imports it, not the other way round.
+    """
+    delay = 0.01
+    for attempt in range(attempts):
+        try:
+            os.replace(tmp, target)
+            return
+        except OSError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(delay)
+            delay *= 2
+
+
 def looks_like_video(head):
     """
     Container sniff. The point is to reject the HTML stubs and error pages that
@@ -205,10 +257,13 @@ def looks_like_video(head):
     return False
 
 
-def _get(url, verify, timeout):
+def _get(url, verify, timeout, extra_headers=None):
+    headers = {"User-Agent": BROWSER_UA, "Accept": "*/*"}
+    if extra_headers:
+        headers.update(extra_headers)
     return requests.get(
         url,
-        headers={"User-Agent": BROWSER_UA, "Accept": "*/*"},
+        headers=headers,
         stream=True,
         timeout=timeout,
         verify=verify,
@@ -216,19 +271,82 @@ def _get(url, verify, timeout):
     )
 
 
-def download_direct(url, dest, timeout=20):
+def probe_direct(url, timeout=PROBE_TIMEOUT):
+    """
+    Ask whether this URL has a video behind it. Returns True, False, or None.
+
+    True means the first bytes are a video container. False means they are not, or
+    the host said no. None means the question was not answered in time — which is
+    not the same answer, because a slow host that does have the clip should not be
+    written off on the strength of a three-second probe.
+
+    Why this exists: the candidate list for a word is several URLs on different
+    hosts, and walking it serially means the second host is not asked until the
+    first has spent its whole timeout. A probe is one Range request that either
+    comes back with `ftyp` or does not, so a handful of them can be in flight at
+    once and the real download is spent only on a URL already known to be good.
+    The verdict comes from looks_like_video, the same sniff download_direct uses,
+    so a probe and a fetch can never disagree about what a host is serving.
+    """
+    try:
+        with _get(url, True, timeout,
+                  {"Range": f"bytes=0-{PROBE_BYTES - 1}"}) as r:
+            if r.status_code >= 400:
+                return False
+            for chunk in r.iter_content(PROBE_BYTES):
+                if chunk:
+                    return looks_like_video(chunk[:16])
+            return False        # 200 with an empty body
+    except requests.exceptions.SSLError:
+        # Answerable, just not over a chain we trust. download_direct retries
+        # these unverified for the live hosts, so refusing here would hide a
+        # source the fetch can actually use.
+        return None
+    except Exception:
+        return None
+
+
+def download_direct(url, dest, timeout=None, max_seconds=None):
     """
     Fetch a direct video URL to `dest`. Returns the path, or None.
 
     Writes to a .part file and only renames once the content has been sniffed,
     so a rejected download can never be mistaken for a cached clip later.
+
+    `max_seconds` bounds the whole transfer, which the socket timeouts do not: they
+    are per-read, so a host trickling a 200 MB lesson compilation sixty kilobytes at
+    a time can hold the thread for minutes without any single read being slow. It
+    also clamps those timeouts and covers both attempts, because a host that stalls
+    before sending anything spends the bound without reaching the streaming check.
+    A caller with somebody waiting on it passes what it has left; the offline tools
+    pass nothing and stream for as long as it takes.
     """
+    if timeout is None:
+        timeout = (CONNECT_TIMEOUT, READ_TIMEOUT)
     part = dest.with_suffix(dest.suffix + ".part")
     dest.parent.mkdir(parents=True, exist_ok=True)
-    for verify in (True, False):
+    # One deadline for the whole call, not one per attempt. Set inside the loop it
+    # gave the unverified retry a fresh full allowance, so a 12 s bound bought
+    # 28.5 s — and the socket timeouts alone can spend that without a single chunk
+    # arriving, which is the case the streaming check below cannot see.
+    deadline = None if max_seconds is None else time.time() + max_seconds
+    # One attempt for an arbitrary host, two for a host we have verified serves
+    # real clips. See the module docstring: the second attempt is worth a second
+    # timeout only where there is known to be a clip on the other end.
+    attempts = (True, False) if _matches(_host(url), LIVE_HOSTS) else (True,)
+    for verify in attempts:
         try:
             if not verify:
                 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+            if deadline is not None:
+                left = deadline - time.time()
+                if left <= 0.5:
+                    logger.debug(f"no time left to try {url}")
+                    return None
+                # Clamped so a host that never completes a handshake cannot spend
+                # more than the caller allowed. Both halves: a stalled read is as
+                # expensive as a stalled connect and neither reaches iter_content.
+                timeout = (min(timeout[0], left), min(timeout[1], left))
             with _get(url, verify, timeout) as r:
                 if r.status_code >= 400:
                     logger.debug(f"HTTP {r.status_code} for {url}")
@@ -236,10 +354,14 @@ def download_direct(url, dest, timeout=20):
                 head = b""
                 written = 0
                 rejected = False
+                overran = False
                 with open(part, "wb") as f:
                     for chunk in r.iter_content(64 * 1024):
                         if not chunk:
                             continue
+                        if deadline is not None and time.time() >= deadline:
+                            overran = True
+                            break
                         if len(head) < 16:
                             head += chunk[:16]
                             # Bail on the first chunk rather than downloading a
@@ -249,6 +371,10 @@ def download_direct(url, dest, timeout=20):
                                 break
                         f.write(chunk)
                         written += len(chunk)
+            if overran:
+                part.unlink(missing_ok=True)
+                logger.debug(f"gave up on {url} after {written}B — out of time")
+                return None
             if rejected or written < MIN_VIDEO_BYTES or not looks_like_video(head):
                 part.unlink(missing_ok=True)
                 logger.debug(f"rejected {written}B from {url}")
@@ -257,7 +383,7 @@ def download_direct(url, dest, timeout=20):
             return dest
         except requests.exceptions.SSLError as e:
             part.unlink(missing_ok=True)
-            if verify:
+            if verify and len(attempts) > 1:
                 logger.info(f"TLS chain rejected for {_host(url)}; retrying unverified")
                 continue
             logger.debug(f"SSL failure for {url}: {e}")
@@ -289,14 +415,37 @@ class _SilentYdlLogger:
         logger.debug(f"yt_dlp: {msg}")
 
 
-def download_ytdlp(url, dest, timeout=60):
-    """Fetch via yt_dlp. Only worth calling for real YouTube URLs."""
+class _Overran(Exception):
+    """Raised out of a progress hook to abort a transfer that is out of time."""
+
+
+def download_ytdlp(url, dest, timeout=60, max_seconds=None):
+    """
+    Fetch via yt_dlp. Only worth calling for real YouTube URLs.
+
+    `max_seconds` bounds the whole transfer, the same guarantee download_direct
+    gives. yt_dlp has no wall clock of its own — `socket_timeout` is per socket
+    operation, so a YouTube fragment stream that never stalls can run for minutes
+    inside a word whose budget was thirty seconds. The bound is enforced from a
+    progress hook, which is the only place yt_dlp hands control back mid-download.
+    """
     try:
         import yt_dlp
     except ImportError:
         logger.warning("yt_dlp not installed — cannot fetch YouTube sources")
         return None
     dest.parent.mkdir(parents=True, exist_ok=True)
+    deadline = None if max_seconds is None else time.time() + max_seconds
+    # The hook below only fires once bytes are moving, and yt_dlp does a round of
+    # metadata and format resolution first. With socket_timeout left at 60 that
+    # prelude alone outran a 12 s bound by 16 s, on a word that then failed anyway.
+    if max_seconds is not None:
+        timeout = min(timeout, max(2.0, max_seconds / 2))
+
+    def _guard(status):
+        if deadline is not None and time.time() >= deadline:
+            raise _Overran(url)
+
     opts = {
         "format": "worstvideo[ext=mp4]/worstvideo/worst",
         "outtmpl": str(dest),
@@ -308,11 +457,17 @@ def download_ytdlp(url, dest, timeout=60):
         "socket_timeout": timeout,
         "retries": 1,
         "logger": _SilentYdlLogger(),
+        "progress_hooks": [_guard],
         "http_headers": {"User-Agent": BROWSER_UA},
     }
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             ydl.download([url])
+    except _Overran:
+        logger.debug(f"gave up on {url} — out of time")
+        for leftover in dest.parent.glob(dest.stem + ".*part"):
+            leftover.unlink(missing_ok=True)
+        return None
     except Exception as e:
         logger.debug(f"yt_dlp failed for {url}: {type(e).__name__}: {e}")
         return None
@@ -326,11 +481,19 @@ def download_ytdlp(url, dest, timeout=60):
     return None
 
 
-def fetch(url, dest, how="direct"):
-    """Fetch one instance URL to `dest`. Returns the path on disk, or None."""
+def fetch(url, dest, how="direct", max_seconds=None):
+    """
+    Fetch one instance URL to `dest`. Returns the path on disk, or None.
+
+    `max_seconds` bounds the transfer for a caller with somebody waiting — see
+    download_direct and download_ytdlp. Both paths honour it; neither socket
+    timeout does, because socket timeouts are per-read.
+    """
     if dest.exists() and dest.stat().st_size >= MIN_VIDEO_BYTES:
         return dest
-    return download_direct(url, dest) if how == "direct" else download_ytdlp(url, dest)
+    if how == "direct":
+        return download_direct(url, dest, max_seconds=max_seconds)
+    return download_ytdlp(url, dest, max_seconds=max_seconds)
 
 
 # ── Fetch bookkeeping ────────────────────────────────────────────────────────
@@ -352,12 +515,20 @@ def load_state():
 def save_state(state):
     try:
         FETCH_STATE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = FETCH_STATE.with_suffix(".json.tmp")
+        # The pid is in the name because probe_sources.py can be fetching in
+        # another process while the daemon's worker writes here; a shared temp
+        # name would let one process move the other's half-written file into
+        # place.
+        tmp = FETCH_STATE.with_suffix(f".json.{os.getpid()}.tmp")
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(state, f, indent=1, ensure_ascii=False)
-        tmp.replace(FETCH_STATE)
+        replace_over(tmp, FETCH_STATE)
     except Exception as e:
         logger.debug(f"could not persist fetch state: {e}")
+        try:
+            os.unlink(tmp)
+        except (OSError, NameError, UnboundLocalError):
+            pass
 
 
 def recently_failed(state, word, now=None):

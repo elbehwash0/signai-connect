@@ -62,7 +62,7 @@ export default function TeamPage() {
         <PageShell contained>
             <PageHeading
                 title="The team"
-                subtitle="Five people in Assiut building a translator between Arabic and Arabic sign language. Each of us owns a piece you can point at."
+                subtitle="Five people in Cairo building a translator between Arabic and Arabic sign language. Each of us owns a piece you can point at."
             />
 
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

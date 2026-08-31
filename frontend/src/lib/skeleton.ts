@@ -403,6 +403,7 @@ function drawHand(
     trail: Pt[] | undefined,
     t: number,
     dev: { w: number; h: number },
+    advanceTrail = true,
 ) {
     // An absent hand is skipped entirely. Drawing one collapsed at the origin is
     // what used to flicker in the corner of the canvas during one-handed signs.
@@ -439,7 +440,12 @@ function drawHand(
 
     // ── Wrist trail, oldest segment faded into the background ──
     if (trail) {
-        if (valid(pts[0])) {
+        // Only a whole source frame extends the history. Interpolated draws
+        // between two frames still render the trail, but must not push to it:
+        // the deque is 6 long by count, not by time, so pushing on every render
+        // tick would shorten the streak in proportion to the display's refresh
+        // rate — a 60Hz screen would show half the trail a 30Hz one does.
+        if (advanceTrail && valid(pts[0])) {
             trail.push(pts[0]);
             while (trail.length > TRAIL_MAX) trail.shift();
         }
@@ -499,6 +505,26 @@ export interface DrawOptions {
     trails?: AvatarTrails;
     /** Seconds, for the hue shimmer. Defaults to the page clock. */
     time?: number;
+    /**
+     * Device pixels to reserve at the bottom of the canvas. The figure is
+     * letterboxed into the height *above* this band and bottom-aligned to it,
+     * so its feet clear a composer / chip overlay instead of hiding behind it.
+     */
+    bottomInset?: number;
+    /**
+     * Multiplier on the letterbox scale, for drawing the figure larger than a
+     * strict fit. Safe up to about 1.2: `idlePose` puts the crown near y=0.15 and
+     * the ankles near y=0.94 of the virtual stage, so roughly 15% of the stage
+     * height above the figure is empty and can be scaled off-canvas without
+     * touching the body. Bottom-aligned and horizontally centred, so the growth
+     * comes out of that dead band rather than out of the feet.
+     */
+    zoom?: number;
+    /**
+     * False on a draw that falls between two source frames, so the wrist trail
+     * renders without growing. See the trail block in drawHand.
+     */
+    advanceTrail?: boolean;
 }
 
 /**
@@ -517,10 +543,15 @@ export function drawSkeleton(
     const t = opts.time ?? (typeof performance !== 'undefined' ? performance.now() / 1000 : 0);
 
     // Letterbox the 800x600 stage into the canvas so every constant below is in
-    // Python's coordinate space and the figure never stretches.
-    const s = Math.min(w / STAGE_W, h / STAGE_H);
+    // Python's coordinate space and the figure never stretches. bottomInset
+    // shrinks the usable height and bottom-aligns the figure to that band's top,
+    // so the feet land just above a composer/chip overlay rather than behind it.
+    const inset = Math.max(opts.bottomInset ?? 0, 0);
+    const availH = Math.max(h - inset, 1);
+    const zoom = Math.max(opts.zoom ?? 1, 0.1);
+    const s = Math.min(w / STAGE_W, availH / STAGE_H) * zoom;
     const dx = (w - STAGE_W * s) / 2;
-    const dy = (h - STAGE_H * s) / 2;
+    const dy = availH - STAGE_H * s;
     const dev = { w, h };
 
     ctx.save();
@@ -545,8 +576,9 @@ export function drawSkeleton(
         drawHead(ctx, pts, scale);
     }
 
-    drawHand(ctx, lm.left_hand, C.handLeft, opts.trails?.left, t, dev);
-    drawHand(ctx, lm.right_hand, C.handRight, opts.trails?.right, t, dev);
+    const adv = opts.advanceTrail !== false;
+    drawHand(ctx, lm.left_hand, C.handLeft, opts.trails?.left, t, dev, adv);
+    drawHand(ctx, lm.right_hand, C.handRight, opts.trails?.right, t, dev, adv);
 
     ctx.restore();
 }
@@ -692,13 +724,105 @@ export function labelAtFrame(
     };
 }
 
+// ─── Sub-frame sampling ────────────────────────────────────────────────────────
+/**
+ * Reads a clip at a fractional frame position, blending the two frames either
+ * side of it.
+ *
+ * Why this exists: the recorded clips are 30 frames long because 30 is the
+ * recogniser's input length, and the animator plays them back at 30fps. On a
+ * 60Hz display that means every recorded frame is shown twice, and the motion
+ * reads as a series of steps rather than a movement. Interpolating here lifts
+ * playback to the display's own refresh rate — 60fps on a 60Hz screen, 40 on a
+ * 40Hz one — without adding a single frame to the payload, so the response stays
+ * exactly as large and as quick to transfer as it was.
+ *
+ * The one thing it must not do is blend a hand that is being tracked with one
+ * that is not. An absent hand is all zeros, so a plain lerp sends the fingers
+ * flying to the top-left corner of the stage and back over two frames. Where
+ * presence disagrees the nearer frame wins outright, which reproduces exactly
+ * what a 30fps viewer sees today: the hand vanishes at the frame it vanished on.
+ *
+ * Returns a sampler holding one scratch LandmarkSet that it rewrites in place.
+ * drawSkeleton only ever reads its argument, and allocating 75 points per
+ * display refresh would put the garbage collector in the render loop.
+ */
+export function createLandmarkSampler(frames: LandmarkSet[]) {
+    const scratch: LandmarkSet = {
+        pose: Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0 })),
+        left_hand: Array.from({ length: 21 }, () => ({ x: 0, y: 0, z: 0 })),
+        right_hand: Array.from({ length: 21 }, () => ({ x: 0, y: 0, z: 0 })),
+    };
+
+    function lerpInto(
+        out: Landmark[],
+        a: Landmark[] | undefined,
+        b: Landmark[] | undefined,
+        t: number,
+        n: number,
+    ) {
+        for (let i = 0; i < n; i++) {
+            const pa = a?.[i], pb = b?.[i];
+            const o = out[i];
+            if (!pa || !pb) {
+                const p = pa || pb;
+                o.x = p ? p.x : 0;
+                o.y = p ? p.y : 0;
+                o.z = p ? (p.z ?? 0) : 0;
+                continue;
+            }
+            o.x = pa.x + (pb.x - pa.x) * t;
+            o.y = pa.y + (pb.y - pa.y) * t;
+            o.z = (pa.z ?? 0) + ((pb.z ?? 0) - (pa.z ?? 0)) * t;
+        }
+    }
+
+    return function sample(pos: number): LandmarkSet | null {
+        const n = frames.length;
+        if (n === 0) return null;
+        let i = Math.floor(pos);
+        if (i < 0) i = 0;
+        if (i >= n - 1) return frames[n - 1] || null;
+
+        const t = pos - i;
+        // Landing on (or within a thousandth of) a recorded frame returns it
+        // untouched, so exact-cadence playback is bit-identical to before and
+        // costs nothing extra.
+        if (t < 0.001) return frames[i];
+
+        const a = frames[i], b = frames[i + 1];
+        if (!a) return b || null;
+        if (!b) return a;
+
+        lerpInto(scratch.pose, a.pose, b.pose, t, 33);
+
+        const nearer = t < 0.5 ? a : b;
+        for (const side of ['left_hand', 'right_hand'] as const) {
+            const ha = a[side], hb = b[side];
+            if (handPresent(ha) === handPresent(hb)) {
+                lerpInto(scratch[side], ha, hb, t, 21);
+            } else {
+                lerpInto(scratch[side], nearer[side], nearer[side], 0, 21);
+            }
+        }
+        return scratch;
+    };
+}
+
 export interface Pacer {
     /**
      * Frames to advance for the real time since the last tick. The caller draws
-     * its current frame when this is > 0, then advances by that many; 0 means the
-     * tick came too early to show anything new, so draw nothing.
+     * every tick and advances by this many; 0 means no whole frame is due yet,
+     * and the draw for that tick is an interpolated one (see phase()).
      */
     tick(nowMs: number, speed?: number): number;
+    /**
+     * How far the playhead sits past the current frame, in frames, as a value in
+     * [0, 1). Add it to the integer frame index to get the exact position on the
+     * clip's timeline at this instant, which is what lets the renderer draw
+     * between two recorded frames instead of holding one until the next is due.
+     */
+    phase(): number;
     /** Forget banked time. Call when playback (re)starts, not on every frame. */
     reset(nowMs: number): void;
 }
@@ -727,12 +851,21 @@ export function createPacer(fps: number, maxCatchUp = 3): Pacer {
     let owed = 0;
     let last = 0;
     let started = false;
+    let interval = 1000 / safeFps;
 
     return {
         reset(nowMs: number) {
             owed = 0;
             last = nowMs;
             started = false;
+        },
+        phase() {
+            // `owed` is the unspent remainder after the last whole frame, so the
+            // ratio is the sub-frame position. Clamped because a tick that was
+            // capped by maxCatchUp can leave a remainder larger than one frame.
+            if (!started || interval <= 0) return 0;
+            const p = owed / interval;
+            return p > 0 ? (p < 1 ? p : 0.999) : 0;
         },
         tick(nowMs: number, speed = 1) {
             if (!started) {
@@ -743,7 +876,9 @@ export function createPacer(fps: number, maxCatchUp = 3): Pacer {
                 started = true;
                 return 1;
             }
-            const interval = 1000 / (safeFps * (speed > 0 ? speed : 1));
+            // Assigned to the closed-over binding, not a local, because phase()
+            // has to divide by the same speed-adjusted interval this tick used.
+            interval = 1000 / (safeFps * (speed > 0 ? speed : 1));
             owed += nowMs - last;
             last = nowMs;
             // Within a hair of a whole frame counts as a whole frame. Neither a

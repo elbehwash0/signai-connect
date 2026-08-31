@@ -6,65 +6,20 @@
  * changes how sign-in works. It exists because the shared header needs the same
  * five values on every page, and having each page re-read localStorage to build
  * its own navbar is how the 17 navbars drifted apart in the first place.
+ *
+ * The storage plumbing itself lives in `lib/session.ts`, so `api.ts` can clear
+ * the session without importing this module (which imports `api.ts`).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
+import { clearSession, readSession, writeSession, type Session } from './session';
 
-/** Every key the session writes. Logout must clear all of them — see below. */
-const SESSION_KEYS = [
-    'access_token',
-    'refresh_token',
-    'user_role',
-    'user_name',
-    'profile_picture',
-    'user_id',
-] as const;
-
-export interface Session {
-    isLoggedIn: boolean;
-    isAdmin: boolean;
-    name: string;
-    role: string;
-    userId: string;
-    avatarUrl: string;
-}
-
-function read(key: string): string {
-    try {
-        return localStorage.getItem(key) || '';
-    } catch {
-        return '';
-    }
-}
-
-export function readSession(): Session {
-    const role = read('user_role');
-    return {
-        isLoggedIn: !!read('access_token'),
-        isAdmin: role === 'ADMIN',
-        name: read('user_name') || 'User',
-        role,
-        userId: read('user_id'),
-        avatarUrl: read('profile_picture'),
-    };
-}
-
-export function clearSession() {
-    try {
-        // Note that the existing per-page logout handlers clear five keys and
-        // miss `user_id`, so a stale id outlives the sign-out and the next
-        // account's "is this my profile" checks compare against it. Clearing
-        // the whole set here is the fix.
-        for (const key of SESSION_KEYS) localStorage.removeItem(key);
-    } catch {
-        /* nothing to clear */
-    }
-    window.dispatchEvent(new Event('signai:sessionchange'));
-}
+export { clearSession, readSession, writeSession, SESSION_KEYS, isPublicPath } from './session';
+export type { Session } from './session';
 
 export interface UseAuth extends Session {
-    /** Clear the session and go to the sign-in page. */
+    /** Clear the session and go to the landing page. */
     logout: () => void;
 }
 
@@ -93,32 +48,48 @@ export function useAuth(): UseAuth {
         api.get(`/users/${session.userId}/profile/`)
             .then((res) => {
                 if (cancelled) return;
-                const name = res.data?.userName;
-                const avatar = res.data?.userAvatar;
-                if (!name && !avatar) return;
-                try {
-                    if (name) localStorage.setItem('user_name', name);
-                    if (avatar) localStorage.setItem('profile_picture', avatar);
-                } catch {
-                    /* ignore */
-                }
-                setSession((s) => ({
-                    ...s,
-                    name: name || s.name,
-                    avatarUrl: avatar || s.avatarUrl,
-                }));
+                /* A *missing* userName means the response was not a profile, so
+                   leave the cache alone. An *empty* userAvatar is a different
+                   thing: it is the server saying "this person has no photo", and
+                   the previous `avatar || s.avatarUrl` read that as "no answer"
+                   and kept whatever was cached. So an account that had ever had
+                   a photo could never go back to the generated avatar — which is
+                   why the redesigned one only ever appeared on brand-new
+                   accounts. The server is the authority on both fields. */
+                if (typeof res.data?.userName !== 'string') return;
+                const name = res.data.userName;
+                const avatar =
+                    typeof res.data.userAvatar === 'string' ? res.data.userAvatar : '';
+                /* writeSession dispatches `signai:sessionchange`, which the
+                   listener above turns into a re-read — so no setSession here.
+                   The effect's deps are isLoggedIn and userId, neither of which
+                   this changes, so it cannot re-trigger itself. */
+                writeSession({ user_name: name, profile_picture: avatar });
             })
             .catch(() => {
-                // Offline or a 404 on a deleted account: keep the cached values
-                // rather than blanking the header. A 401 is already handled by
-                // api.ts, which clears the session and redirects.
+                // Offline, or a 404 on a deleted account: keep the cached values
+                // rather than blanking the header. A 401 is handled by api.ts,
+                // which clears the session — and only redirects if the current
+                // route needs one, so this does not throw a visitor reading the
+                // landing page onto the sign-in form.
             });
         return () => { cancelled = true; };
     }, [session.isLoggedIn, session.userId]);
 
+    /**
+     * Deliberate sign-out lands on the landing page, not the sign-in form.
+     *
+     * The two are different intents that used to share one destination. Being
+     * *sent* to `/login` — by `ProtectedRoute` guarding a page, or by `api.ts`
+     * on a 401 — means "we need credentials to continue", so the form is the
+     * right place to stand. Choosing to sign out means the opposite: the reader
+     * is done, and answering that with the form reads as a demand to sign back
+     * in. `/` is the public front door, and the header there offers sign-in as
+     * an option rather than a prompt.
+     */
     const logout = useCallback(() => {
         clearSession();
-        navigate('/login');
+        navigate('/');
     }, [navigate]);
 
     return { ...session, logout };

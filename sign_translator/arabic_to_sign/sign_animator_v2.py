@@ -18,6 +18,9 @@ import numpy as np
 import json
 import time
 import math
+import os
+import contextlib
+import threading
 from pathlib import Path
 
 import sys
@@ -29,13 +32,48 @@ from config.settings import (
     SEQUENCE_LENGTH,
     FEATURE_DIM,
 )
-from data.preprocessing.pose_extractor import PoseExtractor
+from data.preprocessing.pose_extractor import PoseExtractor, MAX_EXTRACT_SAMPLES
 from utils.helpers import setup_logger
 from arabic_to_sign import video_fetcher
+from arabic_to_sign import source_registry
+from arabic_to_sign import acquire_queue
+from arabic_to_sign import warm_start
+from arabic_to_sign import word_cache
+from arabic_to_sign import clip_choice
+from arabic_to_sign import extract_log
 
 logger = setup_logger("SignAnimator")
 
+# Every per-word source directory hangs off this: landmarks/, my_data/,
+# sfix_data/ and the two flag files. word_cache resolves the same root and builds
+# its staleness signature from exactly those directories, so the two have to name
+# one path — otherwise a cached clip could be judged fresh against a tree it did
+# not come from. Rebinding here rather than threading a parameter through six call
+# sites keeps that guarantee in one line.
+PROCESSED_DIR = word_cache.PROCESSED_ROOT
+
 VIDEO_EXTENSIONS = {".mp4", ".mkv", ".webm", ".avi", ".mov"}
+
+
+def _env_float(name, default, minimum=0.0):
+    """Read a positive float from the environment, falling back on nonsense."""
+    try:
+        value = float(str(os.environ.get(name, "")).strip())
+    except (TypeError, ValueError):
+        return default
+    return value if value > minimum else default
+
+
+# How long one translation request may spend turning video already on this
+# machine into landmarks. Downloading is not part of that budget because a
+# request does not download at all any more — see SignAnimator.request_scope.
+#
+# The number that used to be here was 40 s, and it was a downloading budget: five
+# words with no local clip could spend all of it probing hosts before the first
+# frame was drawn. What is left is bounded and one-off — a word whose video is on
+# disk is extracted once and cached as .npy — so 20 s is a ceiling a cold
+# sentence touches rather than a cost a click pays.
+REQUEST_EXTRACT_BUDGET = _env_float("SIGNAI_REQUEST_BUDGET", 20.0)
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # SMART WORD RESOLUTION (for mapping natural English to ASL vocabulary)
@@ -1075,6 +1113,14 @@ class SignAnimator:
         self.word_to_videos = {}
         # Setup video extractor (fast mode and skip 2 frames for 3x speedup)
         self.extractor = PoseExtractor(mode="fast", frame_skip=2)
+        # One Holistic graph, one pass at a time. The acquire worker extracts the
+        # clip it just downloaded on its own thread now (see extract_acquired), and
+        # feeding two videos through one MediaPipe graph concurrently produces
+        # hand-tracking artefacts that are impossible to attribute afterwards. The
+        # lock costs a request nothing it was not already paying: the worker's pass
+        # is a second, once per word, and the alternative was that same second
+        # inside the request instead.
+        self._extract_lock = threading.Lock()
         self.landmark_cache = {}
 
         # ━━ MOTION TRAIL STATE ━━
@@ -1156,7 +1202,7 @@ class SignAnimator:
 
     def _check_cached_landmarks(self, word):
         """
-        Pick the best pre-extracted WLASL clip for `word`.
+        Pick the best pre-extracted clip for `word`, or None.
 
         This used to be `np.load(npy[0])` — whatever the filesystem listed
         first. Most words have several instances of wildly different quality:
@@ -1166,66 +1212,96 @@ class SignAnimator:
         interpolate_hand_gaps only bridges runs of one or two frames, and
         nothing can invent fifteen.
 
-        Scored the same way `_check_my_data_landmarks` already scores user
-        recordings, plus a term for the longest dropout run, because one long
-        hole reads far worse than the same number of frames scattered about.
-        """
-        d = PROCESSED_DIR / "landmarks" / word
-        if not d.exists():
-            return None
+        Scoring lives in clip_choice now, together with the test that has to run
+        *before* it: a clip whose name is claimed by several words is one lesson
+        video filed under all of them, and it beats the real clip on every term the
+        score measures. That is the whole of the how/happy/please defect. See
+        clip_choice for why, and for why a shared clip is still played when it is
+        all a word has.
 
+        The verdict is memoized beside the choice, so _load_raw_landmarks can act
+        on it without a second scan. Only the *choice* is remembered, never the
+        array: callers are handed a fresh load so an in-place edit downstream
+        cannot poison the next request for the same word.
+        """
         cache = getattr(self, "_cached_clip_choice", None)
         if cache is None:
             cache = self._cached_clip_choice = {}
         if word in cache:
-            # Only the *choice* is remembered, not the array: callers are handed
-            # a fresh load so an in-place edit downstream cannot poison the next
-            # request for the same word.
-            chosen = cache[word]
-            return np.load(chosen) if chosen is not None else None
+            chosen = cache[word][0]
+            if chosen is None:
+                return None
+            try:
+                return np.load(chosen)
+            except Exception as e:
+                # The file went away or was rewritten underneath the memo. This is
+                # reachable now in a way it was not before: the acquirer adds files
+                # to landmarks/<word>/ while the daemon runs, retime_clips rewrites
+                # them in place, and the admin page can delete them. A cache that
+                # can fail a request is worse than no cache — the same rule
+                # word_cache is built on — so the memo is dropped, the shared-name
+                # map with it, and the choice is made again below.
+                logger.warning(
+                    f"memoized clip for '{word}' is no longer loadable ({e}) "
+                    f"— choosing again")
+                cache.pop(word, None)
+                clip_choice.forget()
 
-        clips = sorted(d.glob("*.npy"))  # sorted: a tie must not depend on the FS
-        if not clips:
+        choice = clip_choice.choose(word, warn=logger.warning)
+        if choice is None:
+            cache[word] = (None, False)
             return None
 
-        best, best_score, best_path, best_cov = None, -1.0, None, 0.0
-        for clip_path in clips:
-            try:
-                data = np.load(clip_path)
-            except Exception as e:
-                logger.warning(f"Failed to load cached clip {clip_path.name}: {e}")
-                continue
-            if data.ndim != 2 or data.shape[1] != FEATURE_DIM or len(data) < 2:
-                continue
-
-            hands = data[:, 99:]
-            present = np.any(hands != 0, axis=1)
-            coverage = float(np.mean(present))
-
-            longest_gap = 0
-            run = 0
-            for ok in present:
-                run = 0 if ok else run + 1
-                longest_gap = max(longest_gap, run)
-
-            movement = float(np.mean(np.abs(np.diff(hands, axis=0)))) if coverage else 0.0
-
-            score = (
-                coverage * 0.55
-                + min(movement * 100, 1.0) * 0.25
-                + (1.0 - longest_gap / len(data)) * 0.20
-            )
-            if score > best_score:
-                best, best_score, best_path, best_cov = data, score, clip_path, coverage
-
-        if best is not None and len(clips) > 1:
+        if choice.considered + choice.skipped > 1:
             logger.info(
-                f"Cached clip for '{word}': {best_path.name} "
-                f"(score {best_score:.2f}, hands in {best_cov:.0%} of frames, "
-                f"{len(clips)} clips available)"
+                f"Cached clip for '{word}': {choice.path.name} "
+                f"(score {choice.score:.2f}, hands in {choice.coverage:.0%} of "
+                f"frames, {choice.considered} of "
+                f"{choice.considered + choice.skipped} clips scored"
+                + ("" if choice.exclusive else ", none of them this word's own")
+                + ")"
             )
-        cache[word] = best_path
-        return best
+        cache[word] = (choice.path, choice.exclusive)
+        return choice.data
+
+    def _cached_clip_is_exclusive(self, word):
+        """
+        Was the clip _check_cached_landmarks just returned this word's own?
+
+        False means it is a shared lesson video — playable, but not the sign that
+        was asked for. Absent from the memo means the locator did not report a
+        verdict, which happens when a check replaces it; True keeps the old
+        behaviour in that case.
+        """
+        entry = (getattr(self, "_cached_clip_choice", None) or {}).get(word)
+        return True if entry is None else bool(entry[1])
+
+    def _request_reacquire(self, word):
+        """
+        Ask for a per-word source for a word that only has a shared clip.
+
+        Once per word per process. The queue dedupes what is in flight and cools
+        off what has failed, but it has no memory of a word it has already
+        satisfied — and `already_have` is true for this word by every measure the
+        queue can see, since a clip for it does exist. Asking twice would mean a
+        second download for a word that is already waiting on extraction.
+
+        No-op outside the daemon: the CLI and the offline tools have no queue, and
+        a missing hook must not be an error on the render path.
+        """
+        hook = getattr(self, "reacquire_hook", None)
+        if hook is None:
+            return
+        asked = getattr(self, "_reacquire_asked", None)
+        if asked is None:
+            asked = self._reacquire_asked = set()
+        if word in asked:
+            return
+        asked.add(word)
+        try:
+            hook(word)
+        except Exception as e:
+            logger.debug(f"could not ask for a per-word source for '{word}': {e}")
     
     def _check_my_data_landmarks(self, word):
         """
@@ -1494,7 +1570,10 @@ class SignAnimator:
 
         return result
 
-    FIXED_WORDS_FILE = PROCESSED_DIR / "fixed_words.json"
+    # One path, shared with word_cache, because the signature that decides
+    # whether a cached clip is stale reads this file — two spellings of it would
+    # mean marking a word and re-deriving its clip could disagree.
+    FIXED_WORDS_FILE = word_cache.FIXED_WORDS_FILE
 
     def _load_fixed_words(self):
         """Load the set of permanently fixed words."""
@@ -1511,6 +1590,9 @@ class SignAnimator:
         """Save the fixed words set to disk."""
         with open(self.FIXED_WORDS_FILE, "w", encoding="utf-8") as f:
             json.dump({"fixed": sorted(fixed_set)}, f, indent=2)
+        # The flag is half of a cached clip's signature, so the memoized copy has
+        # to go before the next request computes one.
+        word_cache.invalidate_flags()
 
     def fix_words(self, words):
         """Permanently mark words to always use my_data."""
@@ -1562,7 +1644,7 @@ class SignAnimator:
         return removed
 
     # ─── SFIX Management ───
-    SFIXED_WORDS_FILE = PROCESSED_DIR / "sfixed_words.json"
+    SFIXED_WORDS_FILE = word_cache.SFIXED_WORDS_FILE
 
     def _load_sfixed_words(self):
         """Load the set of permanently SFIXED words."""
@@ -1578,6 +1660,7 @@ class SignAnimator:
     def _save_sfixed_words(self, sfixed_set):
         with open(self.SFIXED_WORDS_FILE, "w", encoding="utf-8") as f:
             json.dump({"sfixed": sorted(sfixed_set)}, f, indent=2)
+        word_cache.invalidate_flags()
 
     def sfix_words(self, words):
         """Permanently mark words to always use sfix_data."""
@@ -1628,11 +1711,11 @@ class SignAnimator:
 
     def is_fixed(self, word):
         """Check if a word is permanently fixed to my_data."""
-        return word.lower().strip() in self._load_fixed_words()
-        
+        return word.lower().strip() in word_cache.fixed_words()
+
     def is_sfixed(self, word):
         """Check if a word is permanently SFIXED to sfix_data."""
-        return word.lower().strip() in self._load_sfixed_words()
+        return word.lower().strip() in word_cache.sfixed_words()
 
 
     def _postprocess_clip(self, word, landmarks, source):
@@ -1693,12 +1776,18 @@ class SignAnimator:
             if permanently_fixed:
                 logger.warning(f"'{word}' is fixed but my_data missing! Falling through to WLASL...")
 
-        # 3. Pre-extracted landmark .npy files
+        # 3. Pre-extracted landmark .npy files — but only ones that are this word's
+        #    own. A clip several words share is one lesson video extracted with no
+        #    frame window, and it outscores the real thing; clip_choice explains the
+        #    whole mechanism. It is not discarded, only moved behind the two sources
+        #    that are word-specific by construction, and step 6 plays it if they
+        #    both come up empty.
         cached = self._check_cached_landmarks(word)
-        if cached is not None:
+        if cached is not None and self._cached_clip_is_exclusive(word):
             return cached, "cached"
 
-        # 4. Extract from a WLASL video, fetching it first if necessary.
+        # 4. Extract from a WLASL video — fetching it first only when this is not
+        #    a live request. See _fetch_and_extract and request_scope.
         #
         # This used to try `videos[0]` and nothing else, handing its URL to
         # yt_dlp. For most words instance 0 is a dead YouTube link — 154 glosses
@@ -1706,6 +1795,12 @@ class SignAnimator:
         # in under a second sits further down the same list. Walking the ranked
         # list instead is what turns the 1618 "unavailable" words into real
         # signs; see video_fetcher.rank_instances for the ordering.
+        #
+        # Reached now for a word that already has a shared clip, which is the point:
+        # this is the step that writes {video_id}_{start}_{end}.npy, and a clip
+        # carrying its window is word-specific and wins step 3 from then on. It
+        # costs a ranked-instance walk on the way past, and only on a word_cache
+        # miss — a warm word never enters this function.
         landmarks = self._fetch_and_extract(word)
         if landmarks is not None:
             return landmarks, "wlasl"
@@ -1717,10 +1812,166 @@ class SignAnimator:
                 logger.info(f"Using MY recording for '{word}' (WLASL not available)")
                 return my_data, "my_data"
 
+        # 6. A shared clip, as the last thing before nothing at all. `please` is
+        #    the whole of this case today: its one file is piano's lesson video,
+        #    there is no raw video on this machine to cut, and a request may not
+        #    download. So it plays what the user already sees while the acquirer
+        #    goes and finds a clip of the word itself; the next play is right.
+        if cached is not None:
+            logger.warning(
+                f"'{word}': no clip of its own — playing a shared lesson clip and "
+                f"asking for a per-word source")
+            self._request_reacquire(word)
+            return cached, "cached"
+
         logger.warning(f"No data at all for word: {word}")
         return None, None
 
-    def _fetch_and_extract(self, word, max_attempts=6, budget_seconds=25.0):
+    @contextlib.contextmanager
+    def request_scope(self, budget_seconds=None, allow_downloads=False):
+        """
+        Mark the window in which this animator is serving one live request.
+
+        Two things are true only inside it:
+
+          * Nothing downloads. Fetching a clip took anywhere from a second to the
+            whole budget, ran on the request thread, and the request queue is
+            serial — so one word with a slow host delayed every request behind
+            it. Acquisition is acquire_queue's job; the daemon hands it every
+            skipped word and the word signs on a later attempt.
+          * Local extraction is bounded. A word whose video is on disk but not yet
+            extracted still costs MediaPipe time, and a cold sentence has several
+            of those.
+
+        Outside a request — the CLI, the probe tools, dataset building — neither
+        applies, which is why `allow_downloads` is a parameter rather than a fact
+        about the animator, and why the default for those callers is "do whatever
+        it takes".
+        """
+        previous_deadline = getattr(self, "_fetch_deadline", None)
+        previous_local = getattr(self, "_local_only", False)
+        previous_pending = getattr(self, "_pending_words", None)
+        previous_dead = getattr(self, "_dead_local", None)
+        previous_budget = getattr(self, "_budget_stopped", None)
+        if budget_seconds is None:
+            budget_seconds = REQUEST_EXTRACT_BUDGET
+        self._fetch_deadline = time.time() + budget_seconds
+        self._local_only = not allow_downloads
+        self._pending_words = set()
+        # Words whose clips are here and unusable, which is a different sentence
+        # from "getting it" and a different instruction to the acquirer. Scoped to
+        # the request for the same reason _pending_words is: it describes this
+        # render, and the durable half is in extract_log.
+        self._dead_local = set()
+        # Words this request ran out of extraction budget for. Nothing is wrong
+        # with them and nothing needs downloading — they are the one skip reason
+        # that says more about *when* the request arrived than about the word, so
+        # they must not be reported as, or cached as, a missing clip.
+        self._budget_stopped = set()
+        try:
+            yield self
+        finally:
+            self._fetch_deadline = previous_deadline
+            self._local_only = previous_local
+            self._pending_words = previous_pending
+            self._dead_local = previous_dead
+            self._budget_stopped = previous_budget
+
+    def _extract_from_disk(self, word, ranked):
+        """
+        Landmarks for `word` from a video already on this machine, or None.
+
+        The half of _fetch_and_extract a live request is allowed to run. Note what
+        is missing: no host probing, no yt_dlp, and no fetch_state.json read —
+        that file is re-read and re-parsed per word, and a request that cannot
+        download has no use for it.
+
+        No fetch failure is recorded either. "Not downloaded yet" is not "every
+        source failed"; writing it to the negative cache would hide the word from
+        the background acquirer for six hours, which is the opposite of what should
+        happen next. The word is added to `_pending_words` instead, so
+        build_timeline can say "acquiring" rather than "not in the dataset".
+
+        What *is* recorded, and the reason this function grew a second outcome: a
+        video that is here and extracts to nothing. That used to leave by the same
+        door as a word with no video at all — added to `_pending_words`, reported
+        as `acquiring`, logged as "no clip on disk yet". Every part of that was
+        wrong for it. The clip *was* on disk; the queue had already done its job;
+        the word was told it was being downloaded and would never sign, because a
+        raw video on disk makes it `ready` and `_already_have` reads that tier. So
+        the two are separated here: a word whose local clips have all been tried
+        and found unusable goes into `_dead_local`, which build_timeline reports as
+        `dead_clip` — a skip the server force-enqueues, so the queue goes looking
+        for a *different* source instead of being told the word is done.
+
+        A third outcome for the same reason: running out of extraction budget goes
+        into `_budget_stopped` and is reported as `render_budget`. It used to leave
+        by no door at all — None, in none of the sets — which build_timeline could
+        only read as `no_data`, and the server then wrote that into the cached
+        animation. A word with a healthy clip on disk was retired permanently
+        because an earlier word in the same sentence was slow.
+        """
+        deadline = getattr(self, "_fetch_deadline", None)
+        pending = getattr(self, "_pending_words", None)
+        dead_local = getattr(self, "_dead_local", None)
+        budget_stopped = getattr(self, "_budget_stopped", None)
+        # Every way out of the loop below is either a success, a budget stop, or a
+        # clip that has just been recorded as unusable — so reaching the bottom
+        # with this set means every local clip for the word is accounted for and
+        # none of them worked.
+        had_local = False
+        for inst, _how in ranked:
+            path = inst.get("path")
+            if path is None:
+                continue
+            path = Path(path)
+            if not path.exists():
+                continue
+            had_local = True
+            start, end = inst.get("start", 1), inst.get("end", -1)
+            if extract_log.is_dead(word, path, start, end):
+                # Asked before spending anything. The verdict is keyed by the
+                # file's own bytes, so this is only ever the identical attempt.
+                logger.info(f"'{word}': {path.name} already extracted to nothing "
+                            f"— not retrying the same bytes")
+                continue
+            if deadline is not None and time.time() >= deadline:
+                # Earlier words in this sentence used the budget. The clip is
+                # here and will extract on the next attempt; nothing is wrong
+                # with it, so it is neither pending acquisition nor dead.
+                #
+                # It does have to be *recorded*, though, and that was the bug:
+                # returning None while in none of the three sets left
+                # build_timeline no choice but `no_data` — "not in the dataset" —
+                # about a word whose clip is sitting on disk. The server then
+                # cached that verdict with the animation and replayed it forever,
+                # so one slow request could retire a perfectly good word. Its own
+                # bucket keeps the reason honest and keeps the answer uncached.
+                logger.info(f"'{word}': local extraction budget spent")
+                if budget_stopped is not None:
+                    budget_stopped.add(word)
+                return None
+            landmarks = self._extract_clip(
+                word, path, str(inst.get("video_id") or "unknown"), start, end)
+            if landmarks is not None:
+                return landmarks
+            # _extract_clip has already recorded why, keyed by these bytes.
+
+        if had_local:
+            if dead_local is not None:
+                dead_local.add(word)
+            logger.warning(
+                f"'{word}': every clip on disk extracts to nothing — asking for a "
+                f"different source rather than reporting it as downloading")
+            return None
+
+        if pending is not None:
+            pending.add(word)
+        logger.info(f"'{word}': no clip on disk yet — leaving it to the acquirer")
+        return None
+
+    def _fetch_and_extract(self, word, max_attempts=6, budget_seconds=25.0,
+                           allow_downloads=None):
         """
         Get landmarks for `word` from its best available WLASL instance.
 
@@ -1729,24 +1980,45 @@ class SignAnimator:
         first instance that both fetches and extracts. Returns the landmark
         array, or None when every candidate is exhausted.
 
-        Two bounds on how long a single click can cost, because the request queue
-        is serial and the HTTP layer gives up at 60 s — a word that spends longer
-        than that stalls every request behind it and then returns to a caller that
-        has already stopped listening:
+        `allow_downloads` defaults to whatever the current request scope says, and
+        to True when there is no request in flight. With downloads off this hands
+        over to _extract_from_disk and returns; everything below that point is
+        reachable only from the CLI and the offline tools.
+
+        Two bounds on how long a single fetching call can cost, because the HTTP
+        layer gives up at 60 s — a word that spends longer than that stalls
+        everything behind it and then returns to a caller that has stopped
+        listening:
 
           * `max_attempts` — a gloss can have 30 instances; the candidates are
             ranked, so the first few are the ones most likely to work.
           * `budget_seconds` — no *new* attempt starts once this is spent. A host
             that accepts a connection and then goes quiet costs 20 s on its own,
             so counting attempts is not enough by itself.
-
-        `self._fetch_deadline`, set per request by the daemon, bounds the whole
-        sentence the same way: five unfetched words must not each get the full
-        per-word budget.
         """
+        if allow_downloads is None:
+            allow_downloads = not getattr(self, "_local_only", False)
+
+        # WLASL's index, plus anything the background worker has learned since,
+        # plus the word-derived template URLs. The known sources keep the exact
+        # order they had before the registry existed — see
+        # source_registry.candidates_for — so no word that resolves today changes
+        # which clip it picks or how long it takes to get there. The guesses sit
+        # after them, which in practice means they are only reached for a word
+        # whose known sources have all failed; a guessed URL has no local file, so
+        # a caller that cannot download does not ask for them at all.
         instances = self.word_to_videos.get(word, [])
-        if not instances:
+        ranked = source_registry.candidates_for(
+            word, instances, include_patterns=allow_downloads)
+        if not ranked:
+            if not allow_downloads:
+                pending = getattr(self, "_pending_words", None)
+                if pending is not None:
+                    pending.add(word)
             return None
+
+        if not allow_downloads:
+            return self._extract_from_disk(word, ranked)
 
         state = video_fetcher.load_state()
         if video_fetcher.recently_failed(state, word):
@@ -1754,22 +2026,20 @@ class SignAnimator:
             return None
 
         # A URL that worked before goes first regardless of host ranking.
-        ranked = video_fetcher.rank_instances(instances)
         known = (state["ok"].get(word) or {}).get("url")
         if known:
             ranked.sort(key=lambda c: c[0].get("url") != known)
 
         deadline = time.time() + budget_seconds
+        # Only reachable from a caller that asked to download from inside a
+        # request scope — the daemon's own translation path never does. Kept so
+        # such a caller still cannot outlive the request it belongs to.
         request_deadline = getattr(self, "_fetch_deadline", None)
         if request_deadline is not None:
             deadline = min(deadline, request_deadline)
             if time.time() >= request_deadline:
-                # Earlier words in this sentence already spent the request's
-                # budget. Not this word's fault, so nothing is written to the
-                # negative cache — the next click retries it straight away.
-                logger.info(f"'{word}': no fetch budget left in this request")
+                logger.info(f"'{word}': no budget left in this request")
                 return None
-
         tried = []
         gave_up_early = False
         for inst, how in ranked[:max_attempts]:
@@ -1809,7 +2079,8 @@ class SignAnimator:
         logger.warning(f"No usable clip for '{word}': {reason}")
         return None
 
-    def _extract_clip(self, word, video_path, video_id, frame_start, frame_end):
+    def _extract_clip(self, word, video_path, video_id, frame_start, frame_end,
+                      max_samples=None):
         """
         Run the pose extractor over one clip and cache the result.
 
@@ -1818,23 +2089,53 @@ class SignAnimator:
         by frame_start/frame_end; naming the cache file after the video alone is
         how 160 downloads collapsed into 67 distinct contents and how 'want' and
         'when' ended up with byte-identical landmarks.
+
+        Two things here are about what a click costs rather than what it produces:
+
+          * The Holistic graph is started and deliberately **not** stopped. It
+            costs 0.3-1.5 s to build and this ran once per candidate clip — up to
+            six times for one stubborn word — inside a request. Per-clip isolation
+            is PoseExtractor.reset_stream()'s job now, and release_extractor()
+            closes the graph when the process is done with it.
+          * `max_samples` bounds how much of the file reaches MediaPipe. 18958 of
+            WLASL's 21083 instances say "to the end of the file", which for a word
+            that points at an hour-long lesson meant extracting the hour to keep
+            30 rows. The offline tools still pass no cap; a request cannot.
         """
+        if max_samples is None:
+            max_samples = MAX_EXTRACT_SAMPLES
         try:
             logger.info(f"Extracting landmarks for '{word}' from {video_path.name} "
                         f"[{frame_start}:{frame_end}]")
-            self.extractor.start()
-            try:
+            # Held across start() and process_video() together: reset_stream()
+            # isolates one clip from the next, and that guarantee is only worth
+            # anything if the clips go through in sequence. See __init__.
+            with self._extract_lock:
+                self.extractor.start()
                 landmarks = self.extractor.process_video(
-                    video_path, frame_start=frame_start, frame_end=frame_end)
-            finally:
-                self.extractor.stop()
+                    video_path, frame_start=frame_start, frame_end=frame_end,
+                    max_samples=max_samples)
         except Exception as e:
             logger.error(f"Failed to process {video_path.name}: {e}")
+            extract_log.record(word, video_path, frame_start, frame_end,
+                               f"error: {type(e).__name__}")
             return None
 
         if landmarks is None or not is_usable_clip(landmarks):
             logger.info(f"'{word}': {video_path.name} extracted no usable hands")
+            # Written down rather than just logged. This verdict cannot change
+            # while the file, the window and the extractor are all the same, and
+            # until it was recorded the word kept a raw video on disk that made it
+            # `ready` — so nothing looked for a better source and every request
+            # paid to reach the same answer. See extract_log.
+            extract_log.record(word, video_path, frame_start, frame_end,
+                               "no_usable_hands" if landmarks is not None
+                               else "no_frames")
             return None
+
+        # A clip that extracts retires any verdict against it — the file may have
+        # been replaced by a working download of the same word.
+        extract_log.clear(word, video_path, frame_start, frame_end)
 
         try:
             save_dir = PROCESSED_DIR / "landmarks" / word
@@ -1843,6 +2144,58 @@ class SignAnimator:
         except Exception as e:
             logger.debug(f"could not cache landmarks for '{word}': {e}")
         return landmarks
+
+    def extract_acquired(self, word, entry):
+        """
+        Run the landmark pass over a clip the acquire worker has just landed.
+
+        Called on the worker's thread, which is why it does nothing but pick the
+        file out of the registry entry and hand it to _extract_clip — every piece of
+        shared state it touches is behind that method's lock, and it deliberately
+        does not fold anything into `word_to_videos`, `landmark_cache` or
+        `vocab_tiers`. Those belong to the daemon's request thread; the .npy on disk
+        is the whole hand-off, and get_landmarks_for_word finds it there.
+
+        Returns True when landmarks were written. False is not an error worth
+        raising: the clip is on disk either way, and the request path still knows
+        how to extract it — which is exactly what happened for every acquired word
+        before this existed.
+        """
+        try:
+            path = (entry or {}).get("path")
+            if not path:
+                return False
+            video_path = Path(path)
+            if not video_path.exists():
+                return False
+            landmarks = self._extract_clip(
+                word, video_path,
+                (entry or {}).get("video_id") or word,
+                (entry or {}).get("start", 1),
+                (entry or {}).get("end", -1),
+            )
+            return landmarks is not None
+        except Exception as e:
+            logger.debug(f"could not extract acquired '{word}': "
+                         f"{type(e).__name__}: {e}")
+            return False
+
+    def release_extractor(self):
+        """
+        Close the Holistic graph, once, when this process is finished extracting.
+
+        Called from the daemon's shutdown path rather than after each clip — see
+        _extract_clip for why. Safe to call when nothing was ever extracted.
+
+        Takes the same lock as _extract_clip: shutdown arrives while the acquire
+        worker may still be mid-pass, and closing the graph under it would turn a
+        clean exit into a MediaPipe crash on a daemon thread.
+        """
+        try:
+            with self._extract_lock:
+                self.extractor.stop()
+        except Exception as e:
+            logger.debug(f"extractor did not close cleanly: {e}")
 
     def get_landmarks_for_word(self, word, force_my_data=False):
         word = word.lower().strip()
@@ -1861,6 +2214,89 @@ class SignAnimator:
 
         self.landmark_cache[word] = clip
         return clip
+
+    def get_clip_for_word(self, word, force_my_data=False):
+        """
+        The render-ready clip for a word, and whether a source existed at all.
+
+        Returns (frames, had_source):
+          frames     — list of float32 frames ready to extend into a timeline.
+                       Empty when the word has no data, and also when it has data
+                       that trimmed away to nothing.
+          had_source — True if a clip was found, whatever became of it. The caller
+                       needs the distinction: "the recording is unusable" and
+                       "this word is not in the dataset" are different sentences
+                       to put in front of a user.
+
+        This is exactly what build_timeline used to do inline —
+        get_landmarks_for_word, then trim_and_repair_frames — with a per-word cache
+        in front. The cache is the whole point. A word's finished frames do not
+        depend on the sentence around them, yet before this every sentence paid
+        for every one of its words: locating a source, scoring up to fifteen
+        candidate clips, walking every frame twice to repair and stabilise it, and
+        walking it twice more to trim it.
+
+        force_my_data bypasses the cache in both directions. A forced clip is not
+        what the ordinary path produces and the signature has no way to say so, so
+        reading one from the cache — or writing one into it — would hand a
+        debugging aid to every later request.
+        """
+        word = str(word).lower().strip()
+
+        if force_my_data:
+            raw = self.get_landmarks_for_word(word, force_my_data=True)
+            return trim_and_repair_frames(raw), raw is not None
+
+        signature = word_cache.signature_for(word)
+        cached = word_cache.load(word, signature)
+        if cached:
+            return cached, True
+
+        # The signature moved since this process last derived this word, so every
+        # in-memory copy underneath is stale too and has to go before the reload.
+        #
+        # This is the half of the reported bug that the disk cache alone does not
+        # fix. The daemon is long-lived: it renders `how`, remembers the finished
+        # clip in landmark_cache and which .npy it chose in _cached_clip_choice,
+        # and then the user records an sfix and marks the word from two *other*
+        # processes. Deleting files, which is all the admin page could do, never
+        # touched those two maps — get_landmarks_for_word checks landmark_cache
+        # first and unconditionally, so the next request re-served the old,
+        # unfixed clip and the fix appeared to do nothing.
+        #
+        # Dropping _cached_clip_choice matters for a second reason: it memoizes
+        # "no usable clip here" as well as a chosen path, so a word whose clip the
+        # background acquirer lands mid-session stays invisible for the life of the
+        # daemon. A new .npy changes the listing, which changes the signature,
+        # which now clears that memo.
+        seen = getattr(self, "_word_signatures", None)
+        if seen is None:
+            seen = self._word_signatures = {}
+        if seen.get(word) not in (None, signature):
+            memo = getattr(self, "landmark_cache", None)
+            if memo is not None:
+                memo.pop(word, None)
+            choice = getattr(self, "_cached_clip_choice", None)
+            if choice is not None:
+                choice.pop(word, None)
+        seen[word] = signature
+
+        raw = self.get_landmarks_for_word(word)
+        if raw is None:
+            return [], False
+
+        clip = trim_and_repair_frames(raw)
+        if clip:
+            # Recompute the signature rather than reusing the one above:
+            # _load_raw_landmarks may have extracted a new .npy on the way
+            # through, and that changes the directory listing the signature
+            # covers. Storing under the pre-work value would have the request that
+            # did the expensive work cache something the very next request
+            # discards — the cold word, which is the one that most needs it.
+            after = word_cache.signature_for(word)
+            word_cache.store(word, after, clip)
+            seen[word] = after
+        return clip, True
 
     # ── Coordinate helpers ──
 
@@ -2591,9 +3027,10 @@ class SignAnimator:
 
         Returns {word: {"tier": "ready"|"fetch", "source": str}}.
 
-          ready — landmarks are on disk right now (pre-extracted .npy, a user
-                  recording in my_data, a curated sfix_data clip, or a local
-                  WLASL video). Plays instantly, cannot fail.
+          ready — landmarks of this word's own are on disk right now (a
+                  pre-extracted .npy no other word claims, a user recording in
+                  my_data, a curated sfix_data clip, or a local WLASL video this
+                  word's window can be cut out of). Plays instantly.
           fetch — only reachable by downloading a remote clip first. Works, but
                   the first play is slow and can fail without a network.
 
@@ -2601,6 +3038,16 @@ class SignAnimator:
         in the daemon) merged both tiers into one flat set, which is why the UI
         advertised ~255 words as working when only ~220 truly were. It also
         omitted the my_data and sfix_data directories entirely.
+
+        The word "own" is doing real work in the definition of `ready` above, and
+        it is the second thing this scan got wrong. `any(child.glob("*.npy"))` is
+        precisely the test clip_choice exists to override: 512 arrays sit under
+        304 word directories and only 90 of them carry a frame window, so a
+        lesson video filed under eight glosses made all eight `ready`. Eighteen
+        directories hold nothing but another word's video. Those words played
+        somebody else's sign, and — far worse for a queue driven by demand —
+        `_already_have` reads this tier, so nothing ever went looking for a clip
+        of their own. `please` was the reported case.
         """
         tiers = {}
 
@@ -2613,12 +3060,20 @@ class SignAnimator:
                 return
             tiers[word] = {"tier": tier, "source": source}
 
-        # Curated / user-recorded data
+        # Curated / user-recorded data. The flag files are only a claim — fix_words
+        # checks my_data before writing one, but nothing rechecks when the recording
+        # is later deleted, and a flag marked `ready` with no array behind it is the
+        # same lie in a different file. Confirmed against the directory, which for
+        # these two trees is itself the proof of ownership: a clip under
+        # my_data/<word>/ was recorded for that word and cannot belong to another.
         for word in self._load_fixed_words():
-            mark(word, "ready", "fixed")
+            if any((PROCESSED_DIR / "my_data" / str(word).strip().lower()).glob("*.npy")):
+                mark(word, "ready", "fixed")
         for word in self._load_sfixed_words():
-            mark(word, "ready", "sfix")
+            if any((PROCESSED_DIR / "sfix_data" / str(word).strip().lower()).glob("*.npy")):
+                mark(word, "ready", "sfix")
 
+        shared = clip_choice.shared_names()
         for sub, source in (("landmarks", "landmarks"),
                             ("my_data", "my_data"),
                             ("sfix_data", "sfix_data")):
@@ -2626,8 +3081,49 @@ class SignAnimator:
             if not d.exists():
                 continue
             for child in d.iterdir():
-                if child.is_dir() and any(child.glob("*.npy")):
-                    mark(child.name, "ready", source)
+                if not child.is_dir():
+                    continue
+                clips = [c for c in child.glob("*.npy")]
+                if not clips:
+                    continue
+                # Only the landmarks tree is adjudicated: it is the one filled from
+                # shared source videos, and the one clip_choice reads. Ownership in
+                # my_data and sfix_data is established by the directory itself.
+                if sub == "landmarks" and not any(
+                        clip_choice.is_exclusive(c.name, shared) for c in clips):
+                    # A clip exists and it is not this word's. Demoted rather than
+                    # dropped, so the word stays in the vocabulary, keeps playing
+                    # the shared clip when asked, and becomes something the queue
+                    # will go and find a real source for. The label says which,
+                    # because "landmarks" here would name the very file being
+                    # demoted; the WLASL pass below overwrites it with the host it
+                    # would actually fetch from, for the words that have one.
+                    mark(child.name, "fetch", "shared-clip")
+                    continue
+                mark(child.name, "ready", source)
+
+        # Clips the background worker went and found. This is the only way a word
+        # outside WLASL's 2000 glosses enters the vocabulary: the template URLs in
+        # source_registry exist for every word imaginable, so treating them as
+        # vocabulary would advertise the entire dictionary as signable and then
+        # fail on most of it. A word appears here once a file for it is actually
+        # on disk.
+        for word, entries in (source_registry.load_extra().get("words") or {}).items():
+            dead_here = False
+            for e in entries:
+                p = e.get("path")
+                if not (p and Path(p).exists()):
+                    continue
+                # Same test as the WLASL arm below, and for the same reason: a
+                # landed download that extracts to nothing must not read as done.
+                if extract_log.is_dead(word, p, e.get("start", 1), e.get("end", -1)):
+                    dead_here = True
+                    continue
+                mark(word, "ready", "acquired")
+                break
+            else:
+                mark(word, "fetch", "dead-clip" if dead_here else
+                     (entries[0].get("source") if entries else "acquired"))
 
         # WLASL index. Every instance is examined, not just the first: a word
         # whose instance 0 points at a blocked YouTube URL can still have a
@@ -2650,8 +3146,17 @@ class SignAnimator:
                 continue
             inst, _how = ranked[0]
             p = inst.get("path")
-            if p and Path(p).exists():
+            if p and Path(p).exists() and not extract_log.is_dead(
+                    word, p, inst.get("start", 1), inst.get("end", -1)):
                 mark(word, "ready", "local_video")
+            elif p and Path(p).exists():
+                # The file is here and the extractor has already got nothing out of
+                # it. Calling that `ready` is the same mistake as counting a shared
+                # lesson clip: `_already_have` reads this tier, so the word would
+                # never be looked for again — and the one thing that could help it
+                # is a different source. Labelled so the drift report can say which
+                # of the fetch words are in this state rather than merely missing.
+                mark(word, "fetch", "dead-clip")
             else:
                 mark(word, "fetch", video_fetcher.source_label(inst.get("url") or ""))
 
@@ -2683,13 +3188,57 @@ class SignAnimator:
         boundaries = []
         skipped = []
         prev_clip = None
+        total = len(resolved_words)
+        # Optional, and deliberately not a constructor argument: only daemon mode
+        # sets it, and only so the API server can tell the browser which word is
+        # being built. Every other caller — the CLI, animate_sentence, the tests —
+        # leaves it unset and pays nothing for it.
+        report = getattr(self, "progress_hook", None)
 
         for i, word in enumerate(resolved_words):
-            raw = self.get_landmarks_for_word(word, force_my_data=force_my_data)
-            clip = trim_and_repair_frames(raw)
+            if report is not None:
+                # Before the work, not after. get_clip_for_word is the slow call —
+                # decode plus MediaPipe on a cache miss — so reporting on the way
+                # out would leave the first word unannounced across the longest
+                # single wait in the request, which is exactly the moment the user
+                # decides the page has hung.
+                #
+                # Wrapped, and disarmed on failure: progress is decoration on a job
+                # that has already been paid for, and must never be able to fail a
+                # render or spend the rest of the sentence raising the same error.
+                try:
+                    report(i + 1, total)
+                except Exception:
+                    report = None
+            clip, had_source = self.get_clip_for_word(word, force_my_data=force_my_data)
 
             if not clip:
-                reason = "no_data" if raw is None else "no_valid_frames"
+                if had_source:
+                    reason = "no_valid_frames"
+                elif word in (getattr(self, "_dead_local", None) or ()):
+                    # The clip is on this machine and the extractor gets nothing
+                    # out of it. Reported apart from "acquiring" because the two
+                    # want opposite things to happen next: this word does not need
+                    # downloading again, it needs a *different* source, and the
+                    # server force-enqueues on this reason to say so. Before the
+                    # split it arrived as "acquiring", so the UI promised a
+                    # download that had already happened and could not help.
+                    reason = "dead_clip"
+                elif word in (getattr(self, "_pending_words", None) or ()):
+                    # There is a source for this word, it just is not on this
+                    # machine yet. Worth distinguishing: the caller can say
+                    # "getting it" instead of "not in the dataset", and the word
+                    # signs on the next attempt once the acquirer lands it.
+                    reason = "acquiring"
+                elif word in (getattr(self, "_budget_stopped", None) or ()):
+                    # The clip is here and usable; this request simply ran out of
+                    # extraction time before reaching it. Nothing to download and
+                    # nothing to repair, so the only correct thing to do with this
+                    # skip is retry it — which is why the server treats this reason
+                    # as "do not cache" rather than as a missing clip.
+                    reason = "render_budget"
+                else:
+                    reason = "no_data"
                 logger.warning(f"Word '{word}' produced no renderable frames ({reason})")
                 skipped.append({"word": word, "reason": reason})
                 continue
@@ -3253,13 +3802,149 @@ if __name__ == "__main__":
             f"({_ready_count} ready, {len(renderable_vocab) - _ready_count} need fetch)"
         )
 
-        print(json.dumps({
+        # ── Background acquisition ───────────────────────────────────────────
+        # Words nothing can sign yet are handed to a worker thread that goes
+        # looking for a clip. It never touches MediaPipe and it stands down while
+        # a request is fetching, so it cannot slow a translation down; see
+        # acquire_queue.py. When it lands one the word joins this process's live
+        # vocabulary — no restart, no re-export — and an event goes up to the API
+        # so the gloss layer stops dropping the word.
+        stdout_lock = threading.Lock()
+
+        def emit(payload):
+            with stdout_lock:
+                print(json.dumps(payload))
+                sys.stdout.flush()
+
+        # ── Per-word render progress ─────────────────────────────────────────
+        # Frame building is the one stretch of a request that runs for seconds and
+        # has a countable unit of work, so it is the only stretch worth reporting
+        # item by item. The API server maps these onto the head of its queue — the
+        # daemon renders one request at a time, so no correlation id is needed —
+        # and forwards them to the status pill.
+        #
+        # Two things this deliberately does not send. No `command` field, because
+        # the server checks for one first and would file this as a control reply.
+        # And no word: the pill sits directly beside the input box, so quoting the
+        # user's own sentence back at them there is noise at best.
+        #
+        # This is also why the two existing `print`s in the render path are not
+        # progress. Neither is flushed, so both arrive batched at whatever flushes
+        # next — which is this emit, at completion. A progress message has to be
+        # written through the same locked, flushed path as every other one.
+        def report_progress(index, total):
+            emit({"status": "progress", "stage": "rendering",
+                  "index": index, "total": total})
+
+        animator.progress_hook = report_progress
+
+        # The worker hands finished words over; only this thread folds them into the
+        # vocabulary. That is not defensive tidiness: resolve_word's fuzzy fallback
+        # does `sorted(vocabulary_set)` (L303), and a set that grows mid-iteration
+        # raises "Set changed size during iteration" — a lands-at-random crash in a
+        # live translation. `sorted(vocab_tiers.items())` in the vocab command below
+        # is the same hazard. deque.append/popleft are atomic, so the hand-off
+        # itself needs no lock.
+        from collections import deque
+        acquired_inbox = deque()
+
+        def on_acquired(word, entry):
+            acquired_inbox.append((word, entry))
+            # Told immediately even though the fold-in waits for the next request:
+            # the API side keeps its own vocabulary copy and this is what stops the
+            # gloss layer dropping the word. vocabCount is deliberately absent —
+            # from here it would be a count that has not happened yet.
+            emit({"status": "ok", "command": "acquired", "word": word,
+                  "source": (entry or {}).get("source", "acquired")})
+
+        def drain_acquired():
+            """Fold anything the worker landed into the vocabulary. Request thread."""
+            while True:
+                try:
+                    word, entry = acquired_inbox.popleft()
+                except IndexError:
+                    return
+                if entry and entry.get("path"):
+                    animator.word_to_videos.setdefault(word, []).append({
+                        "path": Path(entry["path"]),
+                        "url": entry.get("url", ""),
+                        "video_id": entry.get("video_id", word),
+                        "start": entry.get("start", 1),
+                        "end": entry.get("end", -1),
+                    })
+                vocab_tiers[word] = {
+                    "tier": "ready",
+                    "source": (entry or {}).get("source", "acquired"),
+                }
+                renderable_vocab.add(word)
+
+        def _already_have(word):
+            if vocab_tiers.get(word, {}).get("tier") == "ready":
+                return True
+            # A learned entry means a file for this word is already on disk. Without
+            # this arm, a word acquired before the last restart gets hunted down a
+            # second time, because build_renderable_vocab reads WLASL and the
+            # landmark dirs and knows nothing about extra_sources.json.
+            #
+            # Unless the extractor has already got nothing out of that file, in
+            # which case the word is exactly the one that does need hunting down
+            # again: the download succeeded and the clip is still useless, so the
+            # only thing left to try is another source. See extract_log.
+            return any(
+                e.get("path") and not extract_log.is_dead(
+                    word, e["path"], e.get("start", 1), e.get("end", -1))
+                for e in source_registry.extra_for(word))
+
+        acquirer = acquire_queue.AcquireQueue(
+            known_instances=lambda w: animator.word_to_videos.get(w, []),
+            already_have=_already_have,
+            on_acquired=on_acquired,
+            # _fetch_deadline is set for exactly as long as a request is inside
+            # build_timeline. The request no longer downloads, so the pause is
+            # about CPU now rather than bandwidth — the request's MediaPipe pass
+            # and the worker's want the same cores, and the request is the one
+            # someone is waiting on. The worker gives up waiting after 60 s, so a
+            # busy app cannot starve the queue. A *clicked* word does not wait at
+            # all; see acquire_queue's module docstring.
+            is_busy=lambda: getattr(animator, "_fetch_deadline", None) is not None,
+            # Extract the clip the worker just landed, on the worker's thread, so
+            # `done` means playable. Safe to call from there because _extract_clip
+            # holds animator._extract_lock — one Holistic graph, never two passes
+            # at once. A word with nothing to extract from is not an error here:
+            # the request path still knows how to do it.
+            extract=lambda w, e: animator.extract_acquired(w, e),
+        ).start()
+
+        # The other direction: the render path asking for a word it *can* sign but
+        # not correctly, because the only clip it has is a lesson video shared with
+        # four other words. `force` is required — every check the queue can make
+        # says this word is already renderable, which is true and beside the point.
+        # See _request_reacquire, which asks at most once per word per process.
+        animator.reacquire_hook = lambda w: acquirer.submit([w], force=True)
+
+        # Nothing had ever fed that queue. Every submit call is on a path that has
+        # already failed to sign a word, so the fetch tier — 1771 of 2001 words —
+        # only ever filled in for words somebody had already been told were
+        # missing. That is what "me isn't in dataset" was: 'me' is in the
+        # vocabulary at tier fetch, and no code path had ever downloaded it.
+        #
+        # Off by default for one release so a machine that cannot reach these
+        # hosts, or a user on a metered connection, is not surprised by an hour of
+        # background downloads. SIGNAI_WARM_START=1 turns it on; the admin page's
+        # acquire command is unaffected either way.
+        warmer = None
+        if os.environ.get("SIGNAI_WARM_START", "").strip() not in ("", "0", "false"):
+            fetch_words = [w for w, v in vocab_tiers.items()
+                           if v.get("tier") != "ready"]
+            warmer = warm_start.WarmStart(acquirer, fetch_words).start()
+            logger.info(f"warm start armed for {len(fetch_words)} words")
+
+        emit({
             "status": "ready",
             "message": "SignAnimator daemon started",
             "vocabCount": len(renderable_vocab),
             "readyCount": _ready_count,
-        }))
-        sys.stdout.flush()
+        })
 
         while True:
             try:
@@ -3276,23 +3961,121 @@ if __name__ == "__main__":
             try:
                 req = json.loads(line)
 
+                # Fold in anything the background worker landed since the last
+                # request. Done here, once, on the only thread allowed to touch the
+                # vocabulary — so the vocab command below reports it and this
+                # request can already sign it.
+                drain_acquired()
+
                 # ── Control commands ──
                 command = req.get("command")
                 if command == "vocab":
-                    print(json.dumps({
+                    items = sorted(vocab_tiers.items())
+                    emit({
                         "status": "ok",
                         "command": "vocab",
-                        "count": len(vocab_tiers),
+                        "count": len(items),
                         "words": [
                             {"word": w, "tier": v["tier"], "source": v["source"]}
-                            for w, v in sorted(vocab_tiers.items())
+                            for w, v in items
                         ],
-                    }))
-                    sys.stdout.flush()
+                    })
                     continue
                 if command == "ping":
-                    print(json.dumps({"status": "ok", "command": "ping"}))
-                    sys.stdout.flush()
+                    emit({"status": "ok", "command": "ping"})
+                    continue
+                if command == "acquire":
+                    # Fire-and-forget from the API's point of view: the reply says
+                    # what was taken on, not what was found. Finding takes seconds
+                    # to minutes and arrives later as an "acquired" event.
+                    #
+                    # `urgent` is a person waiting on one word — the dictionary's
+                    # download button. It jumps the queue, ignores the failure
+                    # cooldown and is allowed to try every source rather than the
+                    # first few. `force` says to go looking even though the word
+                    # counts as renderable, which is how a word whose only clip is
+                    # a shared lesson video gets one of its own.
+                    queued = acquirer.submit(
+                        req.get("words") or [],
+                        force=bool(req.get("force")),
+                        urgent=bool(req.get("urgent")),
+                    )
+                    emit({"status": "ok", "command": "acquire", "queued": queued,
+                          "jobs": acquirer.jobs(), **acquirer.status()})
+                    continue
+                if command == "acquire-jobs":
+                    # Every tracked word, not the one that was asked about. The API
+                    # correlates a daemon reply by command name alone, so two clients
+                    # polling different words could be handed each other's answer —
+                    # a reply that carries all of them is correct for whoever gets
+                    # it, which is cheaper than inventing a request id here.
+                    emit({"status": "ok", "command": "acquire-jobs",
+                          "jobs": acquirer.jobs(), **acquirer.status()})
+                    continue
+                if command == "acquire-status":
+                    emit({"status": "ok", "command": "acquire-status",
+                          "warm": warmer.status() if warmer else {"running": False},
+                          **acquirer.status()})
+                    continue
+                if command == "warm":
+                    # Start the background walk of the fetch tier without a
+                    # restart, so the admin page can turn it on and watch
+                    # acquire-status fill in. Idempotent: a second call reports the
+                    # walk already in progress rather than starting a second one.
+                    if warmer is None:
+                        fetch_words = [w for w, v in vocab_tiers.items()
+                                       if v.get("tier") != "ready"]
+                        warmer = warm_start.WarmStart(
+                            acquirer, fetch_words,
+                            delay=float(req.get("delay") or 0.0)).start()
+                    emit({"status": "ok", "command": "warm", **warmer.status()})
+                    continue
+                if command == "forget":
+                    # Drop a word's caches inside the one process that holds them
+                    # in memory. The signature check in get_clip_for_word already
+                    # catches every case where a *source* changed; this covers the
+                    # other direction — someone deleted rendered frames or a .npz
+                    # from outside and wants the next request to rebuild.
+                    #
+                    # Without this the admin page's "clear cache" could only delete
+                    # files, and a long-lived daemon kept serving the clip it had
+                    # already post-processed.
+                    targets = [str(w).lower().strip()
+                               for w in (req.get("words") or []) if str(w).strip()]
+                    choice = getattr(animator, "_cached_clip_choice", None) or {}
+                    seen = getattr(animator, "_word_signatures", None) or {}
+                    asked = getattr(animator, "_reacquire_asked", None) or set()
+                    if targets:
+                        dropped = 0
+                        for w in targets:
+                            if word_cache.forget(w):
+                                dropped += 1
+                            animator.landmark_cache.pop(w, None)
+                            choice.pop(w, None)
+                            seen.pop(w, None)
+                            asked.discard(w)
+                    else:
+                        dropped = word_cache.clear()
+                        animator.landmark_cache.clear()
+                        choice.clear()
+                        seen.clear()
+                        asked.clear()
+                    word_cache.invalidate_flags()
+                    # Which clips more than one word claims. Memoized on the
+                    # landmarks tree's own listing, so it notices anything this
+                    # process or the acquirer writes; a file deleted from outside
+                    # moves its directory's mtime too, but "clear the cache" ought
+                    # not to depend on that being true of every filesystem.
+                    clip_choice.forget()
+                    emit({"status": "ok", "command": "forget",
+                          "words": targets, "dropped": dropped,
+                          **word_cache.stats()})
+                    continue
+                if command == "cache-stats":
+                    emit({"status": "ok", "command": "cache-stats",
+                          "wordCache": word_cache.stats(),
+                          "clipChoice": clip_choice.stats(),
+                          "inMemory": len(getattr(animator, "landmark_cache", {}))})
                     continue
 
                 sentence = req.get("sentence", "")
@@ -3325,7 +4108,16 @@ if __name__ == "__main__":
                         arabic_words = list(english_words)
                 elif words:
                     english_words = words
-                    arabic_words = list(words)
+                    # The API layer sends a caption alongside each gloss when it
+                    # has one. Without honouring it, an Arabic sentence rewritten
+                    # into ASL gloss order would caption every sign in English,
+                    # because the Arabic the user typed no longer appears
+                    # anywhere in the word list.
+                    supplied = req.get("arabic_words") or []
+                    arabic_words = [
+                        supplied[i] if i < len(supplied) and supplied[i] else words[i]
+                        for i in range(len(words))
+                    ]
 
                 if english_words:
                     # ── Split run-together tokens ("hihowru" → hi / how / ru) ──
@@ -3376,49 +4168,54 @@ if __name__ == "__main__":
                         resolved_words.append(resolved)
                         resolved_arabic.append(src_arabic)
 
+                    # Anything the resolver could not place is a word the system
+                    # has no source for yet. Hand it to the background worker on
+                    # the way out — this call only appends to a queue, so it costs
+                    # the response nothing, and the next time anyone asks for the
+                    # word there may well be a clip.
+                    acquirer.submit([m["input"] for m in word_mappings
+                                     if m.get("english") is None])
+
                     if not resolved_words:
-                        print(json.dumps({
+                        emit({
                             "status": "error",
                             "message": "No signable words found",
                             "word_mappings": word_mappings,
-                        }))
-                        sys.stdout.flush()
+                        })
                         continue
 
                     if req.get("mode") == "landmarks":
-                        # Bound the whole request's downloading. The HTTP layer in
-                        # front of this daemon gives up at 60 s and the queue is
-                        # serial, so a sentence full of unfetched words must not be
-                        # allowed to spend more than a fraction of that. Words that
-                        # run out of budget come back as skipped and fetch on the
-                        # next attempt, which is a far better outcome than the whole
-                        # sentence timing out.
-                        animator._fetch_deadline = time.time() + 40.0
-                        try:
-                            # Same timeline builder the sprite path uses, so the two
-                            # modes can never disagree about frame counts or where a
-                            # word starts.
+                        # No downloading, and a bounded amount of local
+                        # extraction. Words that have no clip here yet come back
+                        # as skipped and are handed to the acquirer below, which
+                        # is a far better outcome than a sentence that spends 40
+                        # seconds probing hosts and then times out anyway.
+                        with animator.request_scope():
+                            # Same timeline builder the sprite path uses, so the
+                            # two modes can never disagree about frame counts or
+                            # where a word starts.
                             frames, boundaries, skipped = animator.build_timeline(
                                 resolved_words, resolved_arabic
                             )
-                        finally:
-                            animator._fetch_deadline = None
                         for s in skipped:
                             for m in word_mappings:
                                 if m.get("english") == s["word"] and m.get("status") != "no_animation":
                                     m["status"] = "no_animation"
                                     break
+                        # A word that resolved but had no clip in time is the other
+                        # half of the acquisition case: its sources are either
+                        # missing or were too slow for this request's budget.
+                        acquirer.submit([s["word"] for s in skipped])
 
                         if not frames:
-                            print(json.dumps({
+                            emit({
                                 "status": "error",
                                 "message": "No renderable frames",
                                 "word_mappings": word_mappings,
-                            }))
-                            sys.stdout.flush()
+                            })
                             continue
 
-                        print(json.dumps({
+                        emit({
                             "status": "ok",
                             "mode": "landmarks",
                             "fps": animator.fps,
@@ -3429,26 +4226,21 @@ if __name__ == "__main__":
                             "skipped": skipped,
                             "frames": animator.frames_to_structured(frames),
                             "word_mappings": word_mappings,
-                        }))
-                        sys.stdout.flush()
+                        })
                     else:
-                        animator._fetch_deadline = time.time() + 40.0
-                        try:
+                        with animator.request_scope():
                             manifest = animator.animate_sentence(
                                 resolved_words,
                                 arabic_words=resolved_arabic,
                                 output_frames_dir=output_frames_dir,
                                 pre_resolved=True,
                             )
-                        finally:
-                            animator._fetch_deadline = None
                         if not manifest:
-                            print(json.dumps({
+                            emit({
                                 "status": "error",
                                 "message": "No renderable frames",
                                 "word_mappings": word_mappings,
-                            }))
-                            sys.stdout.flush()
+                            })
                             continue
 
                         for s in manifest.get("skipped", []):
@@ -3456,8 +4248,9 @@ if __name__ == "__main__":
                                 if m.get("english") == s["word"] and m.get("status") != "no_animation":
                                     m["status"] = "no_animation"
                                     break
+                        acquirer.submit([s["word"] for s in manifest.get("skipped", [])])
 
-                        print(json.dumps({
+                        emit({
                             "status": "ok",
                             "mode": "sprite",
                             "totalFrames": manifest["totalFrames"],
@@ -3467,13 +4260,13 @@ if __name__ == "__main__":
                             "word_boundaries": manifest["word_boundaries"],
                             "skipped": manifest["skipped"],
                             "word_mappings": word_mappings,
-                        }))
-                        sys.stdout.flush()
+                        })
                 else:
                     # Nothing mapped at all. Name the words rather than reporting
                     # a bare failure, so the browser can list what it did not
                     # understand instead of blaming the whole sentence.
-                    print(json.dumps({
+                    acquirer.submit(unrecognized)
+                    emit({
                         "status": "error",
                         "message": (
                             "No signable words found" if unrecognized
@@ -3489,11 +4282,21 @@ if __name__ == "__main__":
                             }
                             for w in unrecognized
                         ],
-                    }))
+                    })
             except Exception as e:
                 import traceback
-                print(json.dumps({"status": "error", "message": str(e), "traceback": traceback.format_exc()}))
-            sys.stdout.flush()
+                emit({"status": "error", "message": str(e),
+                      "traceback": traceback.format_exc()})
+
+        # stdin closed — the API server has gone away. The extraction path holds
+        # one Holistic graph open for the life of the process now rather than
+        # building one per candidate clip, so this is the one place that closes it.
+        animator.release_extractor()
+        # Flush how far the fetch-tier walk got, so a restart resumes instead of
+        # re-probing everything it already tried. The acquire worker is a daemon
+        # thread and needs no such courtesy.
+        if warmer is not None:
+            warmer.stop()
 
     # ── Default test suite ──
 

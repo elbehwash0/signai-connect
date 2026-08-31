@@ -56,13 +56,19 @@ export {
     Clapperboard as MovieFilter,
     ListVideo as FeaturedPlayList,
     Circle as FiberManualRecord,
+    Circle as RadioButtonUnchecked,
     LoaderCircle as ProgressActivity,
+    Volume2 as VolumeUp,
 
     /* domain: signing, translation, learning */
     Languages as Translate,
     Hand as Gesture,
     Hand as BackHand,
     Hand as WavingHand,
+    /* A hand held in a specific configuration rather than an open palm. The
+       dictionary is a list of handshapes, so its icon is a handshape — the
+       previous A-Z book said the entries were spelled rather than signed. */
+    HandMetal as Handshape,
     Speech as RecordVoiceOver,
     GraduationCap as School,
     BookOpen as MenuBook,

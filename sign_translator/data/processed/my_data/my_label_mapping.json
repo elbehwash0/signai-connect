@@ -1,0 +1,36 @@
+{
+  "word_to_idx": {
+    "at": 0,
+    "good": 1,
+    "hello": 2,
+    "home": 3,
+    "how": 4,
+    "i": 5,
+    "sad": 6,
+    "where": 7,
+    "you": 8
+  },
+  "idx_to_word": {
+    "0": "at",
+    "1": "good",
+    "2": "hello",
+    "3": "home",
+    "4": "how",
+    "5": "i",
+    "6": "sad",
+    "7": "where",
+    "8": "you"
+  },
+  "num_classes": 9,
+  "word_translations": {
+    "at": "في",
+    "good": "جيد",
+    "hello": "مرحبًا",
+    "home": "البيت",
+    "how": "كيف",
+    "i": "أنا",
+    "sad": "حزين",
+    "where": "أين",
+    "you": "أنت"
+  }
+}

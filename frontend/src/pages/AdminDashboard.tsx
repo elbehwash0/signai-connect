@@ -11,6 +11,7 @@ import UserAvatar from '../components/UserAvatar';
 import AIToolsPanel from '../components/AIToolsPanel';
 import UserManagementPanel from '../components/UserManagementPanel';
 import { fetchAvailableWords } from '../lib/signApi';
+import { writeSession } from '../lib/session';
 import { useToast } from '../components/ui/ToastStack';
 import api from '../api';
 
@@ -170,8 +171,15 @@ export default function AdminDashboard() {
                 .then((res) => {
                     setAdminName(res.data.userName);
                     setIsSuperAdmin(Boolean(res.data.isSuperUser));
-                    localStorage.setItem('user_name', res.data.userName);
-                    localStorage.setItem('profile_picture', res.data.userAvatar);
+                    /* writeSession rather than two setItem calls: it dispatches
+                       the session-change event, so the header picks up a rename
+                       without a reload, and it coerces a missing avatar to '' —
+                       `setItem(k, undefined)` stored the string "undefined",
+                       which then rendered as a broken image. */
+                    writeSession({
+                        user_name: res.data.userName,
+                        profile_picture: res.data.userAvatar,
+                    });
                 })
                 .catch(() => {
                     /* The header still shows the cached name. */
@@ -297,10 +305,23 @@ export default function AdminDashboard() {
                                                 </th>
                                             </tr>
                                         </thead>
-                                        <tbody>
+                                        {/* `data-reveal-watch`: the posts are fetched, so at the
+                                            instant the route reveal walks this page the only row
+                                            here is the empty state — and `<table>` is a walk stop
+                                            anyway, so the rows arrived flat while every other
+                                            block on the page resolved out of a blur. Watched, they
+                                            arrive row by row, and the same applies to filtering by
+                                            the search field above. */}
+                                        <tbody data-reveal-watch>
                                             {shown.map((post) => (
                                                 <tr
                                                     key={post.id}
+                                                    /* Fade and lift, no blur. A `filter` on a table
+                                                       row makes it a stacking context and re-
+                                                       rasterises a box whose borders are collapsed
+                                                       with its neighbours', which is a lot of risk
+                                                       for a radius nobody reads on a 56px row. */
+                                                    data-reveal="plain"
                                                     className="border-b border-line last:border-0 transition-colors duration-200 hover:bg-surface-hover"
                                                 >
                                                     <td className="p-4">

@@ -1,0 +1,48 @@
+# ══════════════════════════════════════
+# SignAI Connect — .gitattributes
+# ══════════════════════════════════════
+#
+# Without this file, line endings are whatever each clone's core.autocrlf
+# happens to be. This machine has it on, so every text file was about to be
+# committed as CRLF — and the next person to clone on Linux or macOS would see
+# all 400-odd files as fully rewritten, with no way to read a real diff.
+#
+# `text=auto` stores LF in the repository and leaves the working tree alone: git
+# still checks out CRLF here because core.autocrlf says so, so nothing on this
+# disk changes. Deliberately no `eol=lf` on the wildcard — that would force LF
+# into the working copy and rewrite every file locally for no benefit.
+
+* text=auto
+
+# ── Files where the ending is not cosmetic ─────────────────────────────────
+# cmd.exe reads a .bat line at a time and can mis-parse labels and `goto` when
+# the file is LF-only, so start-all.bat must arrive as CRLF on any platform.
+# The .ps1 launchers are Windows-only too and go with them.
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# The mirror image: a shell script with CRLF fails as `bad interpreter: no such
+# file or directory`, because the \r becomes part of the interpreter path. There
+# is no .sh in the repository yet — backend/build.sh is planned for the Render
+# deploy — and this is here so that the first one cannot be born broken.
+*.sh   text eol=lf
+
+# ── Binary, stated rather than guessed ────────────────────────────────────
+# Git's own heuristic (NUL byte in the first 8 KB) would classify all of these
+# correctly today. Naming them anyway because the cost of it ever guessing wrong
+# on a .npy is silent corruption of landmark data that still loads and animates
+# incorrectly — a failure nobody would trace back to line endings.
+*.npy  binary
+*.npz  binary
+*.pkl  binary
+*.mp4  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.ico  binary
+*.woff binary
+*.woff2 binary
+*.pdf  binary
+*.pptx binary

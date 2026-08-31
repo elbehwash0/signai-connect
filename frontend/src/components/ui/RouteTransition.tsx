@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { routeContainerFor, routeTimings, type RouteFeel } from '../../lib/motion';
-import { playEnter, playExit, type RevealHandle, type RevealOpts } from '../../lib/routeReveal';
+import { playEnter, playExit, revealSpan, type RevealHandle, type RevealOpts } from '../../lib/routeReveal';
+import { scrollToId } from '../../lib/smoothScroll';
 import { useReducedMotionSafe } from '../../lib/useReducedMotionSafe';
 
 /**
@@ -39,10 +40,10 @@ import { useReducedMotionSafe } from '../../lib/useReducedMotionSafe';
  * So the mount is moved to the front. Both containers are in the tree at once:
  * the new page mounts on the *first* frame of the transition, while the old one
  * is still fully visible, and its cost is paid behind something the reader can
- * see. Nothing about the picture changes — the container's entrance carries the
- * exit and the beat as a `delay` (see `routeContainerFor`), and the content lead
- * carries the same offset — but the gap is now a fixed 400ms of the old page
- * fading rather than 400ms plus however heavy the next page happens to be.
+ * see. And with the wait removed entirely (`ROUTE_WAIT: 0`) there is no interval
+ * left in which neither page is on screen: the old page fades out on top while the
+ * new one fades in underneath it, so what used to be 400ms of nothing plus however
+ * heavy the next page happened to be is now a straight dissolve.
  */
 
 const NOOP: RevealHandle = { cancel() {} };
@@ -57,6 +58,16 @@ const SETTLE = 1600;
 
 /** Grace after a ghost's exit should have ended before it is force-hidden. */
 const GHOST_SLACK = 240;
+
+/**
+ * The empty beat in front of the content, overridden to nothing.
+ *
+ * `FeelToken.gap` — 70ms at `cinematic` — is part of a fade-*through*: the old page
+ * has gone, nothing happens for a moment, the new one begins. The two pages dissolve
+ * into each other now, so there is no empty moment to sit in, and paying for one
+ * anyway would put the content 70ms behind the container it lives in.
+ */
+const NO_BEAT = 0;
 
 /**
  * Hoisted, and load-bearing rather than tidy.
@@ -75,8 +86,11 @@ const CONTAINER_STYLE = {
     // so the movement reads at the top where the eye is.
     transformOrigin: '50% 18%',
     // The floor is what makes a short page still fill the viewport, so the
-    // footer sits at the bottom of the screen rather than half-way up it.
-    minHeight: 'calc(100svh - var(--header-h))',
+    // footer sits at the bottom of the screen rather than half-way up it. The
+    // whole viewport, not the viewport less the header: the header is out of
+    // flow, and the room for it is this element's own top padding (`App.tsx`),
+    // so it is inside the box being measured here.
+    minHeight: '100svh',
 };
 
 /**
@@ -91,6 +105,17 @@ const CONTAINER_STYLE = {
  * frame; and the scroll reset that follows cannot move the outgoing page,
  * because a fixed element does not scroll. That last one is why this is `fixed`
  * and not `absolute`.
+ *
+ * The rect is taken raw, and it used to be corrected by a signed `shift`. The
+ * header was conditionally rendered in flow above these containers, so on the four
+ * navigations into or out of `/login` and `/signup` React had already added or
+ * removed 88px of chrome by the time this measured — and pinned at the raw rect the
+ * page the reader was watching leave snapped by the header's height on the first
+ * frame of its exit. Correcting the pin held that page still and moved the flash
+ * one element over: the 88px it no longer covered showed the incoming page instead.
+ * The header is `position: fixed` now and each container reserves its own room for
+ * it, so no navigation changes the space above these elements and there is nothing
+ * left to correct. See the `CONTAINER` note in `App.tsx`.
  *
  * `inert` rather than a `pointer-events` rule alone: this is a picture of a page
  * that no longer exists, so it must not be clickable, must not be reachable by
@@ -132,16 +157,20 @@ export default function RouteTransition({
     // and its exit never resolves — see `CONTAINER_STYLE` above.
     const container = useMemo(() => routeContainerFor({ feel, reduced }), [feel, reduced]);
     const timings = useMemo(() => routeTimings({ feel, reduced }), [feel, reduced]);
+    /** The content half's own length, for the ambient release below. */
+    const span = useMemo(() => revealSpan({ feel, reduced }), [feel, reduced]);
 
     /* Mirrors of the two values above, for the imperative half. `attach` runs
        during a commit rather than in a render, so it cannot close over props
        without being rebuilt every time they change — and rebuilding it is
        exactly what makes React detach and re-attach the ref, which would run a
        whole transition again on an unrelated re-render. */
-    const opts = useRef<RevealOpts>({ feel, reduced });
-    opts.current = { feel, reduced };
+    const opts = useRef<RevealOpts>({ feel, reduced, gap: NO_BEAT });
+    opts.current = { feel, reduced, gap: NO_BEAT };
     const ms = useRef(timings);
     ms.current = timings;
+    const tail = useRef(span);
+    tail.current = span;
 
     /** The container holding the page that is arriving, or has arrived. */
     const node = useRef<HTMLDivElement | null>(null);
@@ -242,11 +271,15 @@ export default function RouteTransition({
             node.current = el;
             const cold = coldMount.current;
             coldMount.current = false;
-            const { exit, hold, enter } = ms.current;
+            const { exit, lead, enter } = ms.current;
 
             if (leaving && leaving !== el) {
                 pin(leaving);
-                markAnimating(exit + hold + enter);
+                // The whole transition, content included — not just the container's
+                // 616ms, which released the background while the page was still
+                // resolving and put the aurora back to full rate in the middle of
+                // the most expensive frames of the reveal.
+                markAnimating(lead + Math.max(enter, tail.current));
                 // Not cancelled if a third page arrives mid-flight: a page that
                 // is already leaving should carry on leaving. Its animations are
                 // done in `exit` ms and its node is unmounted after that.
@@ -261,13 +294,44 @@ export default function RouteTransition({
                 }, exit + GHOST_SLACK);
             }
 
-            /* The scroll reset. It has to run before `playEnter` measures the
-               fold — a walk taken at the old page's offset classifies most of the
-               new page as below it and defers half the page to a scroll that
-               never comes — and it has to run after `pin`, which is what stops it
-               dragging the outgoing page up the document under the reader. A hash
-               is left alone; the target page scrolls to its own anchor. */
-            if (!window.location.hash) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+            /* Where the incoming page starts, and it has to happen here — between
+               the pin and the reveal.
+
+               After `pin`, because a `position: fixed` ghost cannot be dragged by a
+               scroll, and before `playEnter`, because a walk taken at the old page's
+               offset classifies most of the new page as below the fold and defers
+               half of it to a scroll that never comes.
+
+               A hash is a jump to a section rather than to the top, and it is
+               performed *here* rather than by the page that owns the section. That
+               is the fix for "if im in another page when i go to the about and how it
+               works … it takes so much time": `LandingPage` used to do this in its own
+               layout effect, and React runs a child's layout effects before the
+               parent's ref callback — so the window had already been scrolled
+               hundreds or thousands of pixels by the time `pin` measured the page
+               being left, which pinned it that far off screen. The reader saw the old
+               page vanish instantly and the new one resolve out of an empty frame,
+               with no crossfade to carry the change: exactly "it takes so much time".
+
+               `approach` is the last third of the report. Landing flat on the
+               section was correct and it was fast, and it still did not match
+               "opening the landing page and scrolls to the choosed section" —
+               because that describes three things and a reader was shown two. The
+               full travel is not available to animate: the page has not arrived,
+               and the distance from the offset of the page being left is not a
+               distance on this one. So the new page opens 140px short of the
+               heading and closes that gap over 420ms, inside the 616ms enter,
+               which costs no time the reader was not already spending. Under
+               reduced motion it lands flat, which is also `scrollToId`'s
+               behaviour for the same flag.
+
+               Scoped to `el` because for the length of a transition there are
+               two pages in the document, and `false` (no such section) falls back
+               to the top rather than leaving the reader at the old page's offset. */
+            const hash = window.location.hash.slice(1);
+            if (!hash || !scrollToId(hash, { reduced: opts.current.reduced, approach: 140, within: el })) {
+                window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+            }
 
             /* Required, not tidiness: `cancel()` disconnects the outgoing
                reveal's IntersectionObserver and its failsafe timer, and clears
@@ -285,31 +349,32 @@ export default function RouteTransition({
                    a `willChange` motion value of its own — so this is written as
                    a plain style and cleared the same way. */
                 el.style.willChange = opts.current.reduced ? 'opacity' : 'opacity, transform';
-                /* The new page is mounted, laid out and invisible for the exit
-                   and the beat. A click in that window must not land on a control
-                   the reader cannot see, and the outgoing page is `inert`, so for
-                   those 400ms nothing under the header is clickable — which is
-                   the honest state of a page that is mid-change. */
-                el.style.pointerEvents = 'none';
-                beatTimer.current = window.setTimeout(() => {
-                    el.style.pointerEvents = '';
-                }, exit + hold);
+                /* A click must not land on a control the reader cannot see yet. At
+                   `ROUTE_WAIT: 0` there is no such window — the incoming page starts
+                   arriving on the first frame — so the guard is only armed when the
+                   arithmetic actually produces one, rather than setting and clearing
+                   `pointer-events` across a zero-length timeout on every navigation. */
+                if (lead > 0) {
+                    el.style.pointerEvents = 'none';
+                    beatTimer.current = window.setTimeout(() => {
+                        el.style.pointerEvents = '';
+                    }, lead);
+                }
                 enterTimer.current = window.setTimeout(() => {
                     el.style.willChange = '';
-                }, exit + hold + enter);
+                }, lead + enter);
                 moveFocus(el);
             }
 
-            /* `offset` holds the content reveal back by exactly the outgoing
-               page's exit, which is what keeps the picture identical to the
-               version that waited for it: the page mounts 400ms earlier than it
-               used to and still arrives on the frame it always did. On a cold
-               load there is nothing to wait for and nothing to reveal — only the
-               scroll observer is armed. */
+            /* `offset` holds the content reveal back to its own container's
+               entrance, so the two halves of the transition land together
+               whether that entrance waits for the outgoing page in full or
+               dissolves into it. On a cold load there is nothing to wait for and
+               nothing to reveal — only the scroll observer is armed. */
             live.current = playEnter(el, {
                 ...opts.current,
                 scrollOnly: cold,
-                offset: cold ? 0 : exit,
+                offset: cold ? 0 : lead,
             });
         },
         [markAnimating, moveFocus],

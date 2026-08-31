@@ -3,12 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import PageShell, { PageHeading } from '../components/ui/PageShell';
 import Button, { Arrow, ButtonLink } from '../components/ui/Button';
-import UserAvatar from '../components/UserAvatar';
 import GlowCard from '../components/ui/GlowCard';
 import { fetchDictionaryWords } from '../lib/signApi';
 import { readUnits, nextUnit, signsReached, signsDone, UNIT_WORDS, type Unit } from '../lib/lessons';
 import { spring, useMotion } from '../lib/motion';
-import api from '../api';
+import { useAuth } from '../lib/auth';
 import {
     Translate,
     Videocam,
@@ -156,6 +155,29 @@ function readList(key: string): StoredSentence[] {
     }
 }
 
+/**
+ * Both translators' saved sentences, newest first.
+ *
+ * Extracted from the focus effect below so the *first* render can have it, which
+ * is a transition fix rather than a tidy-up. `localStorage` is synchronous, but
+ * an effect is not: it runs after the commit, so the route reveal — which walks
+ * the page during that commit — saw the "Nothing saved yet" placeholder and
+ * nothing else. The list then replaced it a frame later, unanimated, and the
+ * recent-sentences card was the one block on the dashboard that popped in flat
+ * while every other card resolved out of a blur. Read in the `useState`
+ * initialiser it is simply there, the way `units` and `streak` already are.
+ */
+function readSentences(myId: string): Sentence[] {
+    const typed = readList(myId ? `signai_text_convs_user_${myId}` : 'signai_text_convs');
+    const signed = readList(
+        myId ? `signai_translation_history_user_${myId}` : 'signai_translation_history',
+    );
+    return [
+        ...typed.map((s): Sentence => ({ ...s, source: 'typed' })),
+        ...signed.map((s): Sentence => ({ ...s, source: 'signed' })),
+    ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+}
+
 const RELATIVE = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 
 /** "just now" / "8 minutes ago" / "yesterday" / a date, from an ISO timestamp. */
@@ -204,8 +226,13 @@ export default function UserDashboard() {
 
     const myId = localStorage.getItem('user_id') || '';
 
-    const [name, setName] = useState(() => localStorage.getItem('user_name') || '');
-    const [avatar, setAvatar] = useState(() => localStorage.getItem('profile_picture') || '');
+    /* The greeting's name comes from the session hook, which already re-reads the
+       profile from the database and keeps localStorage honest for the whole app.
+       This page used to hold its own `name`/`avatar` state and make the same
+       `/users/:id/profile/` request beside it — a second source of truth for the
+       same two strings, and the pair that fed the duplicate profile pill this
+       heading used to carry. */
+    const { name } = useAuth();
 
     /* ── Streak ──
        Real: written by the sign-in page and rolled over here, because the
@@ -214,28 +241,9 @@ export default function UserDashboard() {
     const [streak, setStreak] = useState(() => readStreak(myId));
 
     const [units, setUnits] = useState<Unit[]>(() => readUnits(myId));
-    const [sentences, setSentences] = useState<Sentence[]>([]);
+    const [sentences, setSentences] = useState<Sentence[]>(() => readSentences(myId));
     const [dict, setDict] = useState<{ total: number; ready: number } | null>(null);
     const [dictDown, setDictDown] = useState(false);
-
-    // Name and picture come from the database rather than only from localStorage,
-    // so editing them on the profile page is reflected here on the next visit.
-    useEffect(() => {
-        if (!myId) return;
-        api.get(`/users/${myId}/profile/`)
-            .then((res) => {
-                const fullName: string = res.data.userName || '';
-                const pic: string = res.data.userAvatar || '';
-                setName(fullName);
-                setAvatar(pic);
-                localStorage.setItem('user_name', fullName);
-                localStorage.setItem('profile_picture', pic);
-            })
-            .catch(() => {
-                // Keep the cached name. A failed profile read is not worth an
-                // error banner on a page that still works without it.
-            });
-    }, [myId]);
 
     useEffect(() => {
         if (!myId) return;
@@ -260,21 +268,13 @@ export default function UserDashboard() {
         localStorage.setItem(lastKey, today);
     }, [myId]);
 
-    // Read on mount and again whenever the tab regains focus, so finishing a
-    // lesson or saving a sentence in another tab is not shown as stale.
+    // Re-read whenever the tab regains focus, so finishing a lesson or saving a
+    // sentence in another tab is not shown as stale. The first values come from
+    // the `useState` initialisers above, not from here — see `readSentences`.
     useEffect(() => {
         const read = () => {
             setUnits(readUnits(myId));
-            const typed = readList(myId ? `signai_text_convs_user_${myId}` : 'signai_text_convs');
-            const signed = readList(
-                myId ? `signai_translation_history_user_${myId}` : 'signai_translation_history',
-            );
-            setSentences(
-                [
-                    ...typed.map((s): Sentence => ({ ...s, source: 'typed' })),
-                    ...signed.map((s): Sentence => ({ ...s, source: 'signed' })),
-                ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()),
-            );
+            setSentences(readSentences(myId));
         };
         read();
         window.addEventListener('focus', read);
@@ -304,17 +304,6 @@ export default function UserDashboard() {
             <PageHeading
                 title={firstName ? `Welcome back, ${firstName}` : 'Welcome back'}
                 subtitle="Type a sentence and watch it signed, sign to your camera and read it back, or carry on with the unit you are in."
-                action={
-                    <Link
-                        to={myId ? `/profile/${myId}` : '/login'}
-                        className="tile group inline-flex items-center gap-3 rounded-full border border-line bg-card pl-1.5 pr-4 py-1.5"
-                    >
-                        <UserAvatar url={avatar} name={name || 'You'} userId={myId} className="size-9" />
-                        <span className="text-body-sm font-medium text-ink-2 transition-colors duration-200 group-hover:text-ink">
-                            My profile
-                        </span>
-                    </Link>
-                }
             />
 
             <div className="space-y-4 sm:space-y-5">
@@ -372,7 +361,7 @@ export default function UserDashboard() {
                             <Fact icon={Videocam}>Asks for your camera</Fact>
                             <Fact icon={VolumeUp}>Can speak the result</Fact>
                         </div>
-                        <ButtonLink to="/translation" size="lg" className="mt-4 w-full sm:w-auto" withArrow>
+                        <ButtonLink to="/translation" size="lg" className="mt-4 w-full sm:w-auto">
                             Open the camera
                         </ButtonLink>
                     </FeatureCard>
@@ -713,36 +702,64 @@ function FeatureCard({
      * orientation — one hand lies along the card, the other stands up it — so a
      * single box would letterbox one of them into a strip. Negative vertical
      * margins are how the tall one exceeds its flex row without making the card
-     * taller than its neighbour; `.border-glow-inner` clips whatever spills.
+     * taller than its neighbour.
      *
      * The negative right margins pull each render most of the way into the
      * card's padding, so it reaches for the edge the way the mockup's do without
      * the cuff actually touching it. Both renders are whole — nothing here is
      * relying on a clip to hide a cut.
+     *
+     * Which is what lets the card stop clipping. At rest the tall render's box
+     * starts 20px below the card's top edge; on hover the three transform layers
+     * compound to 1.125 and translate up 26px, so its top reaches about 25px
+     * *above* that edge. The card used to cut it there — a hand sliced flat along
+     * a horizontal line, on the one card whose render is tall enough to reach.
+     * With `escape` it crosses the border instead, carrying its own silhouette
+     * shadow with it, and the wash and spheres behind it stay cropped to the card
+     * because they are passed as `decor`.
      */
     artClass?: string;
     children: ReactNode;
 }) {
     return (
         <section aria-labelledby={titleId} className="flex">
-            <GlowCard className="w-full" inner="tile group flex flex-col p-6 sm:p-9">
-            {/* The stretched link. First child, so it sits under everything that
-                follows and never intercepts a control's click. */}
+            {/* `tile` belongs on the card, not on the padded box inside it — the
+                lift has to move the border, the background and the glow with the
+                content, and only this element carries all four. See the `.tile`
+                block in index.css. */}
+            <GlowCard
+                className="tile w-full"
+                inner="flex flex-col p-6 sm:p-9"
+                /* The render leaves this card on hover — see the note on `escape`
+                   in `GlowCard`, and `artClass` below for how far. */
+                escape
+                decor={
+                    <>
+                        {/* The only decoration on the page: a soft bloom of the
+                            accent in the corner the eye lands on first. It is a
+                            wash, not a picture, so it cannot claim anything the app
+                            does not do.
+
+                            224px across, hung 64px right and 96px above the card's
+                            corner: it is a corner bloom *because* it is cropped,
+                            and uncropped it is a blue disc floating off the card.
+                            Hence `decor` rather than a child. */}
+                        <span className="absolute -right-16 -top-24 h-56 w-56 rounded-full bg-accent/[0.07] blur-2xl" />
+
+                        {/* Clipped for a second reason as well as the first: hover
+                            scales the whole group 1.14 about its centre, which
+                            carries the outermost spheres past the card's edge. */}
+                        <CardOrbs orbs={orbs} dust={dust} />
+                    </>
+                }
+            >
+            {/* The stretched link. First child of the content, so it sits under
+                everything that follows and never intercepts a control's click. */}
             <Link
                 to={to}
                 aria-label={toLabel}
                 className="absolute inset-0 z-0 rounded-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             />
-
-            {/* The only decoration on the page: a soft bloom of the accent in the
-                corner the eye lands on first. It is a wash, not a picture, so it
-                cannot claim anything the app does not do. */}
-            <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-accent/[0.07] blur-2xl"
-            />
-
-            <CardOrbs orbs={orbs} dust={dust} />
 
             {/* Below `sm` the emblem sits here and the eyebrow is pushed right, as
                 before. From `sm` the emblem is gone and a lone flex child with
@@ -821,9 +838,18 @@ function DestinationCard({
 }) {
     return (
         <article className={`flex ${wide ? 'sm:col-span-2 lg:col-span-1' : ''}`}>
-            <Link to={to} className="tile flex w-full">
-                <GlowCard className="w-full" inner="flex flex-col p-5 sm:p-6">
-                <CardOrbs orbs={orbs} />
+            <Link to={to} className="flex w-full">
+                <GlowCard
+                    className="tile w-full"
+                    inner="flex flex-col p-5 sm:p-6"
+                    /* Same as the feature cards, and for the same render. These
+                       three sit in tighter boxes, so the lift only just clears the
+                       24px of padding above them — which is exactly the case the
+                       clip handled worst: a graze reads as a render with a flat top
+                       edge, where a clean break reads as a lift. */
+                    escape
+                    decor={<CardOrbs orbs={orbs} />}
+                >
                 {/* The render leans on the right edge, so the arrow moves down to
                     the readings row rather than fighting it for the corner. The
                     copy below stays full width, which is why swapping a medallion
@@ -944,7 +970,7 @@ function Composer() {
                     aria-describedby="dash-compose-hint"
                     className="min-w-0 flex-1 rounded-xl border border-line bg-page px-4 py-3 min-h-11 text-body-sm text-ink placeholder:text-ink-3 transition-[border-color,box-shadow] duration-200 ease-soft hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
                 />
-                <Button type="submit" disabled={!ready} withArrow className="shrink-0">
+                <Button type="submit" disabled={!ready} className="shrink-0">
                     Sign it
                 </Button>
             </div>
@@ -1121,7 +1147,7 @@ function UnitPanel({
             )}
 
             <div className="p-5 sm:p-6">
-                <ButtonLink to={`/lesson-play?unit=${unit.id}`} className="w-full" withArrow>
+                <ButtonLink to={`/lesson-play?unit=${unit.id}`} className="w-full">
                     {done > 0 ? `Continue · sign ${reached}` : 'Start the unit'}
                 </ButtonLink>
                 <Link
