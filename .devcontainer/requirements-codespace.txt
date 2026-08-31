@@ -1,0 +1,28 @@
+# Python deps for the *browser-testable* slice of SignAI, installed into the
+# Codespace's system Python by .devcontainer/setup.sh. torch is NOT here — it is
+# installed separately as the CPU-only wheel (~190 MB) in setup.sh, because the
+# default `pip install torch` pulls the ~3 GB CUDA build that a container can't use.
+#
+# Deliberately dropped vs sign_translator/requirements.txt (none are on the
+# text-to-sign path, and a Codespace has no webcam to exercise them):
+#   torchvision, torchaudio, scikit-learn, pandas, matplotlib, seaborn  — training/analysis
+#   streamlit                                                           — an alt UI we don't serve
+#   gTTS, SpeechRecognition, pydub                                      — TTS is done in Node; STT unused here
+#   deep-translator                                                     — the animator matches vocab with difflib, not a web API
+
+# What the daemon actually imports at load: cv2, mediapipe, numpy (pose_extractor),
+# PIL + arabic-reshaper + python-bidi (drawing Arabic on frames, in utils/helpers),
+# requests + urllib3 (video_fetcher). Headless OpenCV because there is no X display.
+opencv-python-headless>=4.8.0
+mediapipe==0.10.9
+numpy>=1.24.0,<2          # mediapipe 0.10.9 predates NumPy 2 and crashes against it
+Pillow>=10.0
+arabic-reshaper>=3.0.0
+python-bidi>=0.4.2
+requests>=2.31.0
+urllib3>=2.0.0
+
+# Only reached when a tester types a word not in the corpus, so the acquire path
+# tries to fetch a fresh clip. Small; kept so that path doesn't ImportError.
+yt-dlp>=2024.1.1
+tqdm>=4.65.0

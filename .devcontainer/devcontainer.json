@@ -1,0 +1,35 @@
+{
+  // Opens the whole SignAI stack in a browser-testable GitHub Codespace.
+  // See .devcontainer/setup.sh (one-time install) and start.sh (starts services).
+  "name": "SignAI Connect",
+
+  // Python 3.11: MediaPipe 0.10.9 and the CPU torch wheel both ship cp311 Linux
+  // wheels; 3.12 has no MediaPipe 0.10.9 wheel. `python` here is /usr/local/bin/python.
+  "image": "mcr.microsoft.com/devcontainers/python:3.11",
+
+  // Adds Node 20 + npm for the frontend and the API bridge.
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "20" }
+  },
+
+  // Only Vite is exposed; it proxies everything else internally. Auto-open it.
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": { "label": "SignAI — open this", "onAutoForward": "openBrowser" }
+  },
+
+  // server.js resolves its Python from this (its default is the Windows venv path,
+  // which doesn't exist here); point it at the interpreter setup.sh installed into.
+  "containerEnv": {
+    "SIGNAI_PYTHON": "/usr/local/bin/python"
+  },
+
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postAttachCommand": "bash .devcontainer/start.sh",
+
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "dbaeumer.vscode-eslint"]
+    }
+  }
+}
