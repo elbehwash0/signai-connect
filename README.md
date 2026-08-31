@@ -1,188 +1,200 @@
-<div align="center">
-
 # SignAI Connect
 
-**An AI-powered Arabic Sign Language platform — turn text into sign-language animation, and sign back into text, in real time.**
+Arabic Sign Language translation platform. Type Arabic or English text and get an
+animated sign-language skeleton back; sign into a webcam and get text. Includes a
+browsable dictionary of 2,009 signs.
 
-[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Django](https://img.shields.io/badge/Django-4.2-092E20?logo=django&logoColor=white)](https://www.djangoproject.com/)
-[![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![MediaPipe](https://img.shields.io/badge/MediaPipe-OpenCV-FF6F00?logo=google&logoColor=white)](https://developers.google.com/mediapipe)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](#-license)
+The stack is a React SPA, a Node animation bridge, a Python sign engine and a Django
+auth backend. All four run behind a single origin, so the whole app can be opened and
+tested from one URL with nothing installed locally.
 
-[**▶ Try it online — no install**](#-try-it-online-no-install) &nbsp;·&nbsp; [Features](#-features) &nbsp;·&nbsp; [Architecture](#-architecture) &nbsp;·&nbsp; [Run locally](#-run-locally)
+- [Testing it in the browser](#testing-it-in-the-browser)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Running locally](#running-locally)
+- [Project structure](#project-structure)
+- [Performance](#performance)
+- [License](#license)
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/elbehwash0/signai-connect)
+## Testing it in the browser
 
-</div>
+The repo ships a dev container, so GitHub Codespaces installs the dependencies and
+starts every service for you. It runs on GitHub's free tier, needs no credit card, and
+nothing runs on your own machine.
 
----
+1. Open <https://github.com/elbehwash0/signai-connect>.
+2. Click the green **Code** button above the file list.
+3. In the dropdown, switch from the **Local** tab to the **Codespaces** tab.
+4. Click **Create codespace on main**.
+5. A VS Code editor opens in a new browser tab and begins building. The first build
+   takes roughly 3 to 5 minutes while it installs Python, Node and the sign-engine
+   dependencies. You can watch the progress in the terminal panel at the bottom.
+6. When the build finishes, the servers start on their own. Click the **PORTS** tab in
+   that bottom panel (next to TERMINAL and PROBLEMS).
+7. Find the row for port **5173**, hover over its *Forwarded Address*, and click the
+   globe icon to open it.
+8. The app loads in a new tab. Register an account inside the app to log in.
 
-## Overview
+Step 7 often happens by itself, since the container is configured to open port 5173 as
+soon as it is forwarded. If your browser blocks that popup, follow the step manually.
+If the page is briefly unavailable, Vite is still starting; wait a few seconds and
+refresh.
 
-SignAI Connect translates written Arabic (and English) into an animated sign-language
-skeleton, recognises signs back into text from a webcam, and ships a browsable
-dictionary of **2,000+** signs. The language layer understands Egyptian Arabic slang,
-common phrases and English contractions, and animations are rendered from a curated
-corpus of motion landmarks with sprite-sheet caching for sub-second playback.
+Only port 5173 is exposed. Vite proxies everything else internally, so there are no
+other addresses to configure and no environment variables to set.
 
-The whole stack — a React SPA, a Node animation bridge, a Python sign engine and a
-Django auth backend — runs behind a **single origin**, so it can be opened and tested
-from one URL with nothing installed locally.
+Shortcut: <https://codespaces.new/elbehwash0/signai-connect> goes straight to step 4.
 
-## ✨ Features
+### What works in a Codespace
 
-| | |
-|---|---|
-| 🖐️ **Text → Sign** | Type Arabic or English; watch an animated sign-language skeleton render it word by word. |
-| 📷 **Sign → Text** | Recognise signs from a live webcam feed in real time *(requires a camera — see note below)*. |
-| 📖 **Dictionary** | Browse **2,009** signs with per-word playback controls. |
-| 🧠 **Smart Arabic NLP** | Handles Egyptian slang, multi-word phrases and English contractions, not just literal lookups. |
-| ⚡ **Sprite-sheet rendering** | Animations are cached as sprite sheets for ~15 ms repeat playback. |
-| 👥 **Accounts & community** | Sign up / log in (JWT), profiles, and a shared community feed. |
+Text to Sign, the dictionary, registration and login, profiles, and the community feed
+all work normally.
 
-## 🚀 Try it online (no install)
+Sign to Text does not. It reads a webcam, and a container has no camera attached. Run
+the project [locally](#running-locally) to try that page.
 
-You don't need to download anything or run a server on your own machine — open the
-whole app in a **GitHub Codespace** (free tier, no credit card):
+### Sharing it with people who have no GitHub account
 
-1. Click the **[Open in GitHub Codespaces](https://codespaces.new/elbehwash0/signai-connect)**
-   badge above (or **Code ▸ Codespaces ▸ Create codespace on main**).
-2. Wait ~3–5 min the first time while it installs dependencies and starts every
-   service — this happens once, automatically.
-3. When the **PORTS** tab shows port **5173**, click the 🌐 to open the app. Create an
-   account in-app and start translating.
+Create one Codespace yourself, then in the **PORTS** tab right-click the port 5173 row,
+choose **Port Visibility > Public**, and share the forwarded URL. Anyone with that link
+can use the app for as long as your Codespace stays running.
 
-Everything is proxied through that one port, so there are no URLs to juggle.
-**Text → Sign, the dictionary, sign-up / login and the community feed all work.**
+Testers who follow the steps above instead get their own Codespace on their own free
+GitHub quota, which costs the repository owner nothing.
 
-> [!NOTE]
-> **Sign → Text** is the one feature a Codespace can't run — a container has no camera.
-> [Run it locally](#-run-locally) to try the webcam recogniser.
+## Features
 
-Each tester's Codespace runs on their **own** free GitHub quota, so it costs the repo
-owner nothing and never touches anyone's local machine. To let people try it *without
-even a GitHub account*, open one Codespace yourself, set port 5173 to **Public** in the
-PORTS tab, and share that URL.
+**Text to Sign.** Type Arabic or English and watch an animated skeleton sign it word by
+word. The language layer resolves Egyptian Arabic slang, multi-word phrases and English
+contractions rather than doing literal word-for-word lookups.
 
-## 🏗️ Architecture
+**Sign to Text.** Real-time recognition of signs from a webcam feed.
 
-Four services, one origin. In a Codespace (or any remote host) only the Vite port is
-exposed; it proxies every other path to the services on `localhost`, so nothing is
-cross-origin and a visitor only ever sees one URL.
+**Dictionary.** 2,009 signs, each with its own playback controls.
 
-```mermaid
-flowchart LR
-    U["Browser<br/>(one forwarded URL)"] --> V["Vite<br/>:5173"]
-    V -->|"/api · /media"| D["Django REST + JWT<br/>:8000"]
-    V -->|"/sign-api (allowlisted)"| A["Express bridge<br/>:3001"]
-    V -->|"/sign-ws"| W["WebSocket recogniser<br/>:8002"]
-    A -->|spawns| P["Python animator<br/>OpenCV · MediaPipe"]
-    D --> DB[("SQLite")]
+**Sprite-sheet rendering.** Rendered animations are cached as sprite sheets, so playing
+a word that has been seen before takes about 15 ms.
+
+**Accounts and community.** Registration and login over JWT, user profiles, and a
+shared feed.
+
+## Architecture
+
+Four services, one origin. On a remote host only the Vite port is exposed; it proxies
+every other path to the services on localhost, so nothing is cross-origin and a visitor
+only ever sees one URL.
+
+```
+Browser (one forwarded URL)
+   |
+   v
+Vite :5173
+   |
+   |-- /api, /media ------------> Django REST + JWT  :8000 --> SQLite
+   |-- /sign-api (allowlisted) -> Express bridge     :3001 --> Python animator
+   |                                                           (OpenCV, MediaPipe)
+   `-- /sign-ws ----------------> WebSocket recognizer :8002
 ```
 
-- **`frontend/src/lib/serviceOrigin.ts`** decides, at load, whether to call services by
-  absolute address (served from `localhost`) or by relative path (served from anywhere
-  else) — so the same build works locally and in a Codespace with no config.
-- **`frontend/vite.config.ts`** proxies `/api` and `/media` to Django, `/sign-ws` to the
-  recogniser, and an **allowlist** of `/sign-api` routes to the bridge. The allowlist is
-  security, not tidiness: the bridge has endpoints that spawn processes and open a
-  camera on *its own* machine, and they are deliberately never forwarded.
+`frontend/src/lib/serviceOrigin.ts` decides at load time whether to address the
+services absolutely (when the page came from localhost) or by relative path (when it
+came from anywhere else). One build therefore works both locally and on a remote host
+with no configuration.
 
-## 🧰 Tech stack
+`frontend/vite.config.ts` holds the proxy. `/api` and `/media` go to Django, `/sign-ws`
+to the recognizer, and an explicit allowlist of `/sign-api` routes to the bridge. The
+allowlist is a security boundary rather than housekeeping: the bridge exposes endpoints
+that spawn processes and open a camera on the machine hosting it, and those are
+deliberately never forwarded.
+
+## Tech stack
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | React 18 · TypeScript · Vite 5 · Tailwind CSS · Framer Motion |
-| API bridge | Node.js · Express |
-| Sign engine | Python · OpenCV · MediaPipe · PyTorch (CPU) |
-| Auth & data | Django 4.2 · Django REST Framework · SimpleJWT |
+| Frontend | React 18, TypeScript, Vite 5, Tailwind CSS, Framer Motion |
+| API bridge | Node.js, Express |
+| Sign engine | Python, OpenCV, MediaPipe, PyTorch (CPU) |
+| Auth and data | Django 4.2, Django REST Framework, SimpleJWT |
 | Real-time | WebSocket |
 
-## 💻 Run locally
+## Running locally
 
-Prefer the [Codespace](#-try-it-online-no-install) for a quick look. To run the full
-stack — including the webcam recogniser — on your own machine:
+Use a [Codespace](#testing-it-in-the-browser) for a quick look. Run it locally when you
+want the full stack, including the webcam recognizer.
 
-**Prerequisites:** Node.js 18+, Python 3.10 or 3.11, Git.
+Requirements: Node.js 18 or newer, Python 3.10 or 3.11, Git.
 
 ```bash
-# Clone
 git clone https://github.com/elbehwash0/signai-connect.git
 cd signai-connect
 
-# Frontend + API bridge
+# Frontend and API bridge
 ( cd frontend && npm install )
 ( cd api-server && npm install )
 
 # Python sign engine
 cd sign_translator
 python -m venv venv
-# Windows:            venv\Scripts\activate
-# macOS / Linux:      source venv/bin/activate
+venv\Scripts\activate          # Windows
+# source venv/bin/activate     # macOS or Linux
 pip install -r requirements.txt
 cd ..
 
 # Django backend
 cd backend
 python -m venv venv
-# activate as above, then:
+# activate the same way, then:
 pip install -r requirements.txt
 python manage.py migrate
 cd ..
 ```
 
-**Run all four services:**
+Start all four services at once on Windows:
 
 ```bash
-# Windows — one click:
 .\start-all.bat
 ```
 
-<details>
-<summary>Or start each service manually (any OS)</summary>
+Or start them individually, on any platform:
 
 ```bash
-# 1) Django backend
+# Django backend
 cd backend && python manage.py runserver 8000
 
-# 2) API bridge + animation daemon
+# API bridge and animation daemon
 cd api-server && node server.js
 
-# 3) Frontend dev server
+# Frontend dev server
 cd frontend && npm run dev
 ```
-</details>
 
-Then open **http://localhost:5173**.
+Then open <http://localhost:5173>.
 
-## 📁 Project structure
+## Project structure
 
 ```
 signai-connect/
-├── .devcontainer/     # Codespaces: auto-install + auto-start (browser testing)
-├── frontend/          # React SPA (Vite + Tailwind)
-├── api-server/        # Express bridge + animation daemon
-├── backend/           # Django auth, profiles, community feed
-├── sign_translator/   # Python sign engine
-│   ├── arabic_to_sign/    # Arabic NLP + skeleton animator
-│   ├── config/            # Vocabulary, settings
-│   ├── data/              # Landmark corpus, model data
-│   └── utils/             # Helpers
-├── start-all.bat      # Launch all servers (Windows)
-└── start.ps1          # Launch all servers (PowerShell)
+├── .devcontainer/     Codespaces setup: installs dependencies, starts services
+├── frontend/          React SPA (Vite, Tailwind)
+├── api-server/        Express bridge and animation daemon
+├── backend/           Django auth, profiles, community feed
+├── sign_translator/   Python sign engine
+│   ├── arabic_to_sign/    Arabic NLP and skeleton animator
+│   ├── config/            Vocabulary and settings
+│   ├── data/              Landmark corpus and model data
+│   └── utils/             Shared helpers
+├── start-all.bat      Launch all servers (Windows)
+└── start.ps1          Launch all servers (PowerShell)
 ```
 
-## ⚡ Performance
+## Performance
 
 | Operation | Time |
 |-----------|------|
-| Cached word animation | **~15 ms** |
-| Fresh render (from landmarks) | **300–500 ms** |
-| API cache hit | **~70 ms** |
+| Cached word animation | 15 ms |
+| Fresh render from landmarks | 300 to 500 ms |
+| API cache hit | 70 ms |
 
-## 📄 License
+## License
 
-Released under the [MIT License](#-license).
+MIT.
