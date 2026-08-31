@@ -18,32 +18,81 @@ tested from one URL with nothing installed locally.
 
 ## Testing it in the browser
 
-The repo ships a dev container, so GitHub Codespaces installs the dependencies and
-starts every service for you. It runs on GitHub's free tier, needs no credit card, and
-nothing runs on your own machine.
+The repo ships a dev container, so GitHub Codespaces installs every dependency and
+starts all three servers for you. It runs on GitHub's free tier, needs no credit card,
+and nothing is installed on your own machine.
+
+### Opening it
 
 1. Open <https://github.com/elbehwash0/signai-connect>.
 2. Click the green **Code** button above the file list.
-3. In the dropdown, switch from the **Local** tab to the **Codespaces** tab.
+3. In the dropdown that appears, switch from the **Local** tab to the **Codespaces**
+   tab.
 4. Click **Create codespace on main**.
-5. A VS Code editor opens in a new browser tab and begins building. The first build
-   takes roughly 3 to 5 minutes while it installs Python, Node and the sign-engine
-   dependencies. You can watch the progress in the terminal panel at the bottom.
-6. When the build finishes, the servers start on their own. Click the **PORTS** tab in
-   that bottom panel (next to TERMINAL and PROBLEMS).
-7. Find the row for port **5173**, hover over its *Forwarded Address*, and click the
-   globe icon to open it.
-8. The app loads in a new tab. Register an account inside the app to log in.
+5. A VS Code editor opens in a new browser tab and starts building. The first build
+   takes roughly 3 to 5 minutes while it installs the system libraries, CPU PyTorch,
+   MediaPipe, the Node packages and the Django schema. Progress is printed in the
+   terminal panel at the bottom of the editor.
+6. When the build finishes, the servers start automatically and the terminal prints
+   `SignAI is starting up`. Click the **PORTS** tab in that bottom panel, next to
+   TERMINAL and PROBLEMS.
+7. Find the row for port **5173**, hover over its *Forwarded Address* cell, and click
+   the globe icon.
+8. The app loads in a new browser tab. Register an account inside the app to log in.
 
-Step 7 often happens by itself, since the container is configured to open port 5173 as
-soon as it is forwarded. If your browser blocks that popup, follow the step manually.
-If the page is briefly unavailable, Vite is still starting; wait a few seconds and
+Step 7 usually happens on its own, because the container is configured to open port
+5173 as soon as it is forwarded. Do it manually if your browser blocked the popup. If
+the page is unavailable for a moment, Vite is still booting; wait a few seconds and
 refresh.
 
-Only port 5173 is exposed. Vite proxies everything else internally, so there are no
-other addresses to configure and no environment variables to set.
+Only port 5173 is exposed. Vite proxies everything else internally, so there is nothing
+else to open and no environment variables to set.
 
 Shortcut: <https://codespaces.new/elbehwash0/signai-connect> goes straight to step 4.
+
+### Starting the servers by hand
+
+The servers are started by `.devcontainer/start.sh`, which the container runs for you
+each time you attach. Run it yourself if you stopped the servers, or if the terminal
+never printed `SignAI is starting up`.
+
+Open a terminal in the Codespace with the **TERMINAL** tab, or with Ctrl+` , then:
+
+```bash
+bash .devcontainer/start.sh
+```
+
+The script is safe to run repeatedly. Anything already running is left alone and
+reported as `already on`, so running it a second time doubles as a status check. All
+three services should be listed:
+
+```
+• Django already on :8000
+• API bridge already on :3001
+• Vite already on :5173
+```
+
+Each server writes to its own log, which is the first place to look if a page misbehaves:
+
+```bash
+tail -f /tmp/signai/vite.log        # frontend build and proxy errors
+tail -f /tmp/signai/api-server.log  # animation requests, Python daemon output
+tail -f /tmp/signai/django.log      # auth and API requests
+```
+
+To restart everything from scratch, stop the three processes and run the script again:
+
+```bash
+pkill -f "manage.py runserver"; pkill -f "node server.js"; pkill -f "npm run dev"; pkill -f vite
+bash .devcontainer/start.sh
+```
+
+### Reopening a Codespace you already made
+
+Codespaces stop when idle but keep their state, so you do not have to rebuild. Go to
+<https://github.com/codespaces> (or the **Code > Codespaces** tab on the repo) and click
+the existing Codespace for this repository. It resumes in well under a minute and the
+servers start again on attach.
 
 ### What works in a Codespace
 
