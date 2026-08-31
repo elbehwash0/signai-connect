@@ -2,7 +2,6 @@
  * PORTED VERBATIM from ../motion-lab `src/lib/useReducedMotionSafe.tsx` @ commit
  * 22580a3. Imports only from `react` (React 18.3's `useSyncExternalStore`), so it
  * runs here unchanged. Re-sync from motion-lab rather than hand-editing.
- * See ANIMATION-PROGRESS.md.
  */
 
 /**

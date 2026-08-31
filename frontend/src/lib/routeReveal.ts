@@ -2,7 +2,7 @@
  * Blur-to-clear content reveal — the content half of a route transition, and the
  * same effect again on scroll.
  *
- * Ported from `page-transition-demos.html`'s `revealChildren` / `exitChildren`,
+ * Ported from an earlier standalone page-transition demo's `revealChildren` / `exitChildren`,
  * which is the build the timings were signed off on, and kept numerically
  * identical: every number below is one of that file's bases times a feel
  * multiplier. Three deliberate departures, each recorded where it happens — a

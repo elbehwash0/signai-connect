@@ -1,7 +1,7 @@
 /**
  * PORTED VERBATIM from ../motion-lab `src/lib/transitions.ts` @ commit 22580a3.
  * Do not hand-edit — re-sync from motion-lab (it is generated there by
- * `scripts/gen-transitions.mjs`). See ANIMATION-PROGRESS.md.
+ * `scripts/gen-transitions.mjs`).
  */
 
 /**

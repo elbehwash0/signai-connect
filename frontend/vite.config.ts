@@ -106,7 +106,7 @@ export default defineConfig({
     // re-port from ../motion-lab stays a near-verbatim copy. Exact-match regexes
     // so `motion/react` resolves before the bare `motion` rule and neither
     // rewrites some unrelated `motion/*` subpath. tsconfig `paths` mirrors this
-    // for `tsc`. See ANIMATION-PROGRESS.md.
+    // for `tsc`.
     alias: [
       { find: /^motion\/react$/, replacement: 'framer-motion' },
       { find: /^motion$/, replacement: 'framer-motion' },

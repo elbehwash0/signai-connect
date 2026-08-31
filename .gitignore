@@ -116,3 +116,9 @@ sign_translator/tools/*_report.txt
 
 # TypeScript incremental build cache
 frontend/tsconfig.tsbuildinfo
+
+# Internal working docs — kept on disk, not published. DEPLOY-PLAN.md is the
+# free-hosting roadmap for the deployment being done later; it lives here for
+# reference but a public repo does not need it. The prompt/progress docs that
+# used to sit beside it were removed outright (recoverable from history).
+DEPLOY-PLAN.md
