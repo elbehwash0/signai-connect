@@ -17,15 +17,28 @@ const TONES: Record<BadgeTone, string> = {
 export default function Badge({
     children,
     tone = 'neutral',
+    wrap = false,
     className = '',
 }: {
     children: ReactNode;
     tone?: BadgeTone;
+    /**
+     * Let a long label run onto a second line.
+     *
+     * Off by default, because a badge is normally two or three words and breaking
+     * it mid-phrase reads worse than a single line. The exception is a label that
+     * cannot be shortened — a full job title on the team page — where `nowrap`
+     * pushes the pill straight out of its card at the narrowest three-column
+     * width. Written as an either/or rather than a `whitespace-normal` override in
+     * `className`, since both utilities have the same specificity and which one
+     * won would depend on their order in the generated stylesheet.
+     */
+    wrap?: boolean;
     className?: string;
 }) {
     return (
         <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-micro font-medium whitespace-nowrap ${TONES[tone]} ${className}`}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-micro font-medium ${wrap ? 'whitespace-normal' : 'whitespace-nowrap'} ${TONES[tone]} ${className}`}
         >
             {children}
         </span>
