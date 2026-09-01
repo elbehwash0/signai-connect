@@ -41,8 +41,8 @@ sign_translator/data/processed/fetch_state.json
 # Large data files (downloaded via setup script)
 # The 1,963 WLASL source clips stay out at 861 MB — they are an upstream dataset,
 # re-downloadable, and nothing at runtime reads them. What IS committed is what
-# was extracted *from* them: data/processed/landmarks/ (659 files), my_data/
-# (154), word_cache/ (225) and sfix_data/ (7) — 1,045 files, 59 MB, largest
+# was extracted *from* them: data/processed/landmarks/ (646 files), my_data/
+# (154), word_cache/ (240) and sfix_data/ (10) — 1,050 files, 59 MB, largest
 # single file 8.1 MB. That is the only copy of the acquisition and hand-fixing
 # work and the only thing the animator actually renders. Without it a fresh clone
 # (or a Codespace) starts with an empty vocabulary and text-to-sign renders

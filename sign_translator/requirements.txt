@@ -24,6 +24,16 @@ gTTS>=2.3.0
 SpeechRecognition>=3.10.0
 pydub>=0.25.1
 
+# Realtime bridge (ws_server.py)
+# The transport Sign to Text runs on. It is imported at the top of ws_server.py,
+# so leaving it out of this file did not degrade anything — it stopped the engine
+# from starting at all: a fresh clone installed from here, the page asked the
+# bridge to launch the recognizer, Python died on ModuleNotFoundError before it
+# bound port 8002, and the browser sat retrying a socket that would never open.
+# Capped because ws_server.py calls the legacy `websockets.serve`, which is
+# deprecated upstream and will eventually be removed; 16.x still has it.
+websockets>=12.0,<17
+
 # UI
 streamlit>=1.28.0
 

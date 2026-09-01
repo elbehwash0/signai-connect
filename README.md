@@ -100,11 +100,21 @@ servers start again on attach.
 
 ### What works in a Codespace
 
-Text to Sign, the dictionary, registration and login, profiles, and the community feed
-all work normally.
+Everything the browser can reach: Text to Sign, Sign to Text, the dictionary,
+registration and login, profiles, and the community feed.
 
-Sign to Text does not. It reads a webcam, and a container has no camera attached. Run
-the project [locally](#running-locally) to try that page.
+Sign to Text works because the camera is yours, not the container's. The page
+captures frames in the browser and sends them over the socket, so the recognizer
+never needs a device of its own. Allow the camera prompt when the page asks. The
+engine is started on demand the first time you press start, which takes a few
+seconds.
+
+Two things stay off unless you supply a key, and both say so in the page rather
+than failing: **Log in with Google** needs a client id, and AI sentence rewriting
+needs a Groq key. Without the Groq key the offline rule engine writes the
+sentences instead. The admin tools that record clips or clear caches on the host
+are deliberately not reachable through the forwarded port; they answer with a
+short explanation if you press them.
 
 ### Sharing it with people who have no GitHub account
 

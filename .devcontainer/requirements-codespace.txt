@@ -3,8 +3,8 @@
 # installed separately as the CPU-only wheel (~190 MB) in setup.sh, because the
 # default `pip install torch` pulls the ~3 GB CUDA build that a container can't use.
 #
-# Deliberately dropped vs sign_translator/requirements.txt (none are on the
-# text-to-sign path, and a Codespace has no webcam to exercise them):
+# Deliberately dropped vs sign_translator/requirements.txt (nothing the browser
+# can reach imports them; the ones with a lazy import degrade instead of failing):
 #   torchvision, torchaudio, scikit-learn, pandas, matplotlib, seaborn  — training/analysis
 #   streamlit                                                           — an alt UI we don't serve
 #   gTTS, SpeechRecognition, pydub                                      — TTS is done in Node; STT unused here
@@ -26,3 +26,10 @@ urllib3>=2.0.0
 # tries to fetch a fresh clip. Small; kept so that path doesn't ImportError.
 yt-dlp>=2024.1.1
 tqdm>=4.65.0
+
+# Sign to Text works here too, so its transport belongs in this list. The
+# recognizer reads base64 JPEG frames the browser sends over the socket — the
+# camera is the tester's, not the container's — and everything else it imports
+# (cv2, mediapipe, numpy, torch, PIL/reshaper/bidi) is already above or installed
+# as the CPU torch wheel. Kept in step with sign_translator/requirements.txt.
+websockets>=12.0,<17

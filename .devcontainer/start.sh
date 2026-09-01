@@ -33,8 +33,9 @@ cat <<'MSG'
     → open the PORTS tab, find port 5173, click the 🌐 (Open in Browser).
     → if it says "not available" for a moment, Vite is still booting — refresh.
 
-  Working here: text-to-sign, dictionary, sign-up / login, community feed.
-  Not here:    sign-to-text — it needs a webcam the container doesn't have.
+  Working here: text-to-sign, sign-to-text, dictionary, sign-up / login, feed.
+  Sign-to-text uses your own camera: the browser captures the frames and sends
+  them in, so allow the camera prompt when the page asks for it.
 
   Server logs: /tmp/signai/{django,api-server,vite}.log
 MSG

@@ -83,6 +83,10 @@ export default function TranslationDashboard() {
     const streamRef  = useRef<MediaStream | null>(null);
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const isProcessingRef = useRef(false);
+    // Why the engine refused to start, as reported by the bridge. Held in a ref so
+    // the socket's retry logic can quote it when it gives up: the socket itself
+    // only ever knows that nothing answered on 8002, never the reason.
+    const engineErrorRef = useRef('');
 
     // ── Sync history to localStorage AND Backend ──────────────────────────────
     useEffect(() => {
@@ -256,7 +260,12 @@ export default function TranslationDashboard() {
                     setStatusMsg(`Starting AI engine… retrying in ${delayMs / 1000}s (${remaining} left)`);
                     setTimeout(() => attempt(remaining - 1), delayMs);
                 } else {
-                    setError('Could not connect to the recognition server. Make sure the api-server (port 3001) is running and try again.');
+                    // The bridge knows why the engine is not there; the socket only
+                    // knows that it isn't. Prefer the bridge's reason when we have
+                    // one — telling someone to start the api-server is wrong advice
+                    // when the api-server is exactly what answered.
+                    setError(engineErrorRef.current
+                        || 'Could not connect to the recognition server. Make sure the api-server (port 3001) is running and try again.');
                     setConnectionState('disconnected');
                     setStatusMsg('');
                 }
@@ -302,17 +311,22 @@ export default function TranslationDashboard() {
             if (wsServerState !== 'running') {
                 setWsServerState('starting');
                 setStatusMsg('Launching AI engine…');
+                engineErrorRef.current = '';
                 try {
                     const res  = await fetch(`${SIGN_HTTP_BASE}/api/start-ws-server`, { method: 'POST' });
-                    const data = await res.json();
+                    const data = await res.json().catch(() => ({}));
                     if (data.status === 'running' || data.status === 'already_running') {
                         setWsServerState('running');
                     } else {
                         setWsServerState('error');
+                        engineErrorRef.current = data.message
+                            || 'The recognition engine did not start. Check the api-server log for its output.';
                     }
                 } catch {
                     // api-bridge not available — still try direct WS connection below
                     setWsServerState('error');
+                    engineErrorRef.current = 'The API bridge on port 3001 did not answer, so the '
+                        + 'recognition engine could not be started.';
                 }
             }
 

@@ -85,7 +85,17 @@ const PYTHON_SCRIPT = path.join(SIGN_TRANSLATOR_DIR, 'sign_to_arabic', 'realtime
 // behind the same NDJSON protocol without needing mediapipe installed.
 const SIGN_ANIMATOR_SCRIPT = process.env.SIGNAI_ANIMATOR_SCRIPT
     || path.join(SIGN_TRANSLATOR_DIR, 'arabic_to_sign', 'sign_animator_v2.py');
-const PYTHON_VENV = path.join(SIGN_TRANSLATOR_DIR, 'venv', 'Scripts', 'python.exe');
+// A venv puts its interpreter in a different place per platform: Scripts\python.exe
+// on Windows, bin/python on Linux and macOS. Only the Windows path used to be
+// looked for, so a clone that followed the README on Linux built a perfectly good
+// venv and then never used it — PYTHON_BIN fell through to bare `python`, an
+// interpreter with none of the deps, and every sign feature failed with an import
+// error pointing nowhere near the cause. Both layouts are checked on every
+// platform now, first match wins, so a venv made under WSL or Git Bash counts too.
+const PYTHON_VENV_CANDIDATES = [
+    path.join(SIGN_TRANSLATOR_DIR, 'venv', 'Scripts', 'python.exe'),
+    path.join(SIGN_TRANSLATOR_DIR, 'venv', 'bin', 'python'),
+];
 
 // Create animations directory if it doesn't exist
 if (!fs.existsSync(ANIMATIONS_DIR)) {
@@ -98,7 +108,8 @@ app.use(express.static(PUBLIC_DIR));
 // which is how a check harness stands in a stub for the animator daemon — and
 // also the escape hatch for anyone whose interpreter is not on PATH as `python`.
 const PYTHON_BIN = process.env.SIGNAI_PYTHON
-    || (fs.existsSync(PYTHON_VENV) ? PYTHON_VENV : 'python');
+    || PYTHON_VENV_CANDIDATES.find((p) => fs.existsSync(p))
+    || 'python';
 
 // ── Track the translator (OpenCV) process ──
 let translatorProcess = null;
@@ -2155,6 +2166,22 @@ app.get('/api/health', (req, res) => {
     res.json({ ok: true, uptime: process.uptime() });
 });
 
+// Turns a dead daemon's stderr into something the person looking at the page can
+// act on. A missing dependency is by far the most common reason the recognizer
+// never comes up on a fresh install, and the traceback buries the one line that
+// matters at the bottom.
+function engineFailureMessage(stderr, exitCode) {
+    const missing = /ModuleNotFoundError: No module named '([^']+)'/.exec(stderr);
+    if (missing) {
+        return `The recognition engine could not start: Python is missing the "${missing[1]}" `
+            + `package. Install the sign engine's dependencies — `
+            + `pip install -r sign_translator/requirements.txt — and try again.`;
+    }
+    const lastLine = stderr.trim().split(/\r?\n/).filter(Boolean).pop();
+    return `The recognition engine exited with code ${exitCode}`
+        + (lastLine ? `: ${lastLine}` : '. Its output is in the api-server log.');
+}
+
 // ═══════════════════════════════════════════════════════
 // POST /api/start-ws-server
 // Spawns the Python ws_server.py WebSocket bridge.
@@ -2183,22 +2210,43 @@ app.post('/api/start-ws-server', (req, res) => {
         wsServerStatus = 'running';
         addLog('WS-SERVER', `Started WS server PID: ${wsServerProcess.pid}`);
 
+        // The answer used to be an unconditional "running" on a 1.5 s timer, so a
+        // daemon that died on the way up still reported that it had started. The
+        // browser then opened a socket to a port nobody was listening on and, when
+        // the retries ran out, blamed the bridge on port 3001 — the one process
+        // that was demonstrably fine. Keep the tail of stderr and let whichever
+        // comes first, the timer or the child's exit, answer.
+        let stderrTail = '';
+        let settled = false;
+        let readyTimer = null;
+        const reply = (body, code = 200) => {
+            if (settled) return;
+            settled = true;
+            if (readyTimer) clearTimeout(readyTimer);
+            res.status(code).json(body);
+        };
+
         wsServerProcess.stdout.on('data', (d) => addLog('WS-STDOUT', d));
-        wsServerProcess.stderr.on('data', (d) => addLog('WS-STDERR', d));
+        wsServerProcess.stderr.on('data', (d) => {
+            addLog('WS-STDERR', d);
+            stderrTail = (stderrTail + d.toString()).slice(-2000);
+        });
         wsServerProcess.on('close', (code) => {
             addLog('WS-SERVER', `WS server exited with code ${code}`);
             wsServerStatus = 'stopped';
             wsServerProcess = null;
+            reply({ status: 'error', message: engineFailureMessage(stderrTail, code) }, 500);
         });
         wsServerProcess.on('error', (err) => {
             addLog('WS-ERROR', err.message);
             wsServerStatus = 'error';
             wsServerProcess = null;
+            reply({ status: 'error', message: `Could not run Python at ${PYTHON_BIN}: ${err.message}` }, 500);
         });
 
         // Give Python a moment to start listening
-        setTimeout(() => {
-            res.json({ status: 'running', message: 'WebSocket server started on ws://localhost:8002', pid: wsServerProcess?.pid });
+        readyTimer = setTimeout(() => {
+            reply({ status: 'running', message: 'WebSocket server started on ws://localhost:8002', pid: wsServerProcess?.pid });
         }, 1500);
 
     } catch (err) {
