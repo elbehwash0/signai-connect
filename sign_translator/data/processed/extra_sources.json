@@ -19027,6 +19027,17 @@
     "source": "elementalasl",
     "at": 1788094684.5437691
    }
+  ],
+  "thank you": [
+   {
+    "path": "D:\\mozakra\\signai-connect\\sign_translator\\data\\raw\\57657.mp4",
+    "url": "https://media.asldeafined.com/vocabulary/1522767348.9440.mp4",
+    "video_id": "acq_thank_you_f09bc095",
+    "start": 1,
+    "end": -1,
+    "source": "asldeafined",
+    "at": 1788268817.5439825
+   }
   ]
  }
 }
