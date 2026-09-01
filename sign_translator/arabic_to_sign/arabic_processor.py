@@ -36,11 +36,11 @@ ARABIC_VARIANTS = {
     "مع السلامة": "bye",
     "باي": "bye",
 
-    # Thank you
-    "شكرا": "thank you",
-    "شكرًا": "thank you",
-    "شكرا لك": "thank you",
-    "شكرًا لك": "thank you",
+    # Thanks
+    "شكرا": "thanks",
+    "شكرًا": "thanks",
+    "شكرا لك": "thanks",
+    "شكرًا لك": "thanks",
 
     # Please
     "من فضلك": "please",
@@ -221,7 +221,7 @@ PHRASE_MAP = {
     "اهلا وسهلا": ["welcome"],
     "من فضلك": ["please"],
     "لو سمحت": ["please"],
-    "شكرا لك": ["thank you"],               # "thank you" is one vocabulary entry
+    "شكرا لك": ["thanks"],                  # the sfixed clip; the "thank you" clip is corrupted
     "مع السلامه": ["bye"],                  # goodbye has no clip; bye does
     "عفوا": ["welcome"],
     "بتعمل ايه": ["what", "action"],        # do has no clip

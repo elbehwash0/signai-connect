@@ -1,9 +1,9 @@
 {
  "generatedAt": "2026-08-29T16:45:23+00:00",
  "counts": {
-  "ready": 908,
+  "ready": 909,
   "fetch": 1101,
-  "total": 2009
+  "total": 2010
  },
  "words": [
   {
@@ -16039,14 +16039,9 @@
   {
    "english": "thank you",
    "tier": "ready",
-   "source": "landmarks",
-   "arabic": [
-    "شكرا",
-    "شكرًا",
-    "شكرا لك",
-    "شكرًا لك"
-   ],
-   "gloss": "Thank You"
+   "source": "sfix",
+   "arabic": [],
+   "gloss": "Thanks"
   },
   {
    "english": "thankful",
@@ -16056,6 +16051,18 @@
     "شاكرين"
    ],
    "gloss": "Thankful"
+  },
+  {
+   "english": "thanks",
+   "tier": "ready",
+   "source": "sfix",
+   "arabic": [
+    "شكرا",
+    "شكرًا",
+    "شكرا لك",
+    "شكرًا لك"
+   ],
+   "gloss": "Thanks"
   },
   {
    "english": "thanksgiving",

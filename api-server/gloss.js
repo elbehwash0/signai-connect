@@ -456,7 +456,8 @@ const CHAT_SPEAK = new Map(Object.entries({
     gimme: 'give me', lemme: 'let me', hafta: 'have to', outta: 'out of',
     kinda: 'kind of', sorta: 'sort of', lotta: 'lot of', dunno: 'do not know',
     cuz: 'because', coz: 'because', bcuz: 'because', tho: 'though',
-    thx: 'thanks', ty: 'thanks', pls: 'please', plz: 'please',
+    thx: 'thanks', thnx: 'thanks', tnx: 'thanks', ty: 'thanks',
+    pls: 'please', plz: 'please',
     tmrw: 'tomorrow', tmr: 'tomorrow', tonite: 'tonight', ppl: 'people',
     bday: 'birthday', bro: 'brother', sis: 'sister', mom: 'mother',
     mum: 'mother', mama: 'mother', dad: 'father', papa: 'father',
@@ -509,6 +510,12 @@ const SIGN_VARIANTS = new Map(Object.entries({
     physician: 'doctor', automobile: 'car', residence: 'home',
     inquire: 'ask', assist: 'help', commence: 'start', conclude: 'finish',
     unwell: 'sick', ill: 'sick', weary: 'tired', joyful: 'happy',
+    // The clip under landmarks/thank you/ is corrupted, so THANKS is the canonical
+    // entry now and the hand-recorded clip is filed under both spellings. "thank
+    // you" is still in the vocabulary, so its entry here is only a fallback for the
+    // day it is not — what it buys is that "thank" alone, and any input the phrase
+    // pass misses, lands on one sign instead of being signed as two.
+    thank: 'thanks', 'thank you': 'thanks',
     // No sign for US, and WE is the sign ASL uses for both. Safe here for the
     // reason the whole map is safe: the day 'us' gains a clip this entry stops
     // being reached.
@@ -1396,7 +1403,7 @@ function resolveGloss(raw) {
         }
     }
 
-    // "thank you" is one sign; "big house" is two. If the phrase itself is not in
+    // "ice cream" is one sign; "big house" is two. If the phrase itself is not in
     // the vocabulary, its words usually are.
     if (g.includes(' ')) {
         const parts = g.split(' ').filter(Boolean);

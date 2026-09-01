@@ -28,7 +28,7 @@ export interface Unit {
 export const UNIT_WORDS: Record<number, LessonWord[]> = {
     1: [
         { word: 'مرحباً', english: 'Hello' },
-        { word: 'شكراً', english: 'Thank You' },
+        { word: 'شكراً', english: 'Thanks' },
         { word: 'نعم', english: 'Yes' },
         { word: 'الوداع', english: 'Bye' },
     ],

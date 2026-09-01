@@ -130,7 +130,7 @@ ABBREVIATIONS = {
     "cuz": "because", "coz": "because", "cos": "because",
     # Common words
     "gd": "good", "gr8": "great", "str8": "straight",
-    "thx": "thank you", "tnx": "thank you", "ty": "thank you", "thnx": "thank you",
+    "thx": "thanks", "tnx": "thanks", "ty": "thanks", "thnx": "thanks",
     "luv": "love", "lyk": "like", "ppl": "people", "msg": "message",
     "pls": "please", "plz": "please", "plez": "please",
     "srry": "sorry", "soz": "sorry",
@@ -182,7 +182,14 @@ SYNONYM_MAP = {
     # Greetings
     "hi": "hello", "hey": "hello", "yo": "hello", "sup": "hello",
     "goodbye": "bye", "cya": "bye", "later": "bye", "farewell": "bye",
-    "thank": "thank you", "thanks": "thank you",
+    # "thanks" is the hand-recorded sfix clip. The acquired clip under
+    # landmarks/thank you/ is corrupted, so nothing in this file — or in
+    # arabic_processor — aims at "thank you" any more. The phrase is still a
+    # vocabulary entry, and exact-match would reach it before this map, so the
+    # same recording is filed under sfix_data/thank you/ as well; sfix outranks
+    # landmarks in _get_landmark_sequence, which is what keeps the bad clip
+    # unreachable from either spelling.
+    "thank": "thanks",
     # Common verbs
     "look": "see", "watch": "see", "stare": "see",
     "talk": "say", "speak": "say", "tell": "say",
