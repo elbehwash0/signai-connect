@@ -122,3 +122,9 @@ frontend/tsconfig.tsbuildinfo
 # reference but a public repo does not need it. The prompt/progress docs that
 # used to sit beside it were removed outright (recoverable from history).
 DEPLOY-PLAN.md
+
+# Editor/assistant tooling. .claude/launch.json only tells a local dev-server
+# launcher which command serves the frontend; nothing in the app reads it, and
+# the published entry points are npm run dev, start-all.bat and
+# .devcontainer/start.sh. Kept on disk, not published.
+.claude/
