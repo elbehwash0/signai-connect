@@ -48,6 +48,10 @@ refresh.
 Only port 5173 is exposed. Vite proxies everything else internally, so there is nothing
 else to open and no environment variables to set.
 
+The one exception is **Log in with Google**, which needs a Google OAuth client id that
+this repository does not ship. Press it without one and the page says so; register with
+an email address instead, which needs no configuration.
+
 Shortcut: <https://codespaces.new/elbehwash0/signai-connect> goes straight to step 4.
 
 ### Starting the servers by hand
@@ -197,6 +201,17 @@ pip install -r requirements.txt
 python manage.py migrate
 cd ..
 ```
+
+Two optional keys. Both `.env` files are gitignored, so a clone has neither. Copy the
+examples if you want the integrations:
+
+```bash
+cp frontend/.env.example frontend/.env      # VITE_GOOGLE_CLIENT_ID — Google sign-in
+cp api-server/.env.example api-server/.env  # GROQ_API_KEY — AI sentence rewriting
+```
+
+Neither is required. Without a Google client id the sign-in page uses its email form;
+without a Groq key, sentence rewriting falls back to the offline rule engine.
 
 Start all four services at once on Windows:
 

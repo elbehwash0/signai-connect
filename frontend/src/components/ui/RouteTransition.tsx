@@ -4,6 +4,7 @@ import { routeContainerFor, routeTimings, type RouteFeel } from '../../lib/motio
 import { playEnter, playExit, revealSpan, type RevealHandle, type RevealOpts } from '../../lib/routeReveal';
 import { scrollToId } from '../../lib/smoothScroll';
 import { useReducedMotionSafe } from '../../lib/useReducedMotionSafe';
+import RouteErrorBoundary from './RouteErrorBoundary';
 
 /**
  * The route container: the outer half of a page transition, and the thing that
@@ -407,7 +408,14 @@ export default function RouteTransition({
                 className={className}
                 style={CONTAINER_STYLE}
             >
-                {children}
+                {/* A page that throws takes the whole document with it unless
+                    something catches it, and an unmounted document is an empty
+                    page — the same symptom this file's own history is about, from
+                    a different cause. The boundary sits inside the keyed container
+                    on purpose: a navigation remounts it, so the error is left
+                    behind with the page that raised it and nothing has to reset it.
+                    See RouteErrorBoundary. */}
+                <RouteErrorBoundary>{children}</RouteErrorBoundary>
             </motion.div>
         </AnimatePresence>
     );

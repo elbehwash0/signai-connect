@@ -8,6 +8,7 @@ import ThemeToggle from '../components/ui/ThemeToggle';
 import Button from '../components/ui/Button';
 import Field from '../components/ui/Field';
 import { Error as ErrorIcon, ProgressActivity } from '../components/ui/icons';
+import { GOOGLE_NOT_CONFIGURED, GOOGLE_READY } from '../lib/googleAuth';
 import { writeSession } from '../lib/session';
 
 type AuthMode = 'signup' | 'login';
@@ -89,39 +90,26 @@ export default function AuthPage() {
     };
 
     // ── Real Google OAuth handler ──────────────────────────────────────────
-    const googleLogin = useGoogleLogin({
-        onSuccess: async (tokenResponse) => {
-            setGoogleLoading(true);
-            setError('');
-            try {
-                const res = await api.post('/google-auth/', {
-                    access_token: tokenResponse.access_token,
-                });
-                storeUserData(res.data);
-                navigate('/dashboard', { replace: true });
-            } catch (err: any) {
-                const msg =
-                    err.response?.data?.error ||
-                    err.response?.data?.detail ||
-                    'Google sign-in failed. Please try again.';
-                setError(msg);
-            } finally {
-                setGoogleLoading(false);
-            }
-        },
-        onError: () => {
-            setError('Google sign-in was cancelled or failed. Please try again.');
+    // The hook that talks to Google is in `GoogleSignIn`, mounted only when a
+    // client id exists. This is the half that does not depend on one.
+    const handleGoogleToken = async (accessToken: string) => {
+        setGoogleLoading(true);
+        setError('');
+        try {
+            const res = await api.post('/google-auth/', {
+                access_token: accessToken,
+            });
+            storeUserData(res.data);
+            navigate('/dashboard', { replace: true });
+        } catch (err: any) {
+            const msg =
+                err.response?.data?.error ||
+                err.response?.data?.detail ||
+                'Google sign-in failed. Please try again.';
+            setError(msg);
+        } finally {
             setGoogleLoading(false);
         }
-    });
-
-    const triggerGoogleLogin = () => {
-        const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-        if (!clientId || clientId.trim() === '' || clientId.includes('YOUR_GOOGLE_CLIENT_ID_HERE')) {
-            setError('Google Client ID is not configured. Please open "frontend/.env" and replace "YOUR_GOOGLE_CLIENT_ID_HERE" with your actual Google OAuth Client ID, then restart the frontend dev server.');
-            return;
-        }
-        googleLogin();
     };
 
     const handleSubmit = async (e: FormEvent) => {
@@ -258,11 +246,20 @@ export default function AuthPage() {
                         )}
 
                         <div>
-                            <GoogleButton
-                                loading={googleLoading}
-                                onClick={triggerGoogleLogin}
-                                label={isSignup ? 'Sign up with Google' : 'Log in with Google'}
-                            />
+                            {GOOGLE_READY ? (
+                                <GoogleSignIn
+                                    loading={googleLoading}
+                                    label={isSignup ? 'Sign up with Google' : 'Log in with Google'}
+                                    onToken={handleGoogleToken}
+                                    setError={setError}
+                                />
+                            ) : (
+                                <GoogleButton
+                                    loading={false}
+                                    onClick={() => setError(GOOGLE_NOT_CONFIGURED)}
+                                    label={isSignup ? 'Sign up with Google' : 'Log in with Google'}
+                                />
+                            )}
                         </div>
 
                         <div className="flex items-center gap-4 my-6">
@@ -382,6 +379,45 @@ export default function AuthPage() {
                 .
             </p>
         </div>
+    );
+}
+
+/**
+ * The Google button, plus the hook that requires a real client id.
+ *
+ * A separate component for one reason: a hook cannot be called conditionally,
+ * and `useGoogleLogin` must not run at all without a client id (see
+ * `lib/googleAuth`). As a child it is simply never mounted in that case, so
+ * there is no effect to throw.
+ */
+function GoogleSignIn({
+    loading,
+    label,
+    onToken,
+    setError,
+}: {
+    loading: boolean;
+    label: string;
+    onToken: (accessToken: string) => void;
+    setError: (message: string) => void;
+}) {
+    const login = useGoogleLogin({
+        onSuccess: (tokenResponse) => onToken(tokenResponse.access_token),
+        onError: () => setError('Google sign-in was cancelled or failed. Please try again.'),
+    });
+
+    return (
+        <GoogleButton
+            loading={loading}
+            label={label}
+            /* Wrapped rather than passed straight through: `login` takes an
+               override config, and handing it a click event would send the event
+               to Google as one. */
+            onClick={() => {
+                setError('');
+                login();
+            }}
+        />
     );
 }
 

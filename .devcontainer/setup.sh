@@ -27,6 +27,13 @@ echo "▸ Node — frontend + API bridge…"
 ( cd frontend   && npm install )
 ( cd api-server && npm install )
 
+echo "▸ Env files — both are gitignored, so a clone starts from the examples…"
+# Neither has to be filled in: with no Google client id the sign-in page offers
+# the email form, and with no Groq key sentence rewriting uses the offline rule
+# engine. Copied anyway so a tester can see what there is to set and where.
+[ -f frontend/.env ]   || cp frontend/.env.example   frontend/.env
+[ -f api-server/.env ] || cp api-server/.env.example api-server/.env
+
 echo "▸ Django — create the SQLite schema (db.sqlite3 is gitignored; a clone has none)…"
 ( cd backend && python manage.py migrate --noinput )
 

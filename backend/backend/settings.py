@@ -118,10 +118,16 @@ SIMPLE_JWT = {
     'BLACKLIST_AFTER_ROTATION': False,
 }
 
-# CORS — allow the Vite frontend
+# CORS — allow the Vite frontend, on its default port and on the fallback port a
+# second dev server takes when 5173 is already held. Only needed when the browser
+# talks to Django cross-origin, which is the local case: served from anywhere but
+# loopback the SPA uses relative paths and Vite proxies /api here server-side, so
+# the request arrives same-origin and never carries an Origin to check.
 CORS_ALLOWED_ORIGINS = [
     'http://localhost:5173',
     'http://127.0.0.1:5173',
+    'http://localhost:5174',
+    'http://127.0.0.1:5174',
 ]
 
 CORS_ALLOW_CREDENTIALS = True
@@ -129,11 +135,3 @@ CORS_ALLOW_CREDENTIALS = True
 # Google OAuth2 — set this env var before running the server:
 #   set GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
-
-# Also allow Vite dev server on port 5174 (if 5173 was taken)
-CORS_ALLOWED_ORIGINS = [
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-    'http://localhost:5174',
-    'http://127.0.0.1:5174',
-]
